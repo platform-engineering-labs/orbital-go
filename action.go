@@ -184,7 +184,11 @@ type SymLink struct {
 }
 
 // Signature is a publisher's signature over a package: one opki envelope over
-// the header and one over the whole manifest, made with the same key.
+// the header and one over the whole manifest, made with the same key at the
+// same time.
+//
+// It is written with what the two share stated once, and the digest and
+// signature of each under "header" and "manifest".
 type Signature struct {
 	// Header is the envelope over the header.
 	Header *opki.Envelope
@@ -193,7 +197,7 @@ type Signature struct {
 }
 
 // NewSignature returns a signature. It fails if the two envelopes were not
-// made with the same key.
+// made with the same key at the same time.
 func NewSignature(header, manifest *opki.Envelope) (*Signature, error) {
 	signature := &Signature{Header: header, Manifest: manifest}
 	return signature, signature.validate()
@@ -267,8 +271,9 @@ func (s *Signature) validate() error {
 	if s.Header == nil || s.Manifest == nil {
 		return errorf(CodeInvalidAction, "invalid action: a signature needs both of its envelopes")
 	}
-	if s.Header.KeyID != s.Manifest.KeyID {
-		return errorf(CodeInvalidAction, "invalid action: the two envelopes of a signature have different key ids")
+	// a signature states its key and its time once, for both
+	if s.Header.KeyID != s.Manifest.KeyID || s.Header.Algorithm != s.Manifest.Algorithm || !s.Header.SignedAt.Equal(s.Manifest.SignedAt) {
+		return errorf(CodeInvalidAction, "invalid action: the two envelopes of a signature must be made with the same key at the same time")
 	}
 	return nil
 }
@@ -310,10 +315,24 @@ func (l *SymLink) appendJSON(out []byte) []byte {
 func (s *Signature) appendJSON(out []byte) []byte {
 	object := beginJSONObject(out)
 	object.string("type", s.Type())
-	object.field("header")
-	object.out = appendEnvelope(object.out, s.Header)
-	object.field("manifest")
-	object.out = appendEnvelope(object.out, s.Manifest)
+	// both envelopes have the same key and time, so either gives the shared fields
+	version, shared, manifest := envelopeFields(s.Manifest)
+	_, _, header := envelopeFields(s.Header)
+	object.number("v", version)
+	for i, name := range sharedFields {
+		object.string(name, shared[i])
+	}
+	for _, part := range []struct {
+		name   string
+		values [2]string
+	}{{"header", header}, {"manifest", manifest}} {
+		object.field(part.name)
+		inner := beginJSONObject(object.out)
+		for i, name := range partFields {
+			inner.string(name, part.values[i])
+		}
+		object.out = inner.end()
+	}
 	return object.end()
 }
 
@@ -428,16 +447,29 @@ func actionFromJSON(value jsonValue) (Action, error) {
 		}
 		action = link
 	case "Signature":
-		header, hasHeader := fields.take("header")
-		manifest, hasManifest := fields.take("manifest")
-		if !hasHeader || !hasManifest {
-			return nil, badJSON(`a signature must have "header" and "manifest"`)
-		}
-		headerEnvelope, err := envelopeFromJSON(header)
+		version, err := fields.uint64("v")
 		if err != nil {
 			return nil, err
 		}
-		manifestEnvelope, err := envelopeFromJSON(manifest)
+		var shared [3]string
+		for i, name := range sharedFields {
+			if shared[i], err = fields.string(name); err != nil {
+				return nil, err
+			}
+		}
+		header, err := fields.object("header")
+		if err != nil {
+			return nil, err
+		}
+		manifest, err := fields.object("manifest")
+		if err != nil {
+			return nil, err
+		}
+		headerEnvelope, err := envelopeFromParts(version, shared, header, "the header part of a signature")
+		if err != nil {
+			return nil, err
+		}
+		manifestEnvelope, err := envelopeFromParts(version, shared, manifest, "the manifest part of a signature")
 		if err != nil {
 			return nil, err
 		}
@@ -455,23 +487,27 @@ func actionFromJSON(value jsonValue) (Action, error) {
 	return action, nil
 }
 
-// envelopeStrings are the fields of an envelope after its version, in the
-// order they are written.
-var envelopeStrings = [...]string{"alg", "key_id", "signed_at", "digest", "sig"}
+// sharedFields are the fields of an envelope that a signature states once,
+// for both of its envelopes, in the order they are written after the version.
+var sharedFields = [3]string{"alg", "key_id", "signed_at"}
 
-// envelopeText rewrites an envelope's fields in one order, checking its shape.
-func envelopeText(out []byte, value jsonValue) ([]byte, error) {
-	fields, err := newJSONFields(value, "an envelope")
+// partFields are the fields of an envelope that each part of a signature has.
+var partFields = [2]string{"digest", "sig"}
+
+// envelopeFromParts puts an envelope together from the fields a signature
+// shares and one of its parts. The shape is checked here, and what the fields
+// mean by opki.
+func envelopeFromParts(version uint64, shared [3]string, part []jsonField, what string) (*opki.Envelope, error) {
+	fields, err := newJSONFields(jsonValue{kind: jsonObject, fields: part}, what)
 	if err != nil {
 		return nil, err
 	}
-	object := beginJSONObject(out)
-	version, err := fields.uint64("v")
-	if err != nil {
-		return nil, err
-	}
+	object := beginJSONObject(nil)
 	object.number("v", version)
-	for _, name := range envelopeStrings {
+	for i, name := range sharedFields {
+		object.string(name, shared[i])
+	}
+	for _, name := range partFields {
 		text, err := fields.string(name)
 		if err != nil {
 			return nil, err
@@ -481,29 +517,30 @@ func envelopeText(out []byte, value jsonValue) ([]byte, error) {
 	if err := fields.finish(); err != nil {
 		return nil, err
 	}
-	return object.end(), nil
+	return opki.ParseEnvelope(object.end())
 }
 
-// envelopeFromJSON reads an envelope: the shape is checked here, and what the
-// fields mean by opki.
-func envelopeFromJSON(value jsonValue) (*opki.Envelope, error) {
-	text, err := envelopeText(nil, value)
-	if err != nil {
-		return nil, err
+// envelopeFields returns an envelope's fields as opki writes them: the
+// version, the shared fields and the part.
+func envelopeFields(envelope *opki.Envelope) (version uint64, shared [3]string, part [2]string) {
+	fail := func(err error) {
+		if err != nil {
+			panic("orbital: opki wrote an envelope of another shape: " + err.Error())
+		}
 	}
-	return opki.ParseEnvelope(text)
-}
-
-// appendEnvelope writes an envelope with its fields as opki names them, in
-// one order.
-func appendEnvelope(out []byte, envelope *opki.Envelope) []byte {
 	value, err := parseJSON(envelope.JSON())
-	if err != nil {
-		panic("orbital: opki wrote an envelope that is not JSON: " + err.Error())
+	fail(err)
+	fields, err := newJSONFields(value, "an envelope")
+	fail(err)
+	version, err = fields.uint64("v")
+	fail(err)
+	for i, name := range sharedFields {
+		shared[i], err = fields.string(name)
+		fail(err)
 	}
-	out, err = envelopeText(out, value)
-	if err != nil {
-		panic("orbital: opki wrote an envelope of another shape: " + err.Error())
+	for i, name := range partFields {
+		part[i], err = fields.string(name)
+		fail(err)
 	}
-	return out
+	return version, shared, part
 }
