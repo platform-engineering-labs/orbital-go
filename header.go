@@ -4,7 +4,9 @@ import (
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	opki "github.com/platform-engineering-labs/opki-go"
@@ -16,6 +18,13 @@ const (
 	maxLine = 255
 	// maxDescription is the longest a description may be, in characters.
 	maxDescription = 65_535
+	// maxRequirements is the most requirements a header may have.
+	maxRequirements = 256
+	// maxMetadata is the most namespaces metadata may have, and the most keys
+	// a namespace may.
+	maxMetadata = 64
+	// maxValue is the longest a metadata value may be, in characters.
+	maxValue = 1024
 )
 
 // Metadata is namespaces of keys and values that a package carries and
@@ -84,15 +93,6 @@ func badHeader(format string, args ...any) error {
 	return errorf(CodeInvalidHeader, "invalid header: "+format, args...)
 }
 
-func hasControl(text string) bool {
-	for _, r := range text {
-		if r < 0x20 || r == 0x7f {
-			return true
-		}
-	}
-	return false
-}
-
 // Validate checks every rule a header has to keep.
 func (h *Header) Validate() error {
 	if _, err := ParseName(string(h.Name)); err != nil {
@@ -126,6 +126,9 @@ func (h *Header) Validate() error {
 		if length := utf8.RuneCountInString(field.value); length > maxLine || field.given && length == 0 {
 			return badHeader("%s must be 1 to 255 characters", field.name)
 		}
+		if hasControl(field.value) {
+			return badHeader("%s has a control character", field.name)
+		}
 	}
 	if utf8.RuneCountInString(h.Summary) > maxLine {
 		return badHeader("the summary is longer than 255 characters")
@@ -136,11 +139,45 @@ func (h *Header) Validate() error {
 	if utf8.RuneCountInString(h.Description) > maxDescription {
 		return badHeader("the description is longer than 65535 characters")
 	}
+	// a description has lines, so it may have newlines and tabs, and nothing else
+	if strings.ContainsFunc(h.Description, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
+		return badHeader("the description has a control character other than a newline or a tab")
+	}
+
+	if len(h.Requirements) > maxRequirements {
+		return badHeader("there are more than 256 requirements")
+	}
+	if len(h.Metadata) > maxMetadata {
+		return badHeader("the metadata has more than 64 namespaces")
+	}
+	label := func(text string) bool {
+		length := utf8.RuneCountInString(text)
+		return utf8.ValidString(text) && length >= 1 && length <= maxLine && !hasControl(text)
+	}
+	for namespace, values := range h.Metadata {
+		if !label(namespace) {
+			return badHeader("a metadata namespace must be 1 to 255 characters, none of them control characters")
+		}
+		if len(values) > maxMetadata {
+			return badHeader("the metadata namespace %q has more than 64 keys", namespace)
+		}
+		for key, value := range values {
+			if !label(key) {
+				return badHeader("a metadata key in %q must be 1 to 255 characters, none of them control characters", namespace)
+			}
+			if !utf8.ValidString(value) || utf8.RuneCountInString(value) > maxValue || hasControl(value) {
+				return badHeader("the metadata value %q.%q must be at most 1024 characters, none of them control characters", namespace, key)
+			}
+		}
+	}
 
 	own := h.PackageName()
 	for _, requirement := range h.Requirements {
 		if err := requirement.Validate(); err != nil {
 			return err
+		}
+		if requirement.Method == Provides && requirement.Name.Publisher != h.Publisher {
+			return badHeader("%s provides %s, which is another publisher's name", own, requirement.Name)
 		}
 		if requirement.Name == own && requirement.Method != Provides {
 			if requirement.Method == Conflicts {
@@ -153,16 +190,6 @@ func (h *Header) Validate() error {
 	for i := 1; i < len(sorted); i++ {
 		if sorted[i-1].Compare(sorted[i]) == 0 {
 			return badHeader("the requirement on %s is given twice", sorted[i].Name)
-		}
-	}
-	for namespace, values := range h.Metadata {
-		if !utf8.ValidString(namespace) {
-			return badHeader("a metadata namespace is not UTF-8")
-		}
-		for key, value := range values {
-			if !utf8.ValidString(key) || !utf8.ValidString(value) {
-				return badHeader("a metadata key or value is not UTF-8")
-			}
 		}
 	}
 	return nil
@@ -247,6 +274,14 @@ func (h *Header) Verify(signatures []*Signature, trust *opki.DomainTrust, policy
 // more.
 func headerFromFields(fields *jsonFields) (*Header, error) {
 	h := &Header{}
+	// the version decides how everything else is read, so it is looked at first
+	version, err := fields.uint64("v")
+	if err != nil {
+		return nil, err
+	}
+	if version != FormatVersion {
+		return nil, errorf(CodeUnsupportedVersion, "unsupported format version %d: this implementation reads version %d", version, FormatVersion)
+	}
 	text, err := fields.string("name")
 	if err != nil {
 		return nil, err
@@ -341,6 +376,7 @@ func sortedKeys[V any](m map[string]V) []string {
 // writeFields writes the header's fields into an object that may get more.
 // The header has been validated.
 func (h *Header) writeFields(object *jsonObjectWriter) {
+	object.number("v", FormatVersion)
 	object.string("name", string(h.Name))
 	object.string("version", h.Version.String())
 	object.string("publisher", h.Publisher.String())

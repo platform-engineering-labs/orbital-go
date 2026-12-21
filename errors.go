@@ -3,6 +3,7 @@ package orbital
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	pelz "github.com/platform-engineering-labs/pelz-go"
 )
@@ -25,6 +26,7 @@ const (
 	CodeInvalidAction      Code = "invalid-action"
 	CodeInvalidManifest    Code = "invalid-manifest"
 	CodeInvalidJSON        Code = "invalid-json"
+	CodeUnsupportedVersion Code = "unsupported-version"
 	CodeNoSignature        Code = "no-signature"
 	CodeNoValidSignature   Code = "no-valid-signature"
 )
@@ -74,6 +76,17 @@ func (c Code) Error() string { return string(c) }
 // CodeOf returns the code of an error from this module or from opki, also
 // when it is wrapped, or "" if it has none.
 func CodeOf(err error) string { return pelz.CodeOf(err) }
+
+// FormatVersion is the format version of headers and manifests that this
+// implementation reads and writes: their "v" field.
+const FormatVersion = 1
+
+// hasControl reports whether text has a control character: one below U+0020,
+// or from U+007F to U+009F. Nothing that is shown to a person may have one, so
+// that a package cannot write to the terminal of whoever lists it.
+func hasControl(text string) bool {
+	return strings.ContainsFunc(text, unicode.IsControl)
+}
 
 func errorf(code Code, format string, args ...any) *Error {
 	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}

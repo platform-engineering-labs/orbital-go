@@ -60,7 +60,7 @@ type kindCase struct {
 func kindName(c kindCase) string { return c.Name }
 
 func TestNameVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/names.json", 40, kindName, func(t *testing.T, c kindCase) {
+	vectortest.Run(t, "testdata/vectors/names.json", 45, kindName, func(t *testing.T, c kindCase) {
 		var value fmt.Stringer
 		var err error
 		switch c.Kind {
@@ -80,7 +80,7 @@ func TestNameVectors(t *testing.T) {
 }
 
 func TestVersionVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/versions.json", 60, kindName, func(t *testing.T, c kindCase) {
+	vectortest.Run(t, "testdata/vectors/versions.json", 55, kindName, func(t *testing.T, c kindCase) {
 		version, err := orbital.ParseVersion(c.Text)
 		check(t, outcome(version, err), c.Expect, err)
 	})
@@ -108,7 +108,7 @@ func sign(order int) string {
 }
 
 func TestVersionOrderVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/version_order.json", 25,
+	vectortest.Run(t, "testdata/vectors/version_order.json", 20,
 		func(c orderCase) string { return c.Name },
 		func(t *testing.T, c orderCase) {
 			a, err := orbital.ParseVersion(c.A)
@@ -216,7 +216,7 @@ type requirementCase struct {
 }
 
 func TestRequirementVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/requirements.json", 55,
+	vectortest.Run(t, "testdata/vectors/requirements.json", 50,
 		func(c requirementCase) string { return c.Name },
 		func(t *testing.T, c requirementCase) {
 			version, err := orbital.ParseVersion(c.Version)
@@ -284,7 +284,7 @@ func TestRequestVectors(t *testing.T) {
 }
 
 func TestFieldVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/fields.json", 50, kindName, func(t *testing.T, c kindCase) {
+	vectortest.Run(t, "testdata/vectors/fields.json", 65, kindName, func(t *testing.T, c kindCase) {
 		var value fmt.Stringer
 		var err error
 		switch c.Kind {
@@ -327,7 +327,7 @@ func rewrite(kind string, data []byte) ([]byte, error) {
 }
 
 func TestManifestVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/manifests.json", 150,
+	vectortest.Run(t, "testdata/vectors/manifests.json", 180,
 		func(c manifestCase) string { return c.Name },
 		func(t *testing.T, c manifestCase) {
 			if c.Kind != "header" && c.Kind != "manifest" {

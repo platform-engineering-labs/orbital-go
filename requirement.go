@@ -10,7 +10,8 @@ const (
 	Depends Method = "depends"
 	// Conflicts: the named package must not be installed.
 	Conflicts Method = "conflicts"
-	// Provides: this package stands in for the named one.
+	// Provides: this package stands in for the named one, which is another
+	// name of the same publisher.
 	Provides Method = "provides"
 )
 
@@ -89,9 +90,10 @@ type Requirement struct {
 	Version *Version
 }
 
-// Validate checks that the method and operator are known and that the
-// operator and the version go together: ANY has no version, the others have
-// one, and EXQ has one with a build time.
+// Validate checks that the method and operator are known and that the method,
+// the operator and the version go together: ANY has no version, the others
+// have one, and EXQ has one with a build time; provides takes ANY, or EQ with
+// a version that has no build time.
 func (r Requirement) Validate() error {
 	if _, err := ParseMethod(string(r.Method)); err != nil {
 		return err
@@ -101,6 +103,15 @@ func (r Requirement) Validate() error {
 	}
 	bad := func(why string) error {
 		return errorf(CodeInvalidRequirement, "invalid requirement: %s: %s", r.Name, why)
+	}
+	if r.Method == Provides {
+		// a package stands in for a name, or for one release of it
+		if r.Operator != Any && r.Operator != EQ {
+			return bad("provides takes ANY, or EQ and a version")
+		}
+		if r.Version != nil && !r.Version.BuildTime.IsZero() {
+			return bad("provides takes a version without a build time")
+		}
 	}
 	switch {
 	case r.Operator == Any && r.Version != nil:
@@ -119,7 +130,7 @@ func (r Requirement) Validate() error {
 // version. The method and the name are the caller's to look at.
 //
 // A requirement version without a build time stands for every build of that
-// release. Build metadata never takes part.
+// release.
 func (r Requirement) IsMetBy(version Version) bool {
 	if r.Version == nil {
 		return r.Operator == Any
@@ -131,7 +142,7 @@ func (r Requirement) IsMetBy(version Version) bool {
 	if required.BuildTime.IsZero() {
 		order = version.CompareRelease(required)
 	} else {
-		order = version.compareBuild(required)
+		order = version.Compare(required)
 	}
 	switch r.Operator {
 	case Any:

@@ -32,8 +32,8 @@ func ParseTreePath(text string) (TreePath, error) {
 		return bad("empty")
 	case len(text) > maxPath:
 		return bad("longer than 4096 bytes")
-	case strings.ContainsRune(text, 0):
-		return bad("contains a NUL character")
+	case hasControl(text):
+		return bad("contains a control character")
 	}
 	for _, component := range strings.Split(text, "/") {
 		switch component {
@@ -74,8 +74,8 @@ func ParseTarget(text string) (Target, error) {
 		return bad("a symlink target is empty")
 	case len(text) > maxPath:
 		return bad("a symlink target is longer than 4096 bytes")
-	case strings.ContainsRune(text, 0):
-		return bad("a symlink target contains a NUL character")
+	case hasControl(text):
+		return bad("a symlink target contains a control character")
 	}
 	return Target(text), nil
 }
@@ -95,8 +95,8 @@ func ParseOwner(text string) (Owner, error) {
 		return bad("empty")
 	case len(text) > maxOwner:
 		return bad("longer than 255 bytes")
-	case strings.ContainsAny(text, "\x00/:"):
-		return bad("contains a NUL, '/' or ':'")
+	case hasControl(text) || strings.ContainsAny(text, "/:"):
+		return bad("contains a control character, '/' or ':'")
 	}
 	return Owner(text), nil
 }

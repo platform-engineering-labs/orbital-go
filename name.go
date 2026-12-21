@@ -12,7 +12,8 @@ const maxName = 64
 // Name is a package's name without its publisher: formae.
 //
 // One to 64 characters from a-z, 0-9, '-', '_', '.' and '+', starting with a
-// letter or a digit. Use [ParseName] to make one from text.
+// letter or a digit and not ending with '-', '_' or '.'. Use [ParseName] to
+// make one from text.
 type Name string
 
 // ParseName checks that text is a name.
@@ -34,6 +35,9 @@ func ParseName(text string) (Name, error) {
 		if !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '-' && c != '_' && c != '.' && c != '+' {
 			return bad("may contain only lowercase letters, digits, '-', '_', '.' and '+'")
 		}
+	}
+	if last := text[len(text)-1]; last == '-' || last == '_' || last == '.' {
+		return bad("must not end with '-', '_' or '.'")
 	}
 	return Name(text), nil
 }

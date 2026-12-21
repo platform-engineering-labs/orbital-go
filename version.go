@@ -10,14 +10,13 @@ import (
 // Version is a semantic version and, for a build, the time it was built:
 // 1.2.3, 1.2.3-rc.1, 1.2.3_20261221T093000Z.
 //
-// Use [ParseVersion] to make one from text.
+// Semantic versioning's build metadata, +build.42, is not accepted: the build
+// time says which build a version is. Use [ParseVersion] to make one from
+// text.
 type Version struct {
 	Major, Minor, Patch uint64
 	// PreRelease is the pre-release identifiers, joined by dots. Empty for none.
 	PreRelease string
-	// BuildMetadata is the build metadata identifiers, joined by dots. Empty
-	// for none.
-	BuildMetadata string
 	// BuildTime is when this build was made. It is zero for a version that
 	// stands for a release.
 	BuildTime BuildTime
@@ -48,11 +47,13 @@ func ParseVersion(text string) (Version, error) {
 		}
 		version.BuildTime = parsed
 	}
-	rest, build, hasBuild := strings.Cut(semver, "+")
-	core, pre, hasPre := strings.Cut(rest, "-")
-	// an empty pre-release or build metadata after its sign is not "none"
-	if hasBuild && build == "" || hasPre && pre == "" {
-		return bad("an empty pre-release or build metadata")
+	if strings.Contains(semver, "+") {
+		return bad("build metadata is not accepted: the build time says which build it is")
+	}
+	core, pre, hasPre := strings.Cut(semver, "-")
+	// an empty pre-release after its hyphen is not "none"
+	if hasPre && pre == "" {
+		return bad("an empty pre-release")
 	}
 
 	numbers := strings.Split(core, ".")
@@ -74,7 +75,7 @@ func ParseVersion(text string) (Version, error) {
 		*target = number
 	}
 
-	identifiers := func(list string, leadingZeros bool) bool {
+	identifiers := func(list string) bool {
 		for _, identifier := range strings.Split(list, ".") {
 			if identifier == "" {
 				return false
@@ -85,32 +86,25 @@ func ParseVersion(text string) (Version, error) {
 					return false
 				}
 			}
-			if !leadingZeros && isNumeric(identifier) && len(identifier) > 1 && identifier[0] == '0' {
+			if isNumeric(identifier) && len(identifier) > 1 && identifier[0] == '0' {
 				return false
 			}
 		}
 		return true
 	}
-	if pre != "" && !identifiers(pre, false) {
+	if pre != "" && !identifiers(pre) {
 		return bad("a pre-release identifier is not valid")
 	}
-	if build != "" && !identifiers(build, true) {
-		return bad("a build metadata identifier is not valid")
-	}
 	version.PreRelease = pre
-	version.BuildMetadata = build
 	return version, nil
 }
 
 // Semver returns the semantic version alone, without the build time:
-// 1.2.3-rc.1+build.42.
+// 1.2.3-rc.1.
 func (v Version) Semver() string {
 	out := fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)
 	if v.PreRelease != "" {
 		out += "-" + v.PreRelease
-	}
-	if v.BuildMetadata != "" {
-		out += "+" + v.BuildMetadata
 	}
 	return out
 }
@@ -169,8 +163,7 @@ func comparePre(a, b string) int {
 }
 
 // CompareRelease compares the releases of two versions: major, minor, patch
-// and pre-release, without regard to build time or build metadata. It returns
-// -1, 0 or 1.
+// and pre-release, without regard to build time. It returns -1, 0 or 1.
 func (v Version) CompareRelease(other Version) int {
 	if c := compareUint(v.Major, other.Major); c != 0 {
 		return c
@@ -184,23 +177,12 @@ func (v Version) CompareRelease(other Version) int {
 	return comparePre(v.PreRelease, other.PreRelease)
 }
 
-// compareBuild compares by release and then build time, without regard to
-// build metadata.
-func (v Version) compareBuild(other Version) int {
+// Compare orders versions: by release, then build time. It returns -1, 0 or 1.
+func (v Version) Compare(other Version) int {
 	if c := v.CompareRelease(other); c != 0 {
 		return c
 	}
 	return v.BuildTime.Compare(other.BuildTime)
-}
-
-// Compare orders versions: by release, then build time, then build metadata.
-// It returns -1, 0 or 1. The last step only makes the order total: build
-// metadata says nothing about which is newer.
-func (v Version) Compare(other Version) int {
-	if c := v.compareBuild(other); c != 0 {
-		return c
-	}
-	return strings.Compare(v.BuildMetadata, other.BuildMetadata)
 }
 
 // SameRelease reports whether two versions are the same release.
