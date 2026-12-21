@@ -5,10 +5,77 @@ the Rust rewrite of [Orbital](https://github.com/platform-engineering-labs/orbit
 update manager available to Go programs, for embedding a software updater in an app and for
 bootstrapping. The command line and the build tooling are in the Rust implementation only.
 
-It builds on [osat-go](https://github.com/platform-engineering-labs/osat-go) for dependency resolution
-and [opki-go](https://github.com/platform-engineering-labs/opki-go) for verification.
+It follows the Rust implementation and gives the same answer for the same input. It builds on
+[osat-go](https://github.com/platform-engineering-labs/osat-go) for dependency resolution and
+[opki-go](https://github.com/platform-engineering-labs/opki-go) for verification.
 
-Nothing is implemented yet.
+- The rules are in [Design.md](https://github.com/platform-engineering-labs/orbitalv3/blob/main/Design.md)
+  in the Rust repository; [doc.go](doc.go) has them in short.
+- [testdata/vectors](testdata/vectors) holds the cases both implementations have to agree on. The
+  Rust side generates the files; these copies must be identical to them.
+
+## Status
+
+Orbital is being built a layer at a time, each in Rust and then here. The first is done: the model.
+Nothing yet reads a file or the network.
+
+## Use
+
+orbital-go is not released yet, and will not be until every layer is done. Until then:
+
+```
+go get github.com/platform-engineering-labs/orbital-go@main
+```
+
+```go
+// what a person types, before the publisher of formae is known
+request, err := orbital.ParseRequest("formae@1.2.3")
+
+// the same once it is
+name, err := orbital.ParsePackageName("platform.engineering/formae")
+requirement := request.Requirement(name)
+
+// a manifest is read strictly and written one way, which is what is signed
+manifest, err := orbital.ParseManifest(data)
+if err != nil {
+	return err
+}
+verified, err := manifest.Verify(trust, opki.PolicyAt(time.Now()))
+```
+
+- **A package is named with its publisher,** `platform.engineering/formae`, so two publishers can
+  each have a package of the same name. The publisher is the domain whose keys sign it.
+- **A version is a semantic version and, for a build, the time it was built:**
+  `1.2.3_20261221T093000Z`. A requirement on `1.2.3` stands for every build of that release.
+- **A manifest has exactly one written form,** and that form is what is signed. Reading accepts any
+  JSON that says the same thing and rejects everything else. It does not use `encoding/json`, which
+  matches field names without regard to case and keeps the last of a repeated field.
+- **A package carries two signatures from its publisher:** one over the header and one over the
+  whole manifest. So a header can be trusted on its own, wherever it is found.
+- **Verifying shows that the publisher the header names made the package.** Whether to accept that
+  publisher is the caller's question.
+
+A failure is an `*orbital.Error` with a code, or an error of opki's where the value at fault is
+opki's. `orbital.CodeOf` reads the code of either, and `errors.Is(err, orbital.CodeNoSignature)`
+matches one.
+
+## Test vectors
+
+After the vectors change on the Rust side, copy them over and run the tests:
+
+```
+cp ../orbitalv3/testdata/vectors/*.json testdata/vectors/
+go test ./...
+```
+
+## Development
+
+```
+gofmt -l .
+go vet ./...
+go mod tidy -diff
+go test -race ./...
+```
 
 ## License
 

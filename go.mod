@@ -1,0 +1,13 @@
+module github.com/platform-engineering-labs/orbital-go
+
+go 1.26.0
+
+require (
+	github.com/platform-engineering-labs/opki-go v0.1.2
+	github.com/platform-engineering-labs/pelz-go v0.1.0
+)
+
+require (
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
+)

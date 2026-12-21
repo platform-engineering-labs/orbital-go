@@ -1,0 +1,509 @@
+package orbital
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	opki "github.com/platform-engineering-labs/opki-go"
+)
+
+const (
+	// maxPath is the longest a path or a symlink target may be, in bytes.
+	maxPath = 4096
+	// maxOwner is the longest an owner or group name may be, in bytes.
+	maxOwner = 255
+)
+
+// TreePath is a place inside a tree: bin/ops.
+//
+// Relative, with components separated by '/', none of them empty, "." or
+// "..". So a path cannot name anything outside the tree it is joined to. Use
+// [ParseTreePath] to make one from text.
+type TreePath string
+
+// ParseTreePath checks that text is a path.
+func ParseTreePath(text string) (TreePath, error) {
+	bad := func(why string) (TreePath, error) {
+		return "", errorf(CodeInvalidPath, "invalid path %q: %s", text, why)
+	}
+	switch {
+	case text == "":
+		return bad("empty")
+	case len(text) > maxPath:
+		return bad("longer than 4096 bytes")
+	case strings.ContainsRune(text, 0):
+		return bad("contains a NUL character")
+	}
+	for _, component := range strings.Split(text, "/") {
+		switch component {
+		case "":
+			return bad("has an empty component: no leading, trailing or doubled '/'")
+		case ".", "..":
+			return bad("has a '.' or '..' component")
+		}
+	}
+	return TreePath(text), nil
+}
+
+func (p TreePath) String() string { return string(p) }
+
+// ancestors returns the paths of the directories this one is in, outermost
+// first: for a/b/c, a and then a/b.
+func (p TreePath) ancestors() []string {
+	var out []string
+	for i := 0; i < len(p); i++ {
+		if p[i] == '/' {
+			out = append(out, string(p[:i]))
+		}
+	}
+	return out
+}
+
+// Target is where a symlink points. It is not checked beyond being there: it
+// may be absolute, and may lead out of the tree.
+type Target string
+
+// ParseTarget checks that text is a symlink target.
+func ParseTarget(text string) (Target, error) {
+	bad := func(why string) (Target, error) {
+		return "", errorf(CodeInvalidPath, "invalid path %q: %s", text, why)
+	}
+	switch {
+	case text == "":
+		return bad("a symlink target is empty")
+	case len(text) > maxPath:
+		return bad("a symlink target is longer than 4096 bytes")
+	case strings.ContainsRune(text, 0):
+		return bad("a symlink target contains a NUL character")
+	}
+	return Target(text), nil
+}
+
+func (t Target) String() string { return string(t) }
+
+// Owner is a user or group, by name.
+type Owner string
+
+// ParseOwner checks that text is a user or group name.
+func ParseOwner(text string) (Owner, error) {
+	bad := func(why string) (Owner, error) {
+		return "", errorf(CodeInvalidOwner, "invalid owner or group %q: %s", text, why)
+	}
+	switch {
+	case text == "":
+		return bad("empty")
+	case len(text) > maxOwner:
+		return bad("longer than 255 bytes")
+	case strings.ContainsAny(text, "\x00/:"):
+		return bad("contains a NUL, '/' or ':'")
+	}
+	return Owner(text), nil
+}
+
+func (o Owner) String() string { return string(o) }
+
+// Mode is permission bits, written as four octal digits: 0755.
+//
+// The first digit holds the set-user-id, set-group-id and sticky bits.
+type Mode uint16
+
+// ParseMode parses exactly four octal digits.
+func ParseMode(text string) (Mode, error) {
+	if len(text) != 4 {
+		return 0, errorf(CodeInvalidMode, "invalid mode %q: must be four octal digits, like 0755", text)
+	}
+	var bits Mode
+	for i := 0; i < 4; i++ {
+		if text[i] < '0' || text[i] > '7' {
+			return 0, errorf(CodeInvalidMode, "invalid mode %q: must be four octal digits, like 0755", text)
+		}
+		bits = bits<<3 | Mode(text[i]-'0')
+	}
+	return bits, nil
+}
+
+func (m Mode) String() string { return fmt.Sprintf("%04o", uint16(m)) }
+
+// Action is one thing a package contains: a *[Dir], a *[File], a *[SymLink]
+// or a *[Signature].
+type Action interface {
+	// Type returns the type as it is written: Dir, File, SymLink or Signature.
+	Type() string
+	// validate checks the action's own rules.
+	validate() error
+	// clone returns a copy that shares nothing with the action.
+	clone() Action
+	appendJSON(out []byte) []byte
+}
+
+// PathOf returns the path of a directory, file or symlink. A signature has
+// none.
+func PathOf(action Action) (TreePath, bool) {
+	switch a := action.(type) {
+	case *Dir:
+		return a.Path, true
+	case *File:
+		return a.Path, true
+	case *SymLink:
+		return a.Path, true
+	}
+	return "", false
+}
+
+// Dir is a directory.
+type Dir struct {
+	Path  TreePath
+	Owner Owner
+	Group Owner
+	Mode  Mode
+}
+
+// File is a regular file, and where its contents are in the package's payload.
+type File struct {
+	Path  TreePath
+	Owner Owner
+	Group Owner
+	Mode  Mode
+	// Digest is the digest of the file's contents.
+	Digest opki.Digest
+	// Offset is where the contents start in the payload.
+	Offset uint64
+	// Csize is how many bytes the contents take in the payload.
+	Csize uint64
+	// Size is how many bytes the file has.
+	Size uint64
+}
+
+// SymLink is a symbolic link.
+type SymLink struct {
+	Path   TreePath
+	Owner  Owner
+	Group  Owner
+	Target Target
+}
+
+// Signature is a publisher's signature over a package: one opki envelope over
+// the header and one over the whole manifest, made with the same key.
+type Signature struct {
+	// Header is the envelope over the header.
+	Header *opki.Envelope
+	// Manifest is the envelope over the manifest.
+	Manifest *opki.Envelope
+}
+
+// NewSignature returns a signature. It fails if the two envelopes were not
+// made with the same key.
+func NewSignature(header, manifest *opki.Envelope) (*Signature, error) {
+	signature := &Signature{Header: header, Manifest: manifest}
+	return signature, signature.validate()
+}
+
+// KeyID returns the key that made both envelopes.
+func (s *Signature) KeyID() opki.KeyID { return s.Manifest.KeyID }
+
+func (*Dir) Type() string       { return "Dir" }
+func (*File) Type() string      { return "File" }
+func (*SymLink) Type() string   { return "SymLink" }
+func (*Signature) Type() string { return "Signature" }
+
+func validatePlace(path TreePath, owner, group Owner) error {
+	if _, err := ParseTreePath(string(path)); err != nil {
+		return err
+	}
+	if _, err := ParseOwner(string(owner)); err != nil {
+		return err
+	}
+	_, err := ParseOwner(string(group))
+	return err
+}
+
+func validateMode(mode Mode) error {
+	if mode > 0o7777 {
+		return errorf(CodeInvalidMode, "invalid mode %q: must be four octal digits, like 0755", fmt.Sprintf("%o", uint16(mode)))
+	}
+	return nil
+}
+
+func (d *Dir) clone() Action     { c := *d; return &c }
+func (f *File) clone() Action    { c := *f; return &c }
+func (l *SymLink) clone() Action { c := *l; return &c }
+
+func (s *Signature) clone() Action {
+	envelope := func(e *opki.Envelope) *opki.Envelope {
+		if e == nil {
+			return nil
+		}
+		c := *e
+		c.Signature = slices.Clone(e.Signature)
+		return &c
+	}
+	return &Signature{Header: envelope(s.Header), Manifest: envelope(s.Manifest)}
+}
+
+func (d *Dir) validate() error {
+	if err := validatePlace(d.Path, d.Owner, d.Group); err != nil {
+		return err
+	}
+	return validateMode(d.Mode)
+}
+
+func (f *File) validate() error {
+	if err := validatePlace(f.Path, f.Owner, f.Group); err != nil {
+		return err
+	}
+	return validateMode(f.Mode)
+}
+
+func (l *SymLink) validate() error {
+	if err := validatePlace(l.Path, l.Owner, l.Group); err != nil {
+		return err
+	}
+	_, err := ParseTarget(string(l.Target))
+	return err
+}
+
+func (s *Signature) validate() error {
+	if s.Header == nil || s.Manifest == nil {
+		return errorf(CodeInvalidAction, "invalid action: a signature needs both of its envelopes")
+	}
+	if s.Header.KeyID != s.Manifest.KeyID {
+		return errorf(CodeInvalidAction, "invalid action: the two envelopes of a signature have different key ids")
+	}
+	return nil
+}
+
+func (d *Dir) appendJSON(out []byte) []byte {
+	object := beginJSONObject(out)
+	object.string("type", d.Type())
+	object.string("path", string(d.Path))
+	object.string("owner", string(d.Owner))
+	object.string("group", string(d.Group))
+	object.string("mode", d.Mode.String())
+	return object.end()
+}
+
+func (f *File) appendJSON(out []byte) []byte {
+	object := beginJSONObject(out)
+	object.string("type", f.Type())
+	object.string("path", string(f.Path))
+	object.string("owner", string(f.Owner))
+	object.string("group", string(f.Group))
+	object.string("mode", f.Mode.String())
+	object.string("digest", f.Digest.String())
+	object.number("offset", f.Offset)
+	object.number("csize", f.Csize)
+	object.number("size", f.Size)
+	return object.end()
+}
+
+func (l *SymLink) appendJSON(out []byte) []byte {
+	object := beginJSONObject(out)
+	object.string("type", l.Type())
+	object.string("path", string(l.Path))
+	object.string("owner", string(l.Owner))
+	object.string("group", string(l.Group))
+	object.string("target", string(l.Target))
+	return object.end()
+}
+
+func (s *Signature) appendJSON(out []byte) []byte {
+	object := beginJSONObject(out)
+	object.string("type", s.Type())
+	object.field("header")
+	object.out = appendEnvelope(object.out, s.Header)
+	object.field("manifest")
+	object.out = appendEnvelope(object.out, s.Manifest)
+	return object.end()
+}
+
+// JSON returns the signature as JSON, in the form it has among a manifest's
+// actions.
+func (s *Signature) JSON() []byte { return s.appendJSON(nil) }
+
+// ParseSignature reads a signature from JSON, as it is among a manifest's
+// actions.
+func ParseSignature(data []byte) (*Signature, error) {
+	value, err := parseJSON(data)
+	if err != nil {
+		return nil, err
+	}
+	action, err := actionFromJSON(value)
+	if err != nil {
+		return nil, err
+	}
+	signature, ok := action.(*Signature)
+	if !ok {
+		return nil, errorf(CodeInvalidAction, "invalid action: expected a Signature, not a %s", action.Type())
+	}
+	return signature, nil
+}
+
+// placeFromJSON reads the three fields every directory, file and symlink has.
+func placeFromJSON(fields *jsonFields) (path TreePath, owner, group Owner, err error) {
+	var text string
+	if text, err = fields.string("path"); err != nil {
+		return
+	}
+	if path, err = ParseTreePath(text); err != nil {
+		return
+	}
+	if text, err = fields.string("owner"); err != nil {
+		return
+	}
+	if owner, err = ParseOwner(text); err != nil {
+		return
+	}
+	if text, err = fields.string("group"); err != nil {
+		return
+	}
+	group, err = ParseOwner(text)
+	return
+}
+
+func modeFromJSON(fields *jsonFields) (Mode, error) {
+	text, err := fields.string("mode")
+	if err != nil {
+		return 0, err
+	}
+	return ParseMode(text)
+}
+
+func actionFromJSON(value jsonValue) (Action, error) {
+	fields, err := newJSONFields(value, "an action")
+	if err != nil {
+		return nil, err
+	}
+	kind, err := fields.string("type")
+	if err != nil {
+		return nil, err
+	}
+	var action Action
+	switch kind {
+	case "Dir":
+		dir := &Dir{}
+		if dir.Path, dir.Owner, dir.Group, err = placeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		if dir.Mode, err = modeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		action = dir
+	case "File":
+		file := &File{}
+		if file.Path, file.Owner, file.Group, err = placeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		if file.Mode, err = modeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		digest, err := fields.string("digest")
+		if err != nil {
+			return nil, err
+		}
+		if file.Digest, err = opki.ParseDigest(digest); err != nil {
+			return nil, err
+		}
+		if file.Offset, err = fields.uint64("offset"); err != nil {
+			return nil, err
+		}
+		if file.Csize, err = fields.uint64("csize"); err != nil {
+			return nil, err
+		}
+		if file.Size, err = fields.uint64("size"); err != nil {
+			return nil, err
+		}
+		action = file
+	case "SymLink":
+		link := &SymLink{}
+		if link.Path, link.Owner, link.Group, err = placeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		target, err := fields.string("target")
+		if err != nil {
+			return nil, err
+		}
+		if link.Target, err = ParseTarget(target); err != nil {
+			return nil, err
+		}
+		action = link
+	case "Signature":
+		header, hasHeader := fields.take("header")
+		manifest, hasManifest := fields.take("manifest")
+		if !hasHeader || !hasManifest {
+			return nil, badJSON(`a signature must have "header" and "manifest"`)
+		}
+		headerEnvelope, err := envelopeFromJSON(header)
+		if err != nil {
+			return nil, err
+		}
+		manifestEnvelope, err := envelopeFromJSON(manifest)
+		if err != nil {
+			return nil, err
+		}
+		signature, err := NewSignature(headerEnvelope, manifestEnvelope)
+		if err != nil {
+			return nil, err
+		}
+		action = signature
+	default:
+		return nil, errorf(CodeInvalidAction, "invalid action: %q is not an action type", kind)
+	}
+	if err := fields.finish(); err != nil {
+		return nil, err
+	}
+	return action, nil
+}
+
+// envelopeStrings are the fields of an envelope after its version, in the
+// order they are written.
+var envelopeStrings = [...]string{"alg", "key_id", "signed_at", "digest", "sig"}
+
+// envelopeText rewrites an envelope's fields in one order, checking its shape.
+func envelopeText(out []byte, value jsonValue) ([]byte, error) {
+	fields, err := newJSONFields(value, "an envelope")
+	if err != nil {
+		return nil, err
+	}
+	object := beginJSONObject(out)
+	version, err := fields.uint64("v")
+	if err != nil {
+		return nil, err
+	}
+	object.number("v", version)
+	for _, name := range envelopeStrings {
+		text, err := fields.string(name)
+		if err != nil {
+			return nil, err
+		}
+		object.string(name, text)
+	}
+	if err := fields.finish(); err != nil {
+		return nil, err
+	}
+	return object.end(), nil
+}
+
+// envelopeFromJSON reads an envelope: the shape is checked here, and what the
+// fields mean by opki.
+func envelopeFromJSON(value jsonValue) (*opki.Envelope, error) {
+	text, err := envelopeText(nil, value)
+	if err != nil {
+		return nil, err
+	}
+	return opki.ParseEnvelope(text)
+}
+
+// appendEnvelope writes an envelope with its fields as opki names them, in
+// one order.
+func appendEnvelope(out []byte, envelope *opki.Envelope) []byte {
+	value, err := parseJSON(envelope.JSON())
+	if err != nil {
+		panic("orbital: opki wrote an envelope that is not JSON: " + err.Error())
+	}
+	out, err = envelopeText(out, value)
+	if err != nil {
+		panic("orbital: opki wrote an envelope of another shape: " + err.Error())
+	}
+	return out
+}

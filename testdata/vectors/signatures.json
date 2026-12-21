@@ -1,0 +1,770 @@
+[
+  {
+    "name": "signed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "signed-ecdsa-p256",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ecdsa-p256\",\"key_id\":\"2882fc338a85483ff40bb85ae7718ca4c3195177327da6ea9004a1bb1d189d01\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"DwBNPlSgZs3DJUoyEH3tVhslg3g7x08sHVbaJQYS6/ZxSCvUqVclij8WWZbMi/Y6vP56jdf1xnSY2ZyyZhGmwQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ecdsa-p256\",\"key_id\":\"2882fc338a85483ff40bb85ae7718ca4c3195177327da6ea9004a1bb1d189d01\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"W8B8iBvqvyOwriULWQdKjdgnLVIfxoYpSfrrItVqysEJ92Up36IuuRsrqfsnYG27u5JGj4XtLqO3qPsrQCioMA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "621d01a9f50006614eb2f2541894142f5b914e9ac576964230457eaba239bd5e"
+      ],
+      "certs": [
+        "MIIB5jCCAYugAwIBAgIQcY2WM6POtDNk0t9rNZjQlDAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDDARyb290MB4XDTI2MTIxOTAwMDAwMFoXDTM2MTIxNjAwMDAwMFowDzENMAsGA1UEAwwEcm9vdDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABMGwP8wuKdF3JPU4YsoWokeZJIaNqeglc/5obSV1a8UjZ5MY2e1mEvZFPYe4IjOTHqEihM6lq+3j1QD0lsjAHR6jgcgwgcUwKwYDVR0jBCQwIoAgYh0BqfUABmFOsvJUGJQUL1uRTprFdpZCMEV+q6I5vV4wHwYDVR0RBBgwFoIUcGxhdGZvcm0uZW5naW5lZXJpbmcwDgYDVR0PAQH/BAQDAgEGMCYGA1UdHgEB/wQcMBqgGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzApBgNVHQ4EIgQgYh0BqfUABmFOsvJUGJQUL1uRTprFdpZCMEV+q6I5vV4wEgYDVR0TAQH/BAgwBgEB/wIBATAKBggqhkjOPQQDAgNJADBGAiEAqSAgd28/LKbAojPkplhFB8Pn5L6an8reiM64NCAiQqsCIQC+EBx1oHxzDCQBDyHDwMJAaHy3E+FnifJtZkANU5ROVw==",
+        "MIIBwDCCAWWgAwIBAgIQXaExOdX4wk16yTSGK+QDITAKBggqhkjOPQQDAjAPMQ0wCwYDVQQDDARyb290MB4XDTI2MTIxOTAwMDAwMFoXDTI4MTIxODAwMDAwMFowETEPMA0GA1UEAwwGaXNzdWVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEzzvLzSa616C1gIie+f8UTXs1MtwOdxqIXdfUXka4QtTOAtH2YP8vEZrwFdGhmUvA2XZWBbO19wyS5NN3hzLG5KOBoDCBnTArBgNVHSMEJDAigCBiHQGp9QAGYU6y8lQYlBQvW5FOmsV2lkIwRX6rojm9XjAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwKQYDVR0OBCIEIE1htDYsr2dYT/WzSTiTvzjFfuK8P9PiI5BoPV0aGmpoMBIGA1UdEwEB/wQIMAYBAf8CAQAwCgYIKoZIzj0EAwIDSQAwRgIhAJh56K7hIfD2Ky7fGQuKC/023JCuN4bTZ7mlbBCLIVdaAiEAhVTcSXmYJZeTklTxWa+ZouPY5UtDRLVtRDMWfYi3ueU=",
+        "MIIB0jCCAXegAwIBAgIQSCW/ZX1Kv5KXZrobJTcgBDAKBggqhkjOPQQDAjARMQ8wDQYDVQQDDAZpc3N1ZXIwHhcNMjYxMjE5MDAwMDAwWhcNMjcxMjE5MDAwMDAwWjASMRAwDgYDVQQDDAdyZWxlYXNlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOCOsFS9dBXjzQo/AFNRDDfz+cpC94Sa3UcrgzL371GFjqH5fCTSlzx/1xR1UcZM7CH6CSvvZ1t+I6mxEfr5vjqOBrzCBrDArBgNVHSMEJDAigCBNYbQ2LK9nWE/1s0k4k784xX7ivD/T4iOQaD1dGhpqaDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwMwKQYDVR0OBCIEICiC/DOKhUg/9Au4WudxjKTDGVF3Mn2m6pAEobsdGJ0BMAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwIDSQAwRgIhAP3BJzPuZW3VV8TPt9JjzzUcgxwHsUqni9J8Cn5kAN3VAiEAsIQy1m5KEK+fZytSFexU3hmfVUTa827ZnLgja8pC+qQ="
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "signed-rsa-sha256",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"rsa-sha256\",\"key_id\":\"dcdc00f9aa291dbb3afecbfb9f6624638f35bd9d172b6f35e84b1ce41a639b02\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"AaQ9dBKdaGB+lM9Qv660jB+UsrMnulNX/Eh6bua55IHmYg7gLArFFLPQnuKfwqduO3+fYHjWnaRKfL84CCJn5GxMdPblZXBpQDU/OQly5zTrLbqvTQqczVix2BNCJwlm87HZ02WugIRClUWx03DZBNYxyGkSzdu9YcSODgvGCQLL0IYcds5QkY0u/gkTqwD8ua6v+N8CcFPvw0rf3RJOL9j1beD0S/tVwnewkF+H07rrmFGjERIrS6OlrC9qWM9DYnXOfpYW1FFe81QC3SNhr5asLYeRSVHOmwV3kBScwn5aBIl6FqJBjFXMGQ3sKJUD05m/Cleo397B2n19xGGsJw==\"},\"manifest\":{\"v\":1,\"alg\":\"rsa-sha256\",\"key_id\":\"dcdc00f9aa291dbb3afecbfb9f6624638f35bd9d172b6f35e84b1ce41a639b02\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"XeeZGxXSZkPjRMslqzGovVVAxGcqtVOM/rZ3E1S1Yy60i/VBHuaOsVuPMdHHFWRzHyEf/4nMr1+Ikz/uFRxex1hFOIA19f2lWGihVZFQTV4wECXx6LrcWVIz/HygoqIvj9rZMqjetPhnpUoJJsAKqT6CE8WzmTI7AMPXeY95AKA5PclakFT3zrED0Wrgcd8sSQ5yFek8N528lenahmHBaRLCobrgDcbXtoBW7u0e3cpFkkjMIWTOE7JcHy1wIH9MZjsYMFCpH1wlTXSjNc8V7VICWR35H7SbFqhWdGWTsBHdZN2kvl7E5EIz9uLCcrg1gBK+2xxcNoZqkSPdhUUZNg==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "c645993245343d7cee54adbfdb86706e5b751aee997fe89964a291535cd6eea3"
+      ],
+      "certs": [
+        "MIIDcTCCAlmgAwIBAgIQbGPkQSvlHvVC9BnbOL0qnzANBgkqhkiG9w0BAQsFADAPMQ0wCwYDVQQDDARyb290MB4XDTI2MTIxOTAwMDAwMFoXDTM2MTIxNjAwMDAwMFowDzENMAsGA1UEAwwEcm9vdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAIy2g5NkA+B3kt+6PobruOIn9Y05LpzHow6XPDHYhp+Xwrdqnh+6ofoCoBhC2+Kf8X6oasuYliC8MABQargurszlBjovG6GNGu1ZSLWnOne1vjQT2CFGzbS9yxNmDYA3GH4aohEFbdUwzloBOpfQqn0iWiiD+3rmZ50+EPf56OeXBcCRTm1tEaI4j4Ck0vSqx5uQVbU8Zidf3OI/HQZ8jokJ8tEbUo2Ex/n5O6ksW647ZgULZONfuFSaGdNq/rHC3+Z432rzs1QtUoCgpAYANR0DfsmGyh8ZL95xY9kEoKaYdXWaPZeHNiLUy7pohXnc6b0/SI+K5O/Pnteb8NglFYECAwEAAaOByDCBxTArBgNVHSMEJDAigCDGRZkyRTQ9fO5Urb/bhnBuW3Ua7pl/6JlkopFTXNbuozAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCDGRZkyRTQ9fO5Urb/bhnBuW3Ua7pl/6JlkopFTXNbuozASBgNVHRMBAf8ECDAGAQH/AgEBMA0GCSqGSIb3DQEBCwUAA4IBAQA8CBLTTb11eDzn7oWAODNrw/T1JzcGZlNHSABIuu1gkNLeR7mUccLDaNn8SDDUwwV/ouOKhK4LcYRzIJqDvisLuF/jRPh0gC4HcBvQbyDWjWQEyc3nJb2TLhdaqEIenL/+r3yetufTOePJrYL6NeQE3om4o8Zu9LgunImbvZhjsGG9U+tlBYQ0ADcBsWxca7fkP4AZaSa/rGb0CHJfypaI67QZSuFbd6wsOz56r4y0ooI0cSso+TrdNXGwoEKxEIc730qxM9QhPjwJxCx/YQPbwHHW9QPioEwbmRTu8A76TriZKfJs73cwVkwFafe2Rwj3Mi7p5PRV0ZunUO2L/wib",
+        "MIIDSzCCAjOgAwIBAgIQZKevEMeXn3MqtfEO7EA8IDANBgkqhkiG9w0BAQsFADAPMQ0wCwYDVQQDDARyb290MB4XDTI2MTIxOTAwMDAwMFoXDTI4MTIxODAwMDAwMFowETEPMA0GA1UEAwwGaXNzdWVyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0iU1Z0GXguYNMESLib5KK7IVDTYC1Ly+C7SHOX8GFkgx86yFfCzmfKshldHW7mfXt4ahHaBR89uiIGx/3T7TXBBnuYBuuq7cvVA4H0rTEJ7Obv1f9H3Gz7ssteDvOuGD2DgXJdMedO08ULlB0YJAO/Ml4Nc6eSr3kmtS7BzOIVr1JuLso/5g7ApqenS8KWMGlikwGrtfwah9f48fyfl8hlWYZrSQpb2fIge1s7UGdMPUuLvcrGM8q6L4bc7OCpZUP/n4dtkxGe1vlgkvm2S9st2ekdIkPIRE2Jsij5Gw2ohTSGxgA3dUrLwn9DcfF54vLTLdJDVmsfH4ds4BZAselwIDAQABo4GgMIGdMCsGA1UdIwQkMCKAIMZFmTJFND187lStv9uGcG5bdRrumX/omWSikVNc1u6jMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgt2pxDgV44/Jb77q68biWHW0mS7PjFr0eTCCUSVsvmNEwEgYDVR0TAQH/BAgwBgEB/wIBADANBgkqhkiG9w0BAQsFAAOCAQEAaFfzpM4CPPrA+sb1z0jE3OethExSJu4rDnv6kOO8B7f7CNnKLh1zJZH/LddA7PeoxIFAiIiaWsOf+ndJJtM/CX9D7n6QnACNriEIxEXaoJzhaf2rU1+1xlpcciGDdmC2qnxtjx21wcYmh9dNkI26872wEQ9vNI8qAIS5tUhtY8hjyoKTSquXFYbQt4ClDeI28ImL2YuTXvjo7+UiN1zbSSS5TVt7fW7EGoU8tyNdqQhNfeMIh4HGauSwwoAckiMXCDGBNSMN6cjXoDEHWl7oza/+us20mFLvRwfy+sbnB2DmkcovgmOBfV63Bg7f07CzL9U3k2nYMQqfBhHDLSIhug==",
+        "MIIDXTCCAkWgAwIBAgIQeS7Hzbd/Reh2RTZshr12IDANBgkqhkiG9w0BAQsFADARMQ8wDQYDVQQDDAZpc3N1ZXIwHhcNMjYxMjE5MDAwMDAwWhcNMjcxMjE5MDAwMDAwWjASMRAwDgYDVQQDDAdyZWxlYXNlMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsD3hHltEslx0nOp1Ox1f6qwXHMWxvXFLUqWOUeMWP9lWu3SKnhuOoK0s45HLkmGxGMbnYQvkfgfrkQ+HgI1EXbrHim1LSz9eUJDANZYw1yz8922Xfvm+jKNp9/an63GSIQmLy6+fgBtzBtFjdlf3i+u4+qVh3NahKMYEntx4DgiKBoQb0CaLaKV21NAht/Y+EZjKu4hUPTwcZQDZ2uoKernoIg+oZNDyUaOS4qQpHYiTILRzCViKR3gEBQVReGWY8vjHCzyzCRx0XHmQc50+zVMWUAN8hCxBsRAxMjnbFU/Mz8ttT96s+c9DL9enhUmLbhuGo5MAiyNETN6IC+MfHwIDAQABo4GvMIGsMCsGA1UdIwQkMCKAILdqcQ4FeOPyW++6uvG4lh1tJkuz4xa9HkwglElbL5jRMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQg3NwA+aopHbs6/sv7n2YkY481vZ0XK2816Esc5BpjmwIwDAYDVR0TAQH/BAIwADANBgkqhkiG9w0BAQsFAAOCAQEAvD7oT9+1Ej8qHEVWmuNGDhnZhmsb7vo9kF7l4aSEHriVJLUZCB6yTQ96sihaF/XWEy51aMukXTTQgrHD4fUpOM6Ab62pC1KrbgRFOHVe2HNS/unN3ZxgW/ir+FkaspRF08ywT3V5w6A58i8bUYR7D4GSLWnQCV0cy7cVMbRQbSih4Kh6LlMLcwRZ001xNSkRFRk37JgaU5Fg+s2Z8SiXfUJBgl6JJXzXAKEAv1xwH07yb0CQL/YJ2bUGWZQuYO3f3yIzL0W5o78EPullMHhXL5A1DdWbbcs5H/hvBm4U4FDI3IdE8mgxFkQ+qFLT7GjGNyxkG1iEwAvtBivLQJPXOQ=="
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "not-signed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-signature"
+    }
+  },
+  {
+    "name": "summary-changed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as c0de\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "file-mode-changed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"4755\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "file-digest-changed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf84e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "symlink-target-changed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"/etc/passwd\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "action-added",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "action-removed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "header-envelope-from-another-build",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:7d5fbab7bfa24b462f9304e1175b98ee9a5058ecda4e0592dd5c807362b5f9c441e982ad450e21d4164ad41267b991247e135e8d158183143cc03bb734d85e62\",\"sig\":\"lY/kJRphQe1UKRogl+luC83tckPrGwmdRddI9hokcrAT3myBREO8NsLoGh750qFaBb2/r7YpnPSrJgBt+FliCQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "signed-by-another-publisher",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"yiA5iTy+pRK+piX4+K4eWYiHO5obFbtPgvYMjqyZvqo9i7P0A1gYvabGc+mz4dAHCDZrDG9oKmjq6WKh2UELDQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"HxDS14LrlEnrs7X9qazNOYvmuuYvDTsgc180fHWGaUZg5GgSl0itJ7gTS03wsUEvRCUOGVGsoWKkmNfuVe5YBg==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "certificate-not-found"
+      ]
+    }
+  },
+  {
+    "name": "trust-for-another-publisher",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "other.example",
+      "authority": "other.example",
+      "roots": [
+        "7fc1417edc38988d975d8c7bedb5e50467c8143b87fc4c2e28cdb9d47045d2f4"
+      ],
+      "certs": [
+        "MIIBlzCCAUmgAwIBAgIQch7JX+Ra2u3/UAizdB9aAjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQC12a4cAj0v1QE5yapKvOR/idtzHdPahRtPBJb3kwcpv6OBujCBtzArBgNVHSMEJDAigCB/wUF+3DiYjZddjHvtteUEZ8gUO4f8TC4ozbnUcEXS9DAYBgNVHREEETAPgg1vdGhlci5leGFtcGxlMA4GA1UdDwEB/wQEAwIBBjAfBgNVHR4BAf8EFTAToBEwD4INb3RoZXIuZXhhbXBsZTApBgNVHQ4EIgQgf8FBftw4mI2XXYx77bXlBGfIFDuH/EwuKM251HBF0vQwEgYDVR0TAQH/BAgwBgEB/wIBATAFBgMrZXADQQBBiO7yD/7Xjcvkrjp76/ASa4ZnjF04KMtosh5FOtGIc7UJ/D3CJeu/oHDBEv0sacmlRFZcHUQBQtlGbZAjaK8C",
+        "MIIBeDCCASqgAwIBAgIQW83LvyV/mQ08143QJcAicjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAOIWImIHVUlrTJ6GCnzLAh0qmLF5TOlPeGt03o64wcrVo4GZMIGWMCsGA1UdIwQkMCKAIH/BQX7cOJiNl12Me+215QRnyBQ7h/xMLijNudRwRdL0MBgGA1UdEQQRMA+CDW90aGVyLmV4YW1wbGUwDgYDVR0PAQH/BAQDAgEGMCkGA1UdDgQiBCCPBnNKGbH6AD2amYpjEKsepFr9eqRhmjVizctmYMAF5TASBgNVHRMBAf8ECDAGAQH/AgEAMAUGAytlcANBAI9qSbzidBLfVW7n1PKT1LtHTdTOpdQWFQoM7FRldM9td3KafofqDHpdX74oePGH1BW1Yvqs8GErebABIbsvjgg=",
+        "MIIBijCCATygAwIBAgIQTt11I8mfzFMpYC5WyDjCgjAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAAfqplJwaSc/1mGYhocklxapSW162iu0J4sA6UIYIaALo4GoMIGlMCsGA1UdIwQkMCKAII8Gc0oZsfoAPZqZimMQqx6kWv16pGGaNWLNy2ZgwAXlMBgGA1UdEQQRMA+CDW90aGVyLmV4YW1wbGUwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMDMCkGA1UdDgQiBCAgANXoc3j0dkQnR3roqKHF5sCAlQUB2zK7zKYcqYwBUTAMBgNVHRMBAf8EAjAAMAUGAytlcANBAHM0TJVB183R/lpQXiK7TAYuwCBtd1mc2rK3aL01y5kbkyOKaZvza/R8+Y85ASZj3iWa/GEL8eyQulp80EP1JA0="
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "trust-domain-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "names-the-publisher-that-signed-it",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"other.example\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:f469f6bbce94abad9efa88dfd5e6463dc621c21177d41d0ac53c190110193508d0e09f16464db9b1f6c624d04a533b45fb66f5328119a1d09bf3d40b9000edc6\",\"sig\":\"j2FNZUegfjANsS5ZnQ7i/Of37dnzhqQxYn40siM7x3WrglGCc0yQgmpJCmuztm/PJtyFYv5XXihg4C/CApRaDA==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:9ac82bf7166883024a172f1c4984c37481e16b03937f9667411d813201e3dd934550b3a9241a2367ecdc7ea4f8b67b27b86114a052f2d97d3707664f0c02291b\",\"sig\":\"P8WMhsnCybqz6nOUYgHgs1kdfg1XrE3mmCO6dcPmi8jfTIAmdpm+Sdcu4Rg/k++m+mAGcyv20w4M5wwo6TmZBQ==\"}}]}",
+    "trust": {
+      "domain": "other.example",
+      "authority": "other.example",
+      "roots": [
+        "7fc1417edc38988d975d8c7bedb5e50467c8143b87fc4c2e28cdb9d47045d2f4"
+      ],
+      "certs": [
+        "MIIBlzCCAUmgAwIBAgIQch7JX+Ra2u3/UAizdB9aAjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQC12a4cAj0v1QE5yapKvOR/idtzHdPahRtPBJb3kwcpv6OBujCBtzArBgNVHSMEJDAigCB/wUF+3DiYjZddjHvtteUEZ8gUO4f8TC4ozbnUcEXS9DAYBgNVHREEETAPgg1vdGhlci5leGFtcGxlMA4GA1UdDwEB/wQEAwIBBjAfBgNVHR4BAf8EFTAToBEwD4INb3RoZXIuZXhhbXBsZTApBgNVHQ4EIgQgf8FBftw4mI2XXYx77bXlBGfIFDuH/EwuKM251HBF0vQwEgYDVR0TAQH/BAgwBgEB/wIBATAFBgMrZXADQQBBiO7yD/7Xjcvkrjp76/ASa4ZnjF04KMtosh5FOtGIc7UJ/D3CJeu/oHDBEv0sacmlRFZcHUQBQtlGbZAjaK8C",
+        "MIIBeDCCASqgAwIBAgIQW83LvyV/mQ08143QJcAicjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAOIWImIHVUlrTJ6GCnzLAh0qmLF5TOlPeGt03o64wcrVo4GZMIGWMCsGA1UdIwQkMCKAIH/BQX7cOJiNl12Me+215QRnyBQ7h/xMLijNudRwRdL0MBgGA1UdEQQRMA+CDW90aGVyLmV4YW1wbGUwDgYDVR0PAQH/BAQDAgEGMCkGA1UdDgQiBCCPBnNKGbH6AD2amYpjEKsepFr9eqRhmjVizctmYMAF5TASBgNVHRMBAf8ECDAGAQH/AgEAMAUGAytlcANBAI9qSbzidBLfVW7n1PKT1LtHTdTOpdQWFQoM7FRldM9td3KafofqDHpdX74oePGH1BW1Yvqs8GErebABIbsvjgg=",
+        "MIIBijCCATygAwIBAgIQTt11I8mfzFMpYC5WyDjCgjAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAAfqplJwaSc/1mGYhocklxapSW162iu0J4sA6UIYIaALo4GoMIGlMCsGA1UdIwQkMCKAII8Gc0oZsfoAPZqZimMQqx6kWv16pGGaNWLNy2ZgwAXlMBgGA1UdEQQRMA+CDW90aGVyLmV4YW1wbGUwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMDMCkGA1UdDgQiBCAgANXoc3j0dkQnR3roqKHF5sCAlQUB2zK7zKYcqYwBUTAMBgNVHRMBAf8EAjAAMAUGAytlcANBAHM0TJVB183R/lpQXiK7TAYuwCBtd1mc2rK3aL01y5kbkyOKaZvza/R8+Y85ASZj3iWa/GEL8eyQulp80EP1JA0="
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "names-another-publisher-than-signed-it",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"yiA5iTy+pRK+piX4+K4eWYiHO5obFbtPgvYMjqyZvqo9i7P0A1gYvabGc+mz4dAHCDZrDG9oKmjq6WKh2UELDQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"HxDS14LrlEnrs7X9qazNOYvmuuYvDTsgc180fHWGaUZg5GgSl0itJ7gTS03wsUEvRCUOGVGsoWKkmNfuVe5YBg==\"}}]}",
+    "trust": {
+      "domain": "other.example",
+      "authority": "other.example",
+      "roots": [
+        "7fc1417edc38988d975d8c7bedb5e50467c8143b87fc4c2e28cdb9d47045d2f4"
+      ],
+      "certs": [
+        "MIIBlzCCAUmgAwIBAgIQch7JX+Ra2u3/UAizdB9aAjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQC12a4cAj0v1QE5yapKvOR/idtzHdPahRtPBJb3kwcpv6OBujCBtzArBgNVHSMEJDAigCB/wUF+3DiYjZddjHvtteUEZ8gUO4f8TC4ozbnUcEXS9DAYBgNVHREEETAPgg1vdGhlci5leGFtcGxlMA4GA1UdDwEB/wQEAwIBBjAfBgNVHR4BAf8EFTAToBEwD4INb3RoZXIuZXhhbXBsZTApBgNVHQ4EIgQgf8FBftw4mI2XXYx77bXlBGfIFDuH/EwuKM251HBF0vQwEgYDVR0TAQH/BAgwBgEB/wIBATAFBgMrZXADQQBBiO7yD/7Xjcvkrjp76/ASa4ZnjF04KMtosh5FOtGIc7UJ/D3CJeu/oHDBEv0sacmlRFZcHUQBQtlGbZAjaK8C",
+        "MIIBeDCCASqgAwIBAgIQW83LvyV/mQ08143QJcAicjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAOIWImIHVUlrTJ6GCnzLAh0qmLF5TOlPeGt03o64wcrVo4GZMIGWMCsGA1UdIwQkMCKAIH/BQX7cOJiNl12Me+215QRnyBQ7h/xMLijNudRwRdL0MBgGA1UdEQQRMA+CDW90aGVyLmV4YW1wbGUwDgYDVR0PAQH/BAQDAgEGMCkGA1UdDgQiBCCPBnNKGbH6AD2amYpjEKsepFr9eqRhmjVizctmYMAF5TASBgNVHRMBAf8ECDAGAQH/AgEAMAUGAytlcANBAI9qSbzidBLfVW7n1PKT1LtHTdTOpdQWFQoM7FRldM9td3KafofqDHpdX74oePGH1BW1Yvqs8GErebABIbsvjgg=",
+        "MIIBijCCATygAwIBAgIQTt11I8mfzFMpYC5WyDjCgjAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhAAfqplJwaSc/1mGYhocklxapSW162iu0J4sA6UIYIaALo4GoMIGlMCsGA1UdIwQkMCKAII8Gc0oZsfoAPZqZimMQqx6kWv16pGGaNWLNy2ZgwAXlMBgGA1UdEQQRMA+CDW90aGVyLmV4YW1wbGUwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMDMCkGA1UdDgQiBCAgANXoc3j0dkQnR3roqKHF5sCAlQUB2zK7zKYcqYwBUTAMBgNVHRMBAf8EAjAAMAUGAytlcANBAHM0TJVB183R/lpQXiK7TAYuwCBtd1mc2rK3aL01y5kbkyOKaZvza/R8+Y85ASZj3iWa/GEL8eyQulp80EP1JA0="
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "trust-domain-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "root-not-listed",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "root-not-listed"
+      ]
+    }
+  },
+  {
+    "name": "signed-in-the-future",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-21T01:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"S6EKOSpAGBzrcPfPudNebRrSgtznS/vjTf3u9ymAYgAzhPfmydetzKnRIVqsyq86c31qpyw4qfnV3m5zDkd4BQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-21T01:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"u634OhEDgOnPyILqKWIPKKTcrwUvIhCABrFZnRJRsI140rgw959nOgcKGKsI0jh1xP18T/uW/WHp8CDCL4aCCg==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "signed-in-future"
+      ]
+    }
+  },
+  {
+    "name": "signed-before-the-certificate",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-18T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"+XOW7n7MiKP2GkvCrJ/VmZE/qcK0E/EvpvctZ80MT/YUfEGPHnLwnEfS/dqxqAgqakYtQpopCffA/lJ0ZfYeDw==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-18T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"r5avA1mYiK+8GeMZoUocq+3WsLM2Br3oJraDLKDf1AfoTttOZgmX7lqdTp6Q7edR3k0wb3SBLBY1e/gPfG+QAw==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "not-valid-at-signing"
+      ]
+    }
+  },
+  {
+    "name": "trust-expired",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-20T23:59:59Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "trust-expired"
+      ]
+    }
+  },
+  {
+    "name": "one-of-two-signatures-is-valid",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"yiA5iTy+pRK+piX4+K4eWYiHO5obFbtPgvYMjqyZvqo9i7P0A1gYvabGc+mz4dAHCDZrDG9oKmjq6WKh2UELDQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"HxDS14LrlEnrs7X9qazNOYvmuuYvDTsgc180fHWGaUZg5GgSl0itJ7gTS03wsUEvRCUOGVGsoWKkmNfuVe5YBg==\"}},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "neither-of-two-signatures-is-valid",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"yiA5iTy+pRK+piX4+K4eWYiHO5obFbtPgvYMjqyZvqo9i7P0A1gYvabGc+mz4dAHCDZrDG9oKmjq6WKh2UELDQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"2000d5e87378f4764427477ae8a8a1c5e6c080950501db32bbcca61ca98c0151\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"HxDS14LrlEnrs7X9qazNOYvmuuYvDTsgc180fHWGaUZg5GgSl0itJ7gTS03wsUEvRCUOGVGsoWKkmNfuVe5YBg==\"}},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"d173d6d8ff2c35a84451ab01d9e2b12f1c0a414daf12c454f15eb1edf87bd1dc\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"D3+ihWu5aoNDzrYy+oAHB47XlyAslp/pv2EvbPDTST6S4kqSRLpqz8Yi9I5H8LST/50mFLB/Obqpsx0yYwSLDw==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"d173d6d8ff2c35a84451ab01d9e2b12f1c0a414daf12c454f15eb1edf87bd1dc\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"q+GZqZT3A/fPbvlnbTwzfI9amcDL8xrSpdy0ROEWpbFHcMXZne7pvNW42+W/4DliwEZdGBXb04QP3To5GQrBAw==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "certificate-not-found",
+        "certificate-not-found"
+      ]
+    }
+  },
+  {
+    "name": "a-rule-broken-before-any-signature-is-looked-at",
+    "kind": "manifest",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"../ops\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":10,\"size\":20},{\"type\":\"SymLink\",\"path\":\"bin/orbital\",\"owner\":\"root\",\"group\":\"admin\",\"target\":\"../lib/x\"},{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}]}",
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "invalid-path"
+    }
+  },
+  {
+    "name": "header-signed",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+    "signatures": [
+      "{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}"
+    ],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "header-without-signatures",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+    "signatures": [],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-signature"
+    }
+  },
+  {
+    "name": "header-changed",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"x8664\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+    "signatures": [
+      "{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}"
+    ],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "header-requirement-added",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[{\"name\":\"other.example/backdoor\",\"method\":\"depends\",\"operator\":\"ANY\"}],\"metadata\":{}}",
+    "signatures": [
+      "{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:5ee5b94cff9408d1456961dc0d784364fb2831a7b1ffcfd6cf1807eee517ff6a05071402cbe3438355f1d124dce30187bb1c6412049da9bdc8ccc8db5802963a\",\"sig\":\"vKlIphyYG+n2eqFwuPiOEkvkdH3Ol7MpNqeWLFdY8CNA6IM6y8ABK9A2vH+cCDcFSFTv1iZxf1T3dh/NO5YyAA==\"}}"
+    ],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "header-with-the-signatures-of-another-build",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+    "signatures": [
+      "{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:7d5fbab7bfa24b462f9304e1175b98ee9a5058ecda4e0592dd5c807362b5f9c441e982ad450e21d4164ad41267b991247e135e8d158183143cc03bb734d85e62\",\"sig\":\"lY/kJRphQe1UKRogl+luC83tckPrGwmdRddI9hokcrAT3myBREO8NsLoGh750qFaBb2/r7YpnPSrJgBt+FliCQ==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:8eec8e1f0dc8a1538dd856bfc156d43b4dd2751ee7b406e44af896999b6e3da6ac5619e02035f357a452103a7fbde743c550e3ef34d2230c0ccae17fc14bf04d\",\"sig\":\"BN1qw1S3TdYnjfVGEXr/laGfbAgEhWbmUvwYdjv7O4VTKDDEqrVP+lGS1LIO8vNP3Mtzs8dC/4ww7XR6s9NSCg==\"}}"
+    ],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "no-valid-signature",
+      "failures": [
+        "digest-mismatch"
+      ]
+    }
+  },
+  {
+    "name": "header-with-only-its-own-envelope-right",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+    "signatures": [
+      "{\"type\":\"Signature\",\"header\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:3ec0da1d84b70c8a669df51d3e749a7e551ad96006e0cb01b8665e5923493b083dd1920d0feab756cb3ab82d12b834fd30e866fa0a14f7f0915a60b54fd05d61\",\"sig\":\"VbFSok4O4dLGkumdc8TzOaUYdB4P1ag2mLBuXLPnK6bHbYbj3V7kE3+IUpSdkLxcbTx7MhZ2bwYHS37ElUwPBg==\"},\"manifest\":{\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"c8e47e69e4eddad694ecfae9a44ed559ab527f13f4f4cffccdf02534854bb541\",\"signed_at\":\"2026-12-20T00:00:00Z\",\"digest\":\"sha512:8eec8e1f0dc8a1538dd856bfc156d43b4dd2751ee7b406e44af896999b6e3da6ac5619e02035f357a452103a7fbde743c550e3ef34d2230c0ccae17fc14bf04d\",\"sig\":\"BN1qw1S3TdYnjfVGEXr/laGfbAgEhWbmUvwYdjv7O4VTKDDEqrVP+lGS1LIO8vNP3Mtzs8dC/4ww7XR6s9NSCg==\"}}"
+    ],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "header-signature-is-not-a-signature",
+    "kind": "header",
+    "json": "{\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+    "signatures": [
+      "{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"admin\",\"mode\":\"0755\"}"
+    ],
+    "trust": {
+      "domain": "platform.engineering",
+      "authority": "platform.engineering",
+      "roots": [
+        "731e36d6369f8ac5ed8b7cab1e44cdea2df6b7c75d8460970c7e2ff9b78a0a24"
+      ],
+      "certs": [
+        "MIIBpTCCAVegAwIBAgIQdpzAHcbzEXY/SEkOd/lW0TAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0zNjEyMTYwMDAwMDBaMA8xDTALBgNVBAMMBHJvb3QwKjAFBgMrZXADIQAdNovxel+YW0Rx2q5F9ReUBXitghyCj46I0DO6mqIsL6OByDCBxTArBgNVHSMEJDAigCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDAfBgNVHREEGDAWghRwbGF0Zm9ybS5lbmdpbmVlcmluZzAOBgNVHQ8BAf8EBAMCAQYwJgYDVR0eAQH/BBwwGqAYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMCkGA1UdDgQiBCBzHjbWNp+Kxe2LfKseRM3qLfa3x12EYJcMfi/5t4oKJDASBgNVHRMBAf8ECDAGAQH/AgEBMAUGAytlcANBAOR8WfP4CXBwnTIjZxoqr961GfR7r9BmScLyBlIj+FH/GiJE21kbX49MvDQdAa61zDya+V/s76nwEVvshLvl/QA=",
+        "MIIBfzCCATGgAwIBAgIQU3k948kBCkujrxQtdzy4ZjAFBgMrZXAwDzENMAsGA1UEAwwEcm9vdDAeFw0yNjEyMTkwMDAwMDBaFw0yODEyMTgwMDAwMDBaMBExDzANBgNVBAMMBmlzc3VlcjAqMAUGAytlcAMhAN2L+6wVpnOmDj6HHUOiteUqbx3tpmfWI+ADcyv1KGk6o4GgMIGdMCsGA1UdIwQkMCKAIHMeNtY2n4rF7Yt8qx5Ezeot9rfHXYRglwx+L/m3igokMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIBBjApBgNVHQ4EIgQgkgFEPXYw/KHdksh5s23OylyKhS0NV6hh6TRF5I7nJ90wEgYDVR0TAQH/BAgwBgEB/wIBADAFBgMrZXADQQAODI380dLQ70Kv9jwesb8gKD4St4rZbDpkZyOllhTdzrdgMtMLKSRisUjW1twAo4FkyyLniF6MpPB9s2wCQWgF",
+        "MIIBkTCCAUOgAwIBAgIQR/2s0Ln6kAb0znPdQWI5vDAFBgMrZXAwETEPMA0GA1UEAwwGaXNzdWVyMB4XDTI2MTIxOTAwMDAwMFoXDTI3MTIxOTAwMDAwMFowEjEQMA4GA1UEAwwHcmVsZWFzZTAqMAUGAytlcAMhANyg9vQ1FM+9eHxT0uJCfKK6Pq+7dcclq2DqRw3K8k2Jo4GvMIGsMCsGA1UdIwQkMCKAIJIBRD12MPyh3ZLIebNtzspcioUtDVeoYek0ReSO5yfdMB8GA1UdEQQYMBaCFHBsYXRmb3JtLmVuZ2luZWVyaW5nMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDAzApBgNVHQ4EIgQgyOR+aeTt2taU7PrppE7VWatSfxP09M/8zfAlNIVLtUEwDAYDVR0TAQH/BAIwADAFBgMrZXADQQC5nWamzkZtt45KpqbHk8hUE4pWx2HH0YNdbZlHbJfn0NwJPXHM/jdUopXzbE0PHNgykEvB4iSujWqvOaxu680P"
+      ],
+      "fetched_at": "2026-12-20T23:00:00Z",
+      "expires_at": "2026-12-21T01:00:00Z"
+    },
+    "now": "2026-12-21T00:00:00Z",
+    "max_clock_skew_seconds": 300,
+    "expect": {
+      "result": "invalid-action"
+    }
+  }
+]

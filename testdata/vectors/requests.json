@@ -1,0 +1,17 @@
+[
+{"name":"short","text":"formae","expect":{"result":"ok","text":"formae","operator":"ANY"}},
+{"name":"short-release","text":"formae@1.2.3","expect":{"result":"ok","text":"formae@1.2.3","operator":"EQ"}},
+{"name":"short-build","text":"formae@1.2.3_20261221T093000Z","expect":{"result":"ok","text":"formae@1.2.3_20261221T093000Z","operator":"EXQ"}},
+{"name":"full","text":"platform.engineering/formae","expect":{"result":"ok","text":"platform.engineering/formae","publisher":"platform.engineering","operator":"ANY"}},
+{"name":"full-release","text":"platform.engineering/formae@1.2.3-rc.1","expect":{"result":"ok","text":"platform.engineering/formae@1.2.3-rc.1","publisher":"platform.engineering","operator":"EQ"}},
+{"name":"full-build","text":"platform.engineering/formae@1.2.3_20261221T093000Z","expect":{"result":"ok","text":"platform.engineering/formae@1.2.3_20261221T093000Z","publisher":"platform.engineering","operator":"EXQ"}},
+{"name":"publisher-upper-case","text":"Platform.Engineering/formae@1.2.3","expect":{"result":"ok","text":"platform.engineering/formae@1.2.3","publisher":"platform.engineering","operator":"EQ"}},
+{"name":"empty","text":"","expect":{"result":"invalid-name"}},
+{"name":"only-a-version","text":"@1.2.3","expect":{"result":"invalid-name"}},
+{"name":"empty-version","text":"formae@","expect":{"result":"invalid-version"}},
+{"name":"bad-version","text":"formae@latest","expect":{"result":"invalid-version"}},
+{"name":"two-at-signs","text":"formae@1.2.3@4","expect":{"result":"invalid-version"}},
+{"name":"upper-case","text":"Formae","expect":{"result":"invalid-name"}},
+{"name":"empty-publisher","text":"/formae","expect":{"result":"invalid-domain"}},
+{"name":"operator-in-text","text":"formae>=1.2.3","expect":{"result":"invalid-name"}}
+]

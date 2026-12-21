@@ -1,0 +1,54 @@
+name: Interop
+
+# Holds this implementation to the Rust one (orbitalv3): the shared test vectors
+# must be the same files. The tests in CI then check that this implementation
+# gives the results those vectors expect. Runs nightly as well, because a
+# change in orbitalv3 starts no workflow here.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  schedule:
+    - cron: "7 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: orbital-go
+      - uses: actions/checkout@v7
+        with:
+          repository: platform-engineering-labs/orbitalv3
+          path: orbitalv3
+      - name: The test vectors are the ones orbitalv3 generates
+        run: |
+          if ! diff -r orbitalv3/testdata/vectors orbital-go/testdata/vectors; then
+            echo "::error::testdata/vectors differs from the orbitalv3 repository: copy the files from there"
+            exit 1
+          fi
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: The vectors pass
+        working-directory: orbital-go
+        run: |
+          go test -run 'Vectors$' -v ./... > interop.log || { tail -n 50 interop.log; exit 1; }
+          # a renamed test would match nothing and pass
+          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature; do
+            if ! grep -q -- "^--- PASS: Test${test}Vectors" interop.log; then
+              echo "::error::the vector test Test${test}Vectors did not run"
+              exit 1
+            fi
+          done
