@@ -6,6 +6,7 @@ require (
 	github.com/apple/pkl-go v0.15.0
 	github.com/klauspost/compress v1.21.0
 	github.com/platform-engineering-labs/opki-go v0.1.2
+	github.com/platform-engineering-labs/osat-go v0.3.0
 	github.com/platform-engineering-labs/pelz-go v0.1.0
 )
 

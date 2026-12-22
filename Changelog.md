@@ -21,6 +21,18 @@ The archive, in the package `archive`:
 - Signing an archive, which keeps its payload as it is.
 - Archives built here are read by the Rust implementation, and the other way round.
 
+Solving, in the package `solve`:
+
+- Which packages to install and remove for what is asked, found with
+  [osat-go](https://github.com/platform-engineering-labs/osat-go). Jobs install, remove, update and
+  upgrade. Packages are kept as new as they can be, or as they are, by the policy.
+- The repositories are an order of preference: a package of the first is chosen before a newer one
+  of the second, and the second's when the first's cannot be installed.
+- What is installed stays unless it is removed, and a frozen package stays as it is. When there is
+  no solution, the error's `Reasons` say which of the things asked for and held cannot go together.
+- It gives the answer the Rust implementation gives, for the shared vectors and for 60,000 made-up
+  requests that both were run on.
+
 Opkgfiles, in the package `opkgfile`:
 
 - An Opkgfile is written in Pkl and evaluated with

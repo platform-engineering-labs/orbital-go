@@ -45,7 +45,73 @@ const (
 	// shape of one, and one that cannot be evaluated.
 	CodeInvalidOpkgfile Code = "invalid-opkgfile"
 	CodePkl             Code = "pkl"
+	// From the solve package: a job on a package that is not installed, a
+	// job that would remove a frozen package, jobs that no set of packages
+	// does, and a search that was stopped at its limit.
+	CodeNotInstalled Code = "not-installed"
+	CodeFrozen       Code = "frozen"
+	CodeUnsolvable   Code = "unsolvable"
+	CodeTooHard      Code = "too-hard"
 )
+
+// ReasonKind is which kind of thing a [Reason] is.
+type ReasonKind string
+
+const (
+	// ReasonJob is a job, by its place among the jobs, from 0.
+	ReasonJob ReasonKind = "job"
+	// ReasonFrozen: a frozen package stays as it is.
+	ReasonFrozen ReasonKind = "frozen"
+	// ReasonInstalled: an installed name stays, at some version, unless it
+	// is removed.
+	ReasonInstalled ReasonKind = "installed"
+	// ReasonDepends: a package needs what a requirement asks for.
+	ReasonDepends ReasonKind = "depends"
+	// ReasonConflicts: a package cannot be in a tree with another.
+	ReasonConflicts ReasonKind = "conflicts"
+	// ReasonOneVersion: a tree has one version of a name.
+	ReasonOneVersion ReasonKind = "one-version"
+)
+
+// Reason is one of the things that cannot all hold when there is no
+// solution. It is written in one form, which is what the test vectors hold.
+type Reason struct {
+	Kind ReasonKind
+	// Job is the place of the job, for ReasonJob.
+	Job int
+	// Name is the installed name, for ReasonInstalled.
+	Name PackageName
+	// ID is the frozen package, the package that depends or conflicts, or
+	// the older of two versions.
+	ID ID
+	// Other is what the package conflicts with, or the newer of two
+	// versions.
+	Other ID
+	// Requirement is what the package needs, for ReasonDepends.
+	Requirement Requirement
+}
+
+func (r Reason) String() string {
+	switch r.Kind {
+	case ReasonJob:
+		return fmt.Sprintf("job %d", r.Job)
+	case ReasonFrozen:
+		return "frozen " + r.ID.String()
+	case ReasonInstalled:
+		return "installed " + r.Name.String()
+	case ReasonDepends:
+		text := fmt.Sprintf("depends %s on %s %s", r.ID, r.Requirement.Name, r.Requirement.Operator)
+		if r.Requirement.Version != nil {
+			text += " " + r.Requirement.Version.String()
+		}
+		return text
+	case ReasonConflicts:
+		return fmt.Sprintf("conflicts %s with %s", r.ID, r.Other)
+	case ReasonOneVersion:
+		return fmt.Sprintf("one-version %s %s", r.ID, r.Other)
+	}
+	return string(r.Kind)
+}
 
 // Error is the error type of this module.
 //
@@ -63,6 +129,12 @@ type Error struct {
 	// Err is the error of the read or the write that failed, when Code is
 	// CodeIO.
 	Err error
+	// Reasons holds what cannot all hold, in order, when Code is
+	// CodeUnsolvable. Minimal says whether leaving any one of them out would
+	// let the rest hold: it is false only when a search that would show it
+	// was stopped at its limit.
+	Reasons []Reason
+	Minimal bool
 }
 
 // Unwrap returns the error of the read or the write that failed, if that is

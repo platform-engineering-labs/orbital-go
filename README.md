@@ -16,11 +16,11 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 ## Status
 
-Orbital is being built a layer at a time, each in Rust and then here. Two are done: the model, in
-this package, and the `.opkg` archive, in the packages `archive` and `opkgfile`. Nothing yet reads
-the network.
+Orbital is being built a layer at a time, each in Rust and then here. Three are done: the model,
+in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, and solving, in the
+package `solve`. Nothing yet reads the network.
 
-The model and `archive` are Go alone. `opkgfile` evaluates Pkl, and is the one package that can
+The model, `archive` and `solve` are Go alone. `opkgfile` evaluates Pkl, and is the one package that can
 need cgo: see its documentation for how a program is built to evaluate Pkl in itself.
 
 ## Use
