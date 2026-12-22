@@ -250,6 +250,9 @@ func checkState(db *sql.DB) error {
 	for _, probe := range []string{
 		"SELECT id, publisher, name, version, header, manifest, requested, frozen, installed_by FROM package LIMIT 0",
 		"SELECT path, package, kind FROM object LIMIT 0",
+		"SELECT id, policy, reverses, status FROM tx LIMIT 0",
+		"SELECT tx, seq, kind, target, dependents FROM tx_job LIMIT 0",
+		"SELECT tx, seq, change, package, requested, frozen, done FROM tx_operation LIMIT 0",
 	} {
 		rows, err := db.Query(probe)
 		if err != nil {
@@ -365,22 +368,27 @@ func notInstalled(name orbital.PackageName) error {
 // not at all. A package that is recorded already, of any version, is
 // replaced, and stays frozen if it was.
 func (s *State) Record(manifest *orbital.Manifest, requested bool, by TransactionID) error {
+	return s.within(func(tx *sql.Tx) error { return recordIn(tx, manifest, requested, false, by) })
+}
+
+func recordIn(tx *sql.Tx, manifest *orbital.Manifest, requested, frozen bool, by TransactionID) error {
 	header := manifest.Header()
 	name := header.PackageName()
 	headerJSON, err := header.JSON()
 	if err != nil {
 		return err
 	}
-	return s.within(func(tx *sql.Tx) error {
-		frozen := false
+	{
 		row, has, err := rowOf(tx, name)
 		if err != nil {
 			return err
 		}
 		if has {
-			if err := tx.QueryRow("SELECT frozen FROM package WHERE id = ?1", row).Scan(&frozen); err != nil {
+			var was bool
+			if err := tx.QueryRow("SELECT frozen FROM package WHERE id = ?1", row).Scan(&was); err != nil {
 				return stateError(err)
 			}
+			frozen = frozen || was
 			if _, err := tx.Exec("DELETE FROM package WHERE id = ?1", row); err != nil {
 				return stateError(err)
 			}
@@ -411,7 +419,7 @@ func (s *State) Record(manifest *orbital.Manifest, requested bool, by Transactio
 			}
 		}
 		return nil
-	})
+	}
 }
 
 // Forget takes a package out of what is installed, with every path it has,
@@ -433,6 +441,9 @@ func (s *State) Forget(name orbital.PackageName) (*Record, error) {
 }
 
 func (s *State) flag(column string, name orbital.PackageName, value bool) (bool, error) {
+	if err := s.settled(); err != nil {
+		return false, err
+	}
 	changed := false
 	err := s.within(func(tx *sql.Tx) error {
 		row, has, err := rowOf(tx, name)
@@ -459,7 +470,8 @@ func (s *State) flag(column string, name orbital.PackageName, value bool) (bool,
 
 // SetFrozen freezes an installed package, or thaws it, and reports whether
 // that changed anything. It fails with [orbital.CodeNotInstalled] if it is
-// not installed: only what is installed is frozen.
+// not installed: only what is installed is frozen, and with
+// [orbital.CodeUnfinishedTransaction] while a transaction is open.
 func (s *State) SetFrozen(name orbital.PackageName, frozen bool) (bool, error) {
 	return s.flag("frozen", name, frozen)
 }
@@ -513,6 +525,32 @@ func heldBy(publisher, name, kind string) (Owner, error) {
 // it has, in the order of the names.
 func (s *State) Owners(path orbital.TreePath) ([]Owner, error) {
 	return s.ownersAt(path.String())
+}
+
+// Needs reports whether a package that is installed, apart from those of
+// apart, has something at path or beneath it.
+func (s *State) Needs(path string, apart []orbital.PackageName) (bool, error) {
+	rows, err := s.db.Query(
+		"SELECT p.publisher, p.name FROM object o JOIN package p ON p.id = o.package "+
+			"WHERE o.path = ?1 OR (o.path >= ?2 AND o.path < ?3)", path, path+"/", path+"0")
+	if err != nil {
+		return false, stateError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var publisher, name string
+		if err := rows.Scan(&publisher, &name); err != nil {
+			return false, stateError(err)
+		}
+		parsed, err := orbital.ParsePackageName(publisher + "/" + name)
+		if err != nil {
+			return false, invalidState("%s/%s: %v", publisher, name, err)
+		}
+		if !slices.Contains(apart, parsed) {
+			return true, nil
+		}
+	}
+	return false, wrapState(rows.Err())
 }
 
 // Clashes returns the paths that the packages incoming cannot have, were

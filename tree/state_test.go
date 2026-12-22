@@ -3,10 +3,12 @@ package tree_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 	"github.com/platform-engineering-labs/pelz-go/vectortest"
 )
@@ -22,6 +24,103 @@ type stateStep struct {
 	Path      *string  `json:"path"`
 	Manifests []string `json:"manifests"`
 	Leaving   []string `json:"leaving"`
+
+	Jobs       []string `json:"jobs"`
+	Policy     *string  `json:"policy"`
+	Reverses   *string  `json:"reverses"`
+	Operations []string `json:"operations"`
+	Index      *int     `json:"index"`
+}
+
+type stateLogged struct {
+	ID         string   `json:"id"`
+	Status     string   `json:"status"`
+	Policy     string   `json:"policy"`
+	Reverses   *string  `json:"reverses"`
+	Jobs       []string `json:"jobs"`
+	Operations []string `json:"operations"`
+}
+
+func jobOf(t *testing.T, text string) solve.Job {
+	kind, target, _ := strings.Cut(text, " ")
+	name := func() orbital.PackageName {
+		name, err := orbital.ParsePackageName(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	switch kind {
+	case "install":
+		requirement, err := orbital.ParseRequirement([]byte(target))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return solve.Install(requirement)
+	case "remove":
+		return solve.Remove(name(), false)
+	case "remove-with-dependents":
+		return solve.Remove(name(), true)
+	case "update":
+		return solve.Update(name())
+	case "upgrade":
+		return solve.Upgrade()
+	}
+	t.Fatalf("unknown job %s", text)
+	return solve.Job{}
+}
+
+func jobText(t *testing.T, job solve.Job) string {
+	switch job.Kind {
+	case solve.JobInstall:
+		text, err := job.Requirement.JSON()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "install " + string(text)
+	case solve.JobRemove:
+		if job.Dependents {
+			return "remove-with-dependents " + job.Name.String()
+		}
+		return "remove " + job.Name.String()
+	case solve.JobUpdate:
+		return "update " + job.Name.String()
+	}
+	return "upgrade"
+}
+
+func logged(t *testing.T, transaction *tree.Transaction) stateLogged {
+	out := stateLogged{
+		ID:         transaction.ID.String(),
+		Status:     string(transaction.Status),
+		Policy:     "updated",
+		Jobs:       []string{},
+		Operations: []string{},
+	}
+	if transaction.Policy == solve.KeepInstalled {
+		out.Policy = "installed"
+	}
+	if transaction.Reverses != nil {
+		text := transaction.Reverses.String()
+		out.Reverses = &text
+	}
+	for _, job := range transaction.Jobs {
+		out.Jobs = append(out.Jobs, jobText(t, job))
+	}
+	for _, operation := range transaction.Operations {
+		text := string(operation.Change) + " " + operation.Package.String()
+		if operation.Requested {
+			text += " asked"
+		}
+		if operation.Frozen {
+			text += " frozen"
+		}
+		if operation.Done {
+			text += " done"
+		}
+		out.Operations = append(out.Operations, text)
+	}
+	return out
 }
 
 type stateHeld struct {
@@ -37,6 +136,8 @@ type stateCase struct {
 	Expect struct {
 		Steps     []string    `json:"steps"`
 		Installed []stateHeld `json:"installed"`
+		// absent where there is none
+		Transactions []stateLogged `json:"transactions"`
 	} `json:"expect"`
 }
 
@@ -93,6 +194,20 @@ func (s stateStep) run(t *testing.T, state *tree.State) (string, error) {
 			items = append(items, owner.Package.String()+" "+string(owner.Kind))
 		}
 		return listed(items, ", "), err
+	case "needs":
+		var leaving []orbital.PackageName
+		for _, text := range s.Leaving {
+			name, err := orbital.ParsePackageName(text)
+			if err != nil {
+				t.Fatal(err)
+			}
+			leaving = append(leaving, name)
+		}
+		needed, err := state.Needs(*s.Path, leaving)
+		if needed {
+			return "yes", err
+		}
+		return "no", err
 	case "clashes":
 		var incoming []*orbital.Manifest
 		for _, text := range s.Manifests {
@@ -117,12 +232,79 @@ func (s stateStep) run(t *testing.T, state *tree.State) (string, error) {
 		}
 		return listed(items, " | "), err
 	}
+	by := func() (tree.TransactionID, error) { return tree.ParseTransactionID(*s.By) }
+	switch s.Op {
+	case "begin":
+		var jobs []solve.Job
+		for _, text := range s.Jobs {
+			jobs = append(jobs, jobOf(t, text))
+		}
+		var operations []tree.Operation
+		for _, text := range s.Operations {
+			words := strings.Split(text, " ")
+			id, err := orbital.ParseID(words[1])
+			if err != nil {
+				return "", err
+			}
+			if words[0] == "install" {
+				operations = append(operations, tree.InstallOf(id, len(words) > 2 && words[2] == "asked"))
+			} else {
+				operations = append(operations, tree.RemoveOf(id))
+			}
+		}
+		policy := solve.Updated
+		if s.Policy != nil && *s.Policy == "installed" {
+			policy = solve.KeepInstalled
+		}
+		var reverses *tree.TransactionID
+		if s.Reverses != nil {
+			id, err := tree.ParseTransactionID(*s.Reverses)
+			if err != nil {
+				return "", err
+			}
+			reverses = &id
+		}
+		id, err := by()
+		if err != nil {
+			return "", err
+		}
+		return "ok", state.Begin(id, jobs, policy, reverses, operations)
+	case "complete":
+		var manifest *orbital.Manifest
+		if s.Manifest != nil {
+			parsed, err := orbital.ParseManifest([]byte(*s.Manifest))
+			if err != nil {
+				return "", err
+			}
+			manifest = parsed
+		}
+		id, err := by()
+		if err != nil {
+			return "", err
+		}
+		return "ok", state.Complete(id, *s.Index, manifest)
+	case "finish", "abandon":
+		id, err := by()
+		if err != nil {
+			return "", err
+		}
+		if s.Op == "finish" {
+			return "ok", state.Finish(id)
+		}
+		return "ok", state.Abandon(id)
+	case "unfinished":
+		open, err := state.Unfinished()
+		if err != nil || open == nil {
+			return "none", err
+		}
+		return open.String(), nil
+	}
 	t.Fatalf("unknown step %s", s.Op)
 	return "", nil
 }
 
 func TestStateVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/state.json", 20,
+	vectortest.Run(t, "../testdata/vectors/state.json", 27,
 		func(c stateCase) string { return c.Name },
 		func(t *testing.T, c stateCase) {
 			path := filepath.Join(t.TempDir(), "state.db")
@@ -173,6 +355,22 @@ func TestStateVectors(t *testing.T) {
 			for index := range held {
 				if held[index] != c.Expect.Installed[index] {
 					t.Errorf("installed %d:\n got %v\nwant %v", index, held[index], c.Expect.Installed[index])
+				}
+			}
+			listed, err := state.Transactions()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(listed) != len(c.Expect.Transactions) {
+				t.Fatalf("%d transactions, and not %d", len(listed), len(c.Expect.Transactions))
+			}
+			for index, one := range listed {
+				transaction, err := state.Transaction(one.ID)
+				if err != nil || transaction == nil || transaction.Status != one.Status {
+					t.Fatalf("%s: %v %v", one.ID, transaction, err)
+				}
+				if got, want := logged(t, transaction), c.Expect.Transactions[index]; !reflect.DeepEqual(got, want) {
+					t.Errorf("transaction %d:\n got %+v\nwant %+v", index, got, want)
 				}
 			}
 		})

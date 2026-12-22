@@ -25,3 +25,36 @@ CREATE TABLE object (
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX object_of_package ON object (package);
+
+-- The transactions: what was asked for, and how each stands. At most one is
+-- open.
+CREATE TABLE tx (
+  id TEXT PRIMARY KEY,
+  policy TEXT NOT NULL,
+  reverses TEXT,
+  status TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+CREATE UNIQUE INDEX tx_open ON tx (status) WHERE status = 'open';
+
+-- The jobs of a transaction, as they were asked, in order.
+CREATE TABLE tx_job (
+  tx TEXT NOT NULL REFERENCES tx (id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  target TEXT,
+  dependents INTEGER NOT NULL,
+  PRIMARY KEY (tx, seq)
+) STRICT, WITHOUT ROWID;
+
+-- What a transaction does to fulfil its jobs, in order.
+CREATE TABLE tx_operation (
+  tx TEXT NOT NULL REFERENCES tx (id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  change TEXT NOT NULL,
+  package TEXT NOT NULL,
+  requested INTEGER NOT NULL,
+  frozen INTEGER NOT NULL,
+  done INTEGER NOT NULL,
+  PRIMARY KEY (tx, seq)
+) STRICT, WITHOUT ROWID;

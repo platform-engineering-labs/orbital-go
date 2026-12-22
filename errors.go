@@ -74,6 +74,18 @@ const (
 	CodeDatabase          Code = "database"
 	// From the tree package: text that is not the id of a transaction.
 	CodeInvalidTransactionID Code = "invalid-transaction-id"
+	// Also from the tree package: a tree has a transaction that did not
+	// finish, and is not changed until it is finished or abandoned; a tree
+	// has no transaction of an id; and something is asked of a transaction
+	// that it cannot do as it stands.
+	CodeUnfinishedTransaction Code = "unfinished-transaction"
+	// Also from the tree package: a package names a user or a group that
+	// the machine does not have; and what is in a tree where a package's
+	// file is to go cannot be replaced.
+	CodeNoSuchOwner        Code = "no-such-owner"
+	CodeInTheWay           Code = "in-the-way"
+	CodeNoSuchTransaction  Code = "no-such-transaction"
+	CodeInvalidTransaction Code = "invalid-transaction"
 	// Also from the tree package: no tree to act on; no tree of a name or
 	// at a path in the registry; a tree that is registered already; and a
 	// directory that is not a tree, or a registry that is not one.
