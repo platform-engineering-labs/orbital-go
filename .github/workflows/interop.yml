@@ -52,7 +52,7 @@ jobs:
           fi
       - name: The tables of the registry of trees and of the key store are the ones orbitalv3 has
         run: |
-          for table in trees signing; do
+          for table in trees signing state; do
             if ! diff "orbitalv3/sql/$table.sql" "orbital-go/tree/$table.sql"; then
               echo "::error::tree/$table.sql differs from sql/$table.sql in the orbitalv3 repository: copy it from there"
               exit 1
@@ -67,7 +67,7 @@ jobs:
         run: |
           go test -run 'Vectors$' -v ./... > interop.log || { tail -n 50 interop.log; exit 1; }
           # a renamed test would match nothing and pass
-          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature Format Solve Metadata Address TransactionID Registry Keys TreeAccess Opkgfile TreeConfig; do
+          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature Format Solve Metadata Address TransactionID Registry Keys TreeAccess Opkgfile TreeConfig State; do
             if ! grep -q -- "^--- PASS: Test${test}Vectors" interop.log; then
               echo "::error::the vector test Test${test}Vectors did not run"
               exit 1

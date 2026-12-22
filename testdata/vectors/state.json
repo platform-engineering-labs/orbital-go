@@ -1,0 +1,667 @@
+[
+  {
+    "name": "a-package-is-recorded",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "requested": true,
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "owners",
+        "path": "bin/app"
+      },
+      {
+        "op": "owners",
+        "path": "bin"
+      },
+      {
+        "op": "owners",
+        "path": "lib"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "a.example/app file",
+        "a.example/app dir",
+        "none"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "requested": true,
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "packages-are-in-the-order-of-their-names",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"b.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"zeta\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        },
+        {
+          "id": "a.example/zeta@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        },
+        {
+          "id": "b.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "two-publishers-packages-of-one-name",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"b.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/b\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "owners",
+        "path": "bin/a"
+      },
+      {
+        "op": "owners",
+        "path": "bin/b"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "a.example/app file",
+        "b.example/app file"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        },
+        {
+          "id": "b.example/app@2.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "another-version-takes-the-place-of-the-one-recorded",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"File\",\"path\":\"bin/old\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "requested": true,
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"File\",\"path\":\"bin/new\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7hukquUC5KuGBoKjcxB2D9"
+      },
+      {
+        "op": "owners",
+        "path": "bin/old"
+      },
+      {
+        "op": "owners",
+        "path": "bin/new"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "none",
+        "a.example/app file"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "by": "3NnzQ7hukquUC5KuGBoKjcxB2D9"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-frozen-package-that-is-replaced-stays-frozen",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "freeze",
+        "package": "a.example/app"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "changed",
+        "ok"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "frozen": true,
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-package-is-forgotten-with-its-paths",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/lib\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "forget",
+        "package": "a.example/app"
+      },
+      {
+        "op": "owners",
+        "path": "bin/app"
+      },
+      {
+        "op": "owners",
+        "path": "bin"
+      },
+      {
+        "op": "forget",
+        "package": "a.example/app"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok",
+        "none",
+        "a.example/lib dir",
+        "not-installed"
+      ],
+      "installed": [
+        {
+          "id": "a.example/lib@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "freezing-and-thawing",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "freeze",
+        "package": "a.example/app"
+      },
+      {
+        "op": "freeze",
+        "package": "a.example/app"
+      },
+      {
+        "op": "thaw",
+        "package": "a.example/app"
+      },
+      {
+        "op": "thaw",
+        "package": "a.example/app"
+      },
+      {
+        "op": "freeze",
+        "package": "a.example/app"
+      },
+      {
+        "op": "freeze",
+        "package": "a.example/lib"
+      },
+      {
+        "op": "thaw",
+        "package": "a.example/lib"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "changed",
+        "same",
+        "changed",
+        "same",
+        "changed",
+        "not-installed",
+        "not-installed"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "frozen": true,
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "asked-for-or-brought-in",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "ask",
+        "package": "a.example/app"
+      },
+      {
+        "op": "ask",
+        "package": "a.example/app"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[]}",
+        "requested": true,
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "unask",
+        "package": "a.example/lib"
+      },
+      {
+        "op": "ask",
+        "package": "a.example/none"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "changed",
+        "same",
+        "ok",
+        "changed",
+        "not-installed"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "requested": true,
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        },
+        {
+          "id": "a.example/lib@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-directory-that-two-packages-have",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"share/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"share/b\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "owners",
+        "path": "share"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "a.example/app dir, a.example/lib dir"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        },
+        {
+          "id": "a.example/lib@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "two-that-are-coming-have-one-file",
+    "steps": [
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "bin/tool: a.example/app has a file, and a.example/lib has a file"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "two-that-are-coming-have-one-directory",
+    "steps": [
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/b\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+          "{\"v\":1,\"name\":\"tool\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/c\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "none"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "a-file-where-another-has-a-directory",
+    "steps": [
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "share: a.example/app has a file, and a.example/lib has a dir"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "a-file-where-another-has-something-beneath",
+    "steps": [
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"share/doc/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "share: a.example/app has a file, and a.example/lib has what is beneath it"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "a-symlink-where-another-has-a-directory",
+    "steps": [
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"lib\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"x\"}]}",
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"lib\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "lib: a.example/app has a symlink, and a.example/lib has a dir"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "more-than-one-clash-in-order",
+    "steps": [
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"zed\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"File\",\"path\":\"etc/z\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"SymLink\",\"path\":\"etc/z\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"x\"}]}",
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"b.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "bin/a: a.example/app has a file, and a.example/zed has a file | bin/a: a.example/app has a file, and b.example/app has a file | bin/a: a.example/zed has a file, and b.example/app has a file | etc/z: a.example/app has a symlink, and a.example/zed has a file"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "one-that-is-coming-and-one-that-is-installed",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"bin\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"bin/other\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "bin/tool: a.example/app has a file, and a.example/lib has a file",
+        "none"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "what-is-leaving-is-not-in-the-way",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ],
+        "leaving": [
+          "a.example/app"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "none"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-package-takes-the-place-of-its-own-name",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/more\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"b.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/tool\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "none",
+        "bin/tool: a.example/app has a file, and b.example/app has a file"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-file-where-something-installed-is-beneath",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"share/doc/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"share/doc\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"x\"}]}"
+        ]
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"shar\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"File\",\"path\":\"share/do\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "share: a.example/app has what is beneath it, and a.example/lib has a file",
+        "share/doc: a.example/app has what is beneath it, and a.example/lib has a symlink",
+        "none"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  },
+  {
+    "name": "something-beneath-a-file-that-is-installed",
+    "steps": [
+      {
+        "op": "record",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"lib\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"x\"},{\"type\":\"File\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "clashes",
+        "manifests": [
+          "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"lib/x\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0},{\"type\":\"File\",\"path\":\"share/doc/a\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+        ]
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "lib: a.example/app has a symlink, and a.example/lib has what is beneath it | share: a.example/app has a file, and a.example/lib has what is beneath it"
+      ],
+      "installed": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+        }
+      ]
+    }
+  }
+]
