@@ -1,0 +1,28 @@
+/// What a tree is: the platform its packages are for, how they are verified,
+/// and how many transactions can be reversed.
+///
+/// A tree's `tree.pkl` amends this. It reads nothing: not the environment,
+/// not a property and not a file, so that it says the same to whoever
+/// evaluates it.
+module orbital.tree
+
+/// How what is installed is verified.
+///
+/// - `default`: against the publisher's keys, which are looked up again when
+///   what the tree has of them has run out.
+/// - `offline`: against what the tree has of them, with nothing looked up.
+typealias Security = "default"|"offline"
+
+/// The operating system the tree's packages are for. A tree says it: it is
+/// not taken from the machine the tree is on.
+os: "darwin"|"linux"
+
+/// The architecture the tree's packages are for.
+arch: "arm64"|"x8664"
+
+security: Security = "default"
+
+/// How many of the last transactions can be reversed: the archives of the
+/// packages they removed are kept when the cache is cleaned. With 0, only
+/// the archives of what is installed are.
+reversible: UInt16 = 5

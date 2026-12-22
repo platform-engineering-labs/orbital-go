@@ -28,7 +28,6 @@ package opkgfile
 import (
 	"bytes"
 	"context"
-	"embed"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -41,6 +40,7 @@ import (
 	opki "github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/archive"
+	"github.com/platform-engineering-labs/orbital-go/schema"
 )
 
 // FileName is the name an Opkgfile has.
@@ -49,11 +49,6 @@ const FileName = "Opkgfile"
 // scheme is what the schema is served under: an Opkgfile starts with
 // amends "orbital:/opkg.pkl".
 const scheme = "orbital"
-
-// The schema, which is the Rust repository's: the two hold the same files.
-//
-//go:embed schema/*.pkl
-var schema embed.FS
 
 // Options is what an Opkgfile is evaluated with.
 type Options struct {
@@ -98,7 +93,7 @@ func (reader) IsLocal() bool                                   { return true }
 func (reader) ListElements(url.URL) ([]pkl.PathElement, error) { return nil, nil }
 
 func (reader) Read(module url.URL) (string, error) {
-	text, err := schema.ReadFile("schema" + module.Path)
+	text, err := schema.Files.ReadFile(strings.TrimPrefix(module.Path, "/"))
 	if err != nil {
 		return "", fmt.Errorf("the schema has no module %s", module.String())
 	}

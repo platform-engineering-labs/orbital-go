@@ -22,8 +22,8 @@ package `solve`, and repositories, in the packages `repository` and `repository/
 
 The model, `archive`, `solve` and `repository` are Go alone, and `repository` keeps metadata
 with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
-carries AWS's client. `opkgfile` evaluates Pkl, and is the one package that can
-need cgo: see its documentation for how a program is built to evaluate Pkl in itself.
+carries AWS's client. `opkgfile` and `treefile` evaluate Pkl, and are the packages that can
+need cgo: see the documentation of `opkgfile` for how a program is built to evaluate Pkl in itself.
 
 ## Use
 

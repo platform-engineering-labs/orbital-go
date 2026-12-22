@@ -1,0 +1,209 @@
+[
+  {
+    "name": "a-tree",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 5,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n"
+    }
+  },
+  {
+    "name": "every-platform-a-tree-may-be-for",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"x8664\"\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-x8664",
+      "security": "default",
+      "reversible": 5,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"x8664\"\n"
+    }
+  },
+  {
+    "name": "a-tree-for-darwin",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"darwin\"\narch = \"arm64\"\n",
+    "expect": {
+      "result": "ok",
+      "platform": "darwin-arm64",
+      "security": "default",
+      "reversible": 5,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"darwin\"\narch = \"arm64\"\n"
+    }
+  },
+  {
+    "name": "offline-and-nothing-reversed",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nreversible = 0\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-arm64",
+      "security": "offline",
+      "reversible": 0,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nreversible = 0\n"
+    }
+  },
+  {
+    "name": "what-is-as-the-schema-has-it-is-not-written",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"default\"\nreversible = 5\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 5,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n"
+    }
+  },
+  {
+    "name": "the-most-that-can-be-reversed",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nreversible = 65535\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 65535,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nreversible = 65535\n"
+    }
+  },
+  {
+    "name": "a-value-that-is-worked-out",
+    "text": "amends \"orbital:/tree.pkl\"\n\nlocal mac = false\nos = if (mac) \"darwin\" else \"linux\"\narch = \"arm64\"\nreversible = 2 + 1\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 3,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nreversible = 3\n"
+    }
+  },
+  {
+    "name": "no-platform",
+    "text": "amends \"orbital:/tree.pkl\"\n\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "no-architecture",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-platform-that-is-not-a-machines",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"all\"\narch = \"all\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-operating-system-that-is-not-one",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"windows\"\narch = \"arm64\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "darwin-on-x8664",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"darwin\"\narch = \"x8664\"\n",
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "no-security-is-not-a-mode",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"none\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "fewer-than-none-reversed",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nreversible = -1\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "more-reversed-than-a-number-holds",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nreversible = 65536\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-setting-that-is-not-known",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nmode = \"root\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "reading-the-environment",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = read(\"env:HOME\")\narch = \"arm64\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "reading-a-property",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = read(\"prop:os\")\narch = \"arm64\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "reading-a-file",
+    "text": "amends \"orbital:/tree.pkl\"\n\nos = read(\"file:///etc/hostname\").text\narch = \"arm64\"\n",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "not-pkl",
+    "text": "this is not Pkl {",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-module-that-does-not-amend-the-schema",
+    "text": "os = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nreversible = 1\n",
+    "expect": {
+      "result": "ok",
+      "platform": "linux-arm64",
+      "security": "offline",
+      "reversible": 1,
+      "written": "amends \"orbital:/tree.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nreversible = 1\n"
+    }
+  },
+  {
+    "name": "a-module-that-leaves-something-out",
+    "text": "os = \"linux\"\narch = \"arm64\"\n",
+    "expect": {
+      "result": "invalid-tree"
+    }
+  },
+  {
+    "name": "a-module-with-something-more",
+    "text": "os = \"linux\"\narch = \"arm64\"\nsecurity = \"default\"\nreversible = 5\nmode = \"root\"\n",
+    "expect": {
+      "result": "invalid-tree"
+    }
+  },
+  {
+    "name": "a-module-with-a-security-that-is-not-one",
+    "text": "os = \"linux\"\narch = \"arm64\"\nsecurity = \"none\"\nreversible = 5\n",
+    "expect": {
+      "result": "invalid-tree"
+    }
+  },
+  {
+    "name": "a-module-with-a-count-that-is-not-one",
+    "text": "os = \"linux\"\narch = \"arm64\"\nsecurity = \"default\"\nreversible = \"five\"\n",
+    "expect": {
+      "result": "invalid-tree"
+    }
+  }
+]

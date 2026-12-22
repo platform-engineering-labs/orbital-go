@@ -23,6 +23,8 @@ func TestInterop(t *testing.T) {
 	if shared == "" {
 		t.Skip("ORBITAL_INTEROP names no directory")
 	}
+	// apart from what the repositories' test of the same kind writes
+	shared = filepath.Join(shared, "keys")
 	fatal := func(err error) {
 		t.Helper()
 		if err != nil {

@@ -38,10 +38,10 @@ jobs:
             echo "::error::testdata/vectors differs from the orbitalv3 repository: copy the files from there"
             exit 1
           fi
-      - name: The Opkgfile schema is the one orbitalv3 has
+      - name: The Pkl schema is the one orbitalv3 has
         run: |
-          if ! diff -r orbitalv3/schema orbital-go/opkgfile/schema; then
-            echo "::error::opkgfile/schema differs from schema in the orbitalv3 repository: copy the files from there"
+          if ! diff -r -x '*.go' orbitalv3/schema orbital-go/schema; then
+            echo "::error::schema differs from schema in the orbitalv3 repository: copy the files from there"
             exit 1
           fi
       - name: The tables of a repository's metadata are the ones orbitalv3 has

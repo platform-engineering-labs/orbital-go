@@ -114,7 +114,7 @@ jobs:
           export PKG_CONFIG_PATH="$HOME/libpkl/lib/pkgconfig"
           go test -tags libpkl,libpkl_static -race -v ./... > pkl.log || { tail -n 80 pkl.log; exit 1; }
           # a test that was skipped, or renamed, would pass without having run
-          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage; do
+          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors; do
             if ! grep -q -- "^--- PASS: ${test}" pkl.log; then
               echo "::error::${test} did not run"
               tail -n 80 pkl.log
