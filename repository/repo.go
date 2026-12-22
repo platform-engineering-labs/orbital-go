@@ -1,0 +1,1077 @@
+package repository
+
+import (
+	"crypto/sha512"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/klauspost/compress/zstd"
+	opki "github.com/platform-engineering-labs/opki-go"
+	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/archive"
+)
+
+// Every change is made to the metadata of one platform, by reading it,
+// changing a copy and writing the copy back only if the store's is still as
+// it was read. A publisher that finds it changed reads it again and does its
+// work over. Nothing is locked for longer than one write, and a publisher
+// that stops half way leaves a repository that reads as it did before.
+
+const (
+	// Marker is the empty object at a repository's root that says a
+	// repository is there.
+	Marker = ".ops"
+	// MetadataFile is the name of a platform's metadata, in its directory.
+	MetadataFile = "metadata.db.zst"
+
+	// maxMetadata is the largest that metadata may be once it is unpacked.
+	// More is refused, so that a small object cannot fill a disk.
+	maxMetadata = 1 << 30
+	// tries is how many times a change is tried when others change the
+	// repository too.
+	tries = 5
+)
+
+// allPlatforms is every platform a repository may have packages for, in the
+// order of their names.
+func allPlatforms() []orbital.Platform {
+	var platforms []orbital.Platform
+	for _, text := range []string{"all-all", "darwin-all", "darwin-arm64", "linux-all", "linux-arm64", "linux-x8664"} {
+		platform, err := orbital.ParsePlatform(text)
+		if err != nil {
+			panic(err)
+		}
+		platforms = append(platforms, platform)
+	}
+	return platforms
+}
+
+func metadataKey(platform orbital.Platform) string {
+	return platform.String() + "/" + MetadataFile
+}
+
+func packageKey(id orbital.ID, platform orbital.Platform) string {
+	return fmt.Sprintf("%s/%s@%s-%s-%s.opkg", platform, id.Name.Name, id.Version, platform.OS, platform.Arch)
+}
+
+// Refresh is what refreshing a platform's metadata found.
+type Refresh int
+
+const (
+	// RefreshUnchanged: the metadata that is kept is the repository's.
+	RefreshUnchanged Refresh = iota
+	// RefreshChanged: the repository's metadata was fetched, and is now
+	// what is kept.
+	RefreshChanged
+	// RefreshAbsent: the repository has nothing for the platform, and
+	// nothing is kept.
+	RefreshAbsent
+)
+
+// Unverified is a package whose header did not verify.
+type Unverified struct {
+	ID orbital.ID
+	// Why is why not: an error with [orbital.CodeNoValidSignature].
+	Why error
+}
+
+// Refreshed is what a refresh gave.
+type Refreshed struct {
+	State Refresh
+	// Unverified is the packages the repository lists whose headers did not
+	// verify, in order. They are not in the metadata that is kept. It is
+	// empty when nothing was fetched.
+	Unverified []Unverified
+}
+
+// Published is what publishing did to one platform of a repository.
+type Published struct {
+	Platform orbital.Platform
+	// Added is the packages the repository did not have, and now has, in
+	// order.
+	Added []orbital.ID
+	// Had is the packages it had already, in order.
+	Had []orbital.ID
+	// Removed is the packages that pruning removed, in order. One that was
+	// published just now may be among them, when it is older than those
+	// that are kept.
+	Removed []orbital.ID
+}
+
+// Changed is what a change did to one platform of a repository.
+type Changed struct {
+	Platform orbital.Platform
+	// Removed is the packages that were removed, in order.
+	Removed []orbital.ID
+}
+
+// Check is what checking a platform of a repository found.
+type Check struct {
+	// Unlisted is the keys of the archives that the metadata does not list,
+	// in order.
+	Unlisted []string
+	// Missing is the packages the metadata lists that have no archive, or
+	// one of another size, in order.
+	Missing []orbital.ID
+}
+
+// Repository is a repository in a store.
+type Repository struct {
+	source Source
+	// store is the source, if it can be written.
+	store     Store
+	publisher opki.Domain
+	name      orbital.Name
+}
+
+// New returns the repository publisher/name in a store, whose root is the
+// repository's. A store that is only a [Source] gives a repository that is
+// only read.
+func New(source Source, publisher opki.Domain, name orbital.Name) *Repository {
+	store, _ := source.(Store)
+	return &Repository{source: source, store: store, publisher: publisher, name: name}
+}
+
+// Publisher returns the publisher whose repository it is.
+func (r *Repository) Publisher() opki.Domain { return r.publisher }
+
+// Name returns the repository's name, without its publisher.
+func (r *Repository) Name() orbital.Name { return r.name }
+
+func (r *Repository) String() string { return r.publisher.String() + "/" + r.name.String() }
+
+// own checks that metadata is this repository's, for platform.
+func (r *Repository) own(metadata *Metadata, platform orbital.Platform) error {
+	if metadata.Publisher() != r.publisher || metadata.Name() != r.name || metadata.Platform() != platform {
+		return invalid("it is of %s/%s for %s, and not of %s for %s",
+			metadata.Publisher(), metadata.Name(), metadata.Platform(), r, platform)
+	}
+	return nil
+}
+
+func pack(from, to string) (err error) {
+	source, err := os.Open(from)
+	if err != nil {
+		return ioAt(from, err)
+	}
+	defer source.Close()
+	out, err := os.Create(to)
+	if err != nil {
+		return ioAt(to, err)
+	}
+	defer func() {
+		if closing := out.Close(); err == nil && closing != nil {
+			err = ioAt(to, closing)
+		}
+	}()
+	encoder, err := zstd.NewWriter(out, zstd.WithEncoderLevel(zstd.SpeedBetterCompression), zstd.WithEncoderConcurrency(1))
+	if err != nil {
+		return ioAt(to, err)
+	}
+	if _, err := io.Copy(encoder, source); err != nil {
+		encoder.Close()
+		return ioAt(to, err)
+	}
+	if err := encoder.Close(); err != nil {
+		return ioAt(to, err)
+	}
+	return nil
+}
+
+func unpack(from string, to io.Writer) error {
+	source, err := os.Open(from)
+	if err != nil {
+		return ioAt(from, err)
+	}
+	defer source.Close()
+	decoder, err := zstd.NewReader(source, zstd.WithDecoderConcurrency(1))
+	if err != nil {
+		return invalid("it cannot be unpacked: %v", err)
+	}
+	defer decoder.Close()
+	copied, err := io.Copy(to, io.LimitReader(decoder, maxMetadata+1))
+	if err != nil {
+		return invalid("it cannot be unpacked: %v", err)
+	}
+	if copied > maxMetadata {
+		return invalid("it is larger than metadata may be")
+	}
+	return nil
+}
+
+// Exists reports whether there is a repository in the store.
+func (r *Repository) Exists() (bool, error) {
+	_, found, err := r.source.Size(Marker)
+	return found, err
+}
+
+func (r *Repository) require() error {
+	found, err := r.Exists()
+	if err != nil {
+		return err
+	}
+	if !found {
+		return errorf(orbital.CodeNoSuchRepository, "there is no repository at %s", r)
+	}
+	return nil
+}
+
+// trustID is what says which keys and certificates a header was verified
+// against: a digest of the trust without when it was fetched and when it
+// runs out, which change each time it is fetched and decide nothing that
+// lasts.
+func trustID(trust *opki.DomainTrust) string {
+	lasting := trust.Clone()
+	lasting.FetchedAt, lasting.ExpiresAt = time.Unix(0, 0).UTC(), time.Unix(0, 0).UTC()
+	sum := sha512.Sum512(lasting.JSON())
+	return "go:" + hex.EncodeToString(sum[:])
+}
+
+// replace puts bytes at path, whole or not at all.
+func replace(path string, write func(*os.File) error) error {
+	dir := filepath.Dir(path)
+	staged, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return ioAt(dir, err)
+	}
+	defer os.Remove(staged.Name())
+	err = write(staged)
+	if closing := staged.Close(); err == nil {
+		err = closing
+	}
+	if err == nil {
+		err = os.Rename(staged.Name(), path)
+	}
+	if err != nil {
+		var known *orbital.Error
+		if errors.As(err, &known) {
+			return err
+		}
+		return ioAt(path, err)
+	}
+	return nil
+}
+
+// Refresh brings the copy of a platform's metadata that is kept at kept up
+// to date, with every header in it verified against trust, the publisher's.
+//
+// Beside the copy is kept which version it is and which trust it was
+// verified against, in a file of its name with .tag after it. Metadata that
+// is still that version, for that trust, is not fetched again.
+//
+// What is fetched is checked before it takes the place of what is kept: it
+// is this repository's, for this platform, and every row keeps the rules.
+// Then each header is verified with its signatures. A package whose header
+// does not verify is left out of the copy and said in what is returned. A
+// package the copy already has, with the same header and signatures, was
+// verified before and is not verified again.
+//
+// While a package is left out, every refresh fetches the metadata and tries
+// it again, and says so again.
+//
+// It fails with [orbital.CodeNoSuchRepository] if there is no repository in
+// the store, [orbital.CodeNotOfRepository] if the trust is of another
+// publisher, opki's trust-expired or trust-too-old if the trust is not
+// fresh, and [orbital.CodeInvalidMetadata] if what is fetched is not this
+// repository's metadata, when what is kept stays as it was.
+func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki.DomainTrust, policy opki.VerifyPolicy) (*Refreshed, error) {
+	if trust.Domain != r.publisher {
+		return nil, errorf(orbital.CodeNotOfRepository,
+			"the trust is of %s, and the repository is of %s", trust.Domain, r.publisher)
+	}
+	// Said once here, and not by every header in turn.
+	switch {
+	case policy.MaxTrustAge > 0 && policy.Now.Sub(trust.FetchedAt) > policy.MaxTrustAge:
+		return nil, errorf(orbital.Code(opki.CodeTrustTooOld), "the trust of %s is too old", r.publisher)
+	case policy.MaxTrustAge <= 0 && policy.Now.After(trust.ExpiresAt):
+		return nil, errorf(orbital.Code(opki.CodeTrustExpired), "the trust of %s has run out", r.publisher)
+	}
+	trusted := trustID(trust)
+
+	dir := filepath.Dir(kept)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, ioAt(dir, err)
+	}
+	tagPath := kept + ".tag"
+	// The version, and on the next line the trust. A copy that was verified
+	// against another trust is as good as none. The version is empty when
+	// something was left out of the copy, so that it is tried again: what
+	// did not verify may only have been dated ahead of a clock that was
+	// wrong.
+	var known *Tag
+	verifiedBefore := false
+	if info, err := os.Stat(kept); err == nil && info.Mode().IsRegular() {
+		if text, err := os.ReadFile(tagPath); err == nil {
+			if tag, against, found := strings.Cut(string(text), "\n"); found && against == trusted {
+				verifiedBefore = true
+				if tag != "" {
+					known = new(Tag)
+					*known = Tag(tag)
+				}
+			}
+		}
+	}
+
+	packed, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return nil, ioAt(dir, err)
+	}
+	defer os.Remove(packed.Name())
+	got, tag, err := r.source.Get(metadataKey(platform), known, packed)
+	if closing := packed.Close(); err == nil && closing != nil {
+		err = ioAt(packed.Name(), closing)
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch got {
+	case Unchanged:
+		return &Refreshed{State: RefreshUnchanged}, nil
+	case Missing:
+		if err := r.require(); err != nil {
+			return nil, err
+		}
+		for _, path := range []string{kept, tagPath} {
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, ioAt(path, err)
+			}
+		}
+		return &Refreshed{State: RefreshAbsent}, nil
+	}
+
+	fetched, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return nil, ioAt(dir, err)
+	}
+	defer os.Remove(fetched.Name())
+	err = unpack(packed.Name(), fetched)
+	if err == nil {
+		err = fetched.Sync()
+	}
+	if closing := fetched.Close(); err == nil {
+		err = closing
+	}
+	if err != nil {
+		var known *orbital.Error
+		if errors.As(err, &known) {
+			return nil, err
+		}
+		return nil, ioAt(fetched.Name(), err)
+	}
+
+	// What the copy has was verified, if it was against this trust.
+	before := map[string]Entry{}
+	if verifiedBefore {
+		if metadata, err := OpenMetadataReadOnly(kept); err == nil {
+			if entries, err := metadata.all(); err == nil {
+				for _, entry := range entries {
+					if id, err := entry.Header.ID(); err == nil {
+						before[id.String()] = entry
+					}
+				}
+			}
+			metadata.Close()
+		}
+	}
+	unverified := []Unverified{}
+	err = func() error {
+		metadata, err := OpenMetadata(fetched.Name())
+		if err != nil {
+			return err
+		}
+		defer metadata.Close()
+		if err := r.own(metadata, platform); err != nil {
+			return err
+		}
+		if err := metadata.Check(); err != nil {
+			return err
+		}
+		entries, err := metadata.all()
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			id, err := entry.Header.ID()
+			if err != nil {
+				return err
+			}
+			if held, ok := before[id.String()]; ok && sameEntry(held, entry) {
+				continue
+			}
+			if _, why := entry.Header.Verify(entry.Signatures, trust, policy); why != nil {
+				if err := metadata.forget(id); err != nil {
+					return err
+				}
+				unverified = append(unverified, Unverified{ID: id, Why: why})
+			}
+		}
+		return metadata.Close()
+	}()
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Rename(fetched.Name(), kept); err != nil {
+		return nil, ioAt(kept, err)
+	}
+	noted := string(tag)
+	if len(unverified) > 0 {
+		noted = ""
+	}
+	err = replace(tagPath, func(file *os.File) error {
+		_, err := file.WriteString(noted + "\n" + trusted)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &Refreshed{State: RefreshChanged, Unverified: unverified}, nil
+}
+
+// sameEntry reports whether two entries have the same header and
+// signatures, as they are written.
+func sameEntry(a, b Entry) bool {
+	one, err := a.Header.JSON()
+	if err != nil {
+		return false
+	}
+	other, err := b.Header.JSON()
+	if err != nil || string(one) != string(other) || len(a.Signatures) != len(b.Signatures) {
+		return false
+	}
+	for index := range a.Signatures {
+		if string(a.Signatures[index].JSON()) != string(b.Signatures[index].JSON()) {
+			return false
+		}
+	}
+	return true
+}
+
+// isListed reports whether the archive at path is the package an entry
+// lists: of its size, with its header.
+func isListed(path string, entry Entry, listed []byte) (bool, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return false, ioAt(path, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return false, ioAt(path, err)
+	}
+	opened, err := archive.Open(file, info.Size())
+	if err != nil {
+		return false, err
+	}
+	header, err := opened.Manifest().Header().JSON()
+	if err != nil {
+		return false, err
+	}
+	return uint64(info.Size()) == entry.Size && string(header) == string(listed), nil
+}
+
+// Fetch fetches the archive of a package that the metadata lists into dir,
+// under its name, and returns where it is. One that is there already is not
+// fetched again.
+//
+// The archive must be the package that was listed: of the size the metadata
+// says, with the header it says. Whether its signature is good and its
+// contents are what its manifest says is checked by what opens it.
+//
+// It fails with [orbital.CodeNoSuchPackage] if the repository does not have
+// the archive, and [orbital.CodeInvalidArchive] if it is not the package
+// that was listed.
+func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
+	id, err := entry.Header.ID()
+	if err != nil {
+		return "", err
+	}
+	listed, err := entry.Header.JSON()
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", ioAt(dir, err)
+	}
+	dest := filepath.Join(dir, archive.FileName(entry.Header))
+	if info, err := os.Stat(dest); err == nil && info.Mode().IsRegular() {
+		if is, err := isListed(dest, entry, listed); err == nil && is {
+			return dest, nil
+		}
+	}
+	fetched, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return "", ioAt(dir, err)
+	}
+	defer os.Remove(fetched.Name())
+	found, err := r.source.Read(packageKey(id, entry.Header.Platform()), fetched)
+	if err == nil {
+		err = fetched.Sync()
+	}
+	if closing := fetched.Close(); err == nil && closing != nil {
+		err = ioAt(dest, closing)
+	}
+	if err != nil {
+		var known *orbital.Error
+		if errors.As(err, &known) {
+			return "", err
+		}
+		return "", ioAt(dest, err)
+	}
+	if !found {
+		return "", noSuchPackage(id)
+	}
+	is, err := isListed(fetched.Name(), entry, listed)
+	if err != nil {
+		return "", err
+	}
+	if !is {
+		return "", errorf(orbital.CodeInvalidArchive,
+			"invalid archive: what the repository has as %s is not the package it listed", id)
+	}
+	if err := os.Chmod(fetched.Name(), 0o644); err != nil {
+		return "", ioAt(dest, err)
+	}
+	if err := os.Rename(fetched.Name(), dest); err != nil {
+		return "", ioAt(dest, err)
+	}
+	return dest, nil
+}
+
+// writable returns the store, or fails for a repository that is only read.
+func (r *Repository) writable() (Store, error) {
+	if r.store == nil {
+		return nil, errorf(orbital.CodeAccessDenied, "access denied: %s is in a store that is only read", r)
+	}
+	return r.store, nil
+}
+
+// Init makes a repository in the store. If one is there, everything in it is
+// deleted first, for every platform.
+func (r *Repository) Init() error {
+	store, err := r.writable()
+	if err != nil {
+		return err
+	}
+	objects, err := store.List("")
+	if err != nil {
+		return err
+	}
+	for _, object := range objects {
+		if err := store.Delete(object.Key); err != nil {
+			return err
+		}
+	}
+	empty, err := os.CreateTemp("", "orbital-*")
+	if err != nil {
+		return ioAt(os.TempDir(), err)
+	}
+	empty.Close()
+	defer os.Remove(empty.Name())
+	return store.Write(Marker, empty.Name())
+}
+
+// draft is a copy of a platform's metadata that is being changed.
+type draft struct {
+	dir string
+	// tag is the version that was read, or nil if the store had none.
+	tag      *Tag
+	metadata *Metadata
+}
+
+func (d *draft) discard() {
+	d.metadata.Close()
+	os.RemoveAll(d.dir)
+}
+
+// draft returns a copy of a platform's metadata to change. It is nil if the
+// repository has none for the platform, unless one is to be made.
+func (r *Repository) draft(platform orbital.Platform, make bool) (made *draft, err error) {
+	dir, err := os.MkdirTemp("", "orbital-*")
+	if err != nil {
+		return nil, ioAt(os.TempDir(), err)
+	}
+	defer func() {
+		if made == nil {
+			os.RemoveAll(dir)
+		}
+	}()
+	packed, path := filepath.Join(dir, MetadataFile), filepath.Join(dir, "metadata.db")
+	out, err := os.Create(packed)
+	if err != nil {
+		return nil, ioAt(packed, err)
+	}
+	got, tag, err := r.source.Get(metadataKey(platform), nil, out)
+	if closing := out.Close(); err == nil && closing != nil {
+		err = ioAt(packed, closing)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var metadata *Metadata
+	var read *Tag
+	switch {
+	case got == Found:
+		file, err := os.Create(path)
+		if err != nil {
+			return nil, ioAt(path, err)
+		}
+		err = unpack(packed, file)
+		if closing := file.Close(); err == nil && closing != nil {
+			err = ioAt(path, closing)
+		}
+		if err != nil {
+			return nil, err
+		}
+		if metadata, err = OpenMetadata(path); err != nil {
+			return nil, err
+		}
+		read = &tag
+	case !make:
+		return nil, nil
+	default:
+		if metadata, err = CreateMetadata(path, r.publisher, r.name, platform); err != nil {
+			return nil, err
+		}
+	}
+	if err := r.own(metadata, platform); err != nil {
+		metadata.Close()
+		return nil, err
+	}
+	return &draft{dir: dir, tag: read, metadata: metadata}, nil
+}
+
+// commit writes a draft back, and discards it. It reports false if the
+// store's metadata is no longer what the draft was made from, and nothing
+// was written.
+func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, error) {
+	defer os.RemoveAll(draft.dir)
+	if err := draft.metadata.Close(); err != nil {
+		return false, err
+	}
+	packed := filepath.Join(draft.dir, MetadataFile)
+	if err := pack(filepath.Join(draft.dir, "metadata.db"), packed); err != nil {
+		return false, err
+	}
+	when := Absent
+	if draft.tag != nil {
+		when = Is(*draft.tag)
+	}
+	_, written, err := r.store.Put(metadataKey(platform), packed, when)
+	return written, err
+}
+
+func (r *Repository) busy(platform orbital.Platform) error {
+	return errorf(orbital.CodeBusy, "%s for %s was changed by others each time: try again", r, platform)
+}
+
+func (r *Repository) deleteArchives(platform orbital.Platform, removed []orbital.ID) error {
+	for _, id := range removed {
+		if err := r.store.Delete(packageKey(id, platform)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasID(ids []orbital.ID, id orbital.ID) bool {
+	return slices.ContainsFunc(ids, func(held orbital.ID) bool {
+		return held.Name == id.Name && held.Version.Compare(id.Version) == 0
+	})
+}
+
+// offered is a package that is to be published.
+type offered struct {
+	path       string
+	id         orbital.ID
+	header     *orbital.Header
+	signatures []*orbital.Signature
+	size       uint64
+}
+
+// Publish publishes the archives at the paths in channels, and then prunes
+// to prune versions of a name in a channel, where 0 keeps everything.
+//
+// The packages are published by platform, in the order of the platforms'
+// names, and each platform's are published whole or not at all: its archives
+// are written first, then its metadata, and only then are the archives of
+// what was pruned deleted.
+//
+// It fails with [orbital.CodeNoSuchRepository] if the store has no
+// repository, with whatever adding a package to the metadata gives, and with
+// [orbital.CodeBusy] if others changed the repository each time.
+func (r *Repository) Publish(archives []string, channels []Channel, prune uint32) ([]Published, error) {
+	if _, err := r.writable(); err != nil {
+		return nil, err
+	}
+	if err := r.require(); err != nil {
+		return nil, err
+	}
+	byPlatform := map[string][]offered{}
+	for _, path := range archives {
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, ioAt(path, err)
+		}
+		info, err := file.Stat()
+		if err != nil {
+			file.Close()
+			return nil, ioAt(path, err)
+		}
+		opened, err := archive.Open(file, info.Size())
+		file.Close()
+		if err != nil {
+			return nil, err
+		}
+		header := opened.Manifest().Header()
+		id, err := header.ID()
+		if err != nil {
+			return nil, err
+		}
+		platform := header.Platform().String()
+		byPlatform[platform] = append(byPlatform[platform], offered{
+			path: path, id: id, header: header,
+			signatures: opened.Manifest().Signatures(), size: uint64(info.Size()),
+		})
+	}
+	names := make([]string, 0, len(byPlatform))
+	for name := range byPlatform {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+
+	published := []Published{}
+	for _, name := range names {
+		packages := byPlatform[name]
+		platform := packages[0].header.Platform()
+		done, err := r.publishTo(platform, packages, channels, prune)
+		if err != nil {
+			return nil, err
+		}
+		published = append(published, *done)
+	}
+	return published, nil
+}
+
+func (r *Repository) publishTo(platform orbital.Platform, packages []offered, channels []Channel, prune uint32) (*Published, error) {
+	for try := 0; try < tries; try++ {
+		draft, err := r.draft(platform, true)
+		if err != nil {
+			return nil, err
+		}
+		var added, had []orbital.ID
+		for _, pkg := range packages {
+			isNew, err := draft.metadata.Add(pkg.header, pkg.signatures, pkg.size, channels)
+			if err != nil {
+				draft.discard()
+				return nil, err
+			}
+			switch {
+			case isNew:
+				added = append(added, pkg.id)
+			case !hasID(added, pkg.id) && !hasID(had, pkg.id):
+				had = append(had, pkg.id)
+			}
+		}
+		removed, err := draft.metadata.Prune(prune)
+		if err != nil {
+			draft.discard()
+			return nil, err
+		}
+		for _, pkg := range packages {
+			if hasID(removed, pkg.id) {
+				continue
+			}
+			key := packageKey(pkg.id, platform)
+			size, found, err := r.store.Size(key)
+			if err == nil && (!found || size != pkg.size) {
+				err = r.store.Write(key, pkg.path)
+			}
+			if err != nil {
+				draft.discard()
+				return nil, err
+			}
+		}
+		written, err := r.commit(platform, draft)
+		if err != nil {
+			return nil, err
+		}
+		if !written {
+			continue
+		}
+		if err := r.deleteArchives(platform, removed); err != nil {
+			return nil, err
+		}
+		kept := func(ids []orbital.ID) []orbital.ID {
+			out := []orbital.ID{}
+			for _, id := range ids {
+				if !hasID(removed, id) {
+					out = append(out, id)
+				}
+			}
+			inOrder(out)
+			return out
+		}
+		return &Published{Platform: platform, Added: kept(added), Had: kept(had), Removed: removed}, nil
+	}
+	return nil, r.busy(platform)
+}
+
+// each makes a change to the metadata of each of platforms, or of every
+// platform the repository has when none is named.
+//
+// change says whether it changed anything, and what it removed. For a change
+// that is about one package, about, a platform that does not have it is
+// passed over when no platform is named, and at least one must have it.
+func (r *Repository) each(platforms []orbital.Platform, about *orbital.ID, change func(orbital.Platform, *Metadata) (bool, []orbital.ID, error)) ([]Changed, error) {
+	if _, err := r.writable(); err != nil {
+		return nil, err
+	}
+	if err := r.require(); err != nil {
+		return nil, err
+	}
+	every := platforms == nil
+	if every {
+		platforms = allPlatforms()
+	}
+	changed := []Changed{}
+platforms:
+	for _, platform := range platforms {
+		for try := 0; try < tries; try++ {
+			draft, err := r.draft(platform, false)
+			if err != nil {
+				return nil, err
+			}
+			if draft == nil {
+				if about != nil && !every {
+					return nil, noSuchPackage(*about)
+				}
+				continue platforms
+			}
+			wrote, removed, err := change(platform, draft.metadata)
+			if err != nil {
+				draft.discard()
+				if every && errors.Is(err, orbital.CodeNoSuchPackage) {
+					continue platforms
+				}
+				return nil, err
+			}
+			if !wrote {
+				draft.discard()
+			} else {
+				written, err := r.commit(platform, draft)
+				if err != nil {
+					return nil, err
+				}
+				if !written {
+					continue
+				}
+			}
+			if err := r.deleteArchives(platform, removed); err != nil {
+				return nil, err
+			}
+			changed = append(changed, Changed{Platform: platform, Removed: removed})
+			continue platforms
+		}
+		return nil, r.busy(platform)
+	}
+	if about != nil && len(changed) == 0 {
+		return nil, noSuchPackage(*about)
+	}
+	return changed, nil
+}
+
+// AddToChannel puts a package in a channel, for each of platforms, or for
+// every platform that has it when platforms is nil. It returns the platforms
+// that have the package.
+//
+// It fails with [orbital.CodeNoSuchPackage] if a platform that is named does
+// not have the package, or none has it.
+func (r *Repository) AddToChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error) {
+	return r.each(platforms, &id, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+		added, err := metadata.AddToChannel(id, channel)
+		return added, []orbital.ID{}, err
+	})
+}
+
+// RemoveFromChannel takes a package from a channel, as [Repository.AddToChannel]
+// puts it in one. A package taken from its last channel is removed, and its
+// archive deleted.
+func (r *Repository) RemoveFromChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error) {
+	return r.each(platforms, &id, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+		removed, err := metadata.RemoveFromChannel(id, channel)
+		return true, removed, err
+	})
+}
+
+// Yank yanks a package, for each of platforms, or for every platform that
+// has it when platforms is nil. Its archive is deleted, and its name and
+// version are not published again.
+//
+// It fails with [orbital.CodeNoSuchPackage] if a platform that is named does
+// not have the package, or none has it.
+func (r *Repository) Yank(id orbital.ID, platforms []orbital.Platform) ([]Changed, error) {
+	return r.each(platforms, &id, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+		removed, err := metadata.Yank(id)
+		return true, removed, err
+	})
+}
+
+// Prune prunes each of platforms, or every platform the repository has when
+// platforms is nil, to count versions of a name in a channel.
+func (r *Repository) Prune(count uint32, platforms []orbital.Platform) ([]Changed, error) {
+	return r.each(platforms, nil, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+		removed, err := metadata.Prune(count)
+		return len(removed) > 0, removed, err
+	})
+}
+
+// Repair makes the metadata say what there is: it takes out of it every
+// package whose archive the store does not have, or has at another size, for
+// each of platforms, or for every platform the repository has when platforms
+// is nil. It returns what was taken out.
+//
+// This goes one way. An archive that is gone is not looked for, and one that
+// no metadata lists is not put in: nothing says which channels it was in. A
+// package taken out this way was not yanked, and can be published again.
+func (r *Repository) Repair(platforms []orbital.Platform) ([]Changed, error) {
+	return r.each(platforms, nil, func(platform orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+		objects, err := r.store.List(platform.String() + "/")
+		if err != nil {
+			return false, nil, err
+		}
+		sizes := map[string]uint64{}
+		for _, object := range objects {
+			sizes[object.Key] = object.Size
+		}
+		entries, err := metadata.all()
+		if err != nil {
+			return false, nil, err
+		}
+		removed := []orbital.ID{}
+		for _, entry := range entries {
+			id, err := entry.Header.ID()
+			if err != nil {
+				return false, nil, err
+			}
+			if size, found := sizes[packageKey(id, platform)]; !found || size != entry.Size {
+				if err := metadata.forget(id); err != nil {
+					return false, nil, err
+				}
+				removed = append(removed, id)
+			}
+		}
+		return len(removed) > 0, removed, nil
+	})
+}
+
+// Check compares a platform's archives with its metadata, and changes
+// nothing.
+//
+// An archive that is not listed harms no reader: it is what a publisher that
+// stopped part way leaves, or one that has not finished, and [Repository.GC]
+// deletes it. A package that is listed and has no archive cannot be
+// installed.
+func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
+	store, err := r.writable()
+	if err != nil {
+		return nil, err
+	}
+	if err := r.require(); err != nil {
+		return nil, err
+	}
+	type listing struct {
+		id   orbital.ID
+		size uint64
+	}
+	listed := map[string]listing{}
+	draft, err := r.draft(platform, false)
+	if err != nil {
+		return nil, err
+	}
+	if draft != nil {
+		entries, err := draft.metadata.all()
+		draft.discard()
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			id, err := entry.Header.ID()
+			if err != nil {
+				return nil, err
+			}
+			listed[packageKey(id, platform)] = listing{id, entry.Size}
+		}
+	}
+	objects, err := store.List(platform.String() + "/")
+	if err != nil {
+		return nil, err
+	}
+	check := &Check{Unlisted: []string{}, Missing: []orbital.ID{}}
+	for _, object := range objects {
+		entry, found := listed[object.Key]
+		delete(listed, object.Key)
+		switch {
+		case found && entry.size != object.Size:
+			check.Missing = append(check.Missing, entry.id)
+		case !found && strings.HasSuffix(object.Key, ".opkg"):
+			check.Unlisted = append(check.Unlisted, object.Key)
+		}
+	}
+	for _, entry := range listed {
+		check.Missing = append(check.Missing, entry.id)
+	}
+	inOrder(check.Missing)
+	return check, nil
+}
+
+// GC deletes the archives of a platform that its metadata does not list and
+// that were last written before before. It returns their keys, in order.
+//
+// An archive is written before the metadata that lists it, so one that is
+// not listed may be a publisher's that has not finished: before is to be
+// long enough ago that none is.
+func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, error) {
+	store, err := r.writable()
+	if err != nil {
+		return nil, err
+	}
+	if err := r.require(); err != nil {
+		return nil, err
+	}
+	listed := map[string]bool{}
+	draft, err := r.draft(platform, false)
+	if err != nil {
+		return nil, err
+	}
+	if draft != nil {
+		ids, err := draft.metadata.IDs()
+		draft.discard()
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			listed[packageKey(id, platform)] = true
+		}
+	}
+	objects, err := store.List(platform.String() + "/")
+	if err != nil {
+		return nil, err
+	}
+	deleted := []string{}
+	for _, object := range objects {
+		if strings.HasSuffix(object.Key, ".opkg") && !listed[object.Key] && object.Modified.Before(before) {
+			if err := store.Delete(object.Key); err != nil {
+				return nil, err
+			}
+			deleted = append(deleted, object.Key)
+		}
+	}
+	return deleted, nil
+}

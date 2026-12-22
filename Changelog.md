@@ -33,6 +33,20 @@ Solving, in the package `solve`:
 - It gives the answer the Rust implementation gives, for the shared vectors and for 60,000 made-up
   requests that both were run on.
 
+Repositories, in the package `repository`:
+
+- A publisher's packages by platform, each in one or more channels, with metadata that is a SQLite
+  database and is not trusted: every row is checked as it is read.
+- Publishing, putting a package in a channel and taking it from one, yanking, pruning, `Repair`,
+  `GC` and `Check`. Two publishers at once lose nothing of either, with no lock held between
+  them.
+- A reader's copy of the metadata is fetched only when it has changed, and has only packages
+  whose headers verify against the publisher's keys.
+- A repository in a directory, read over HTTPS, and, in `repository/s3store`, in an S3 bucket.
+- Where a repository is, and finding one by its shorthand from the records opki looks up.
+- Metadata files and whole repositories written here are read by the Rust implementation, and
+  the other way round, and each publishes to a repository the other made.
+
 Opkgfiles, in the package `opkgfile`:
 
 - An Opkgfile is written in Pkl and evaluated with

@@ -1,0 +1,39 @@
+name: Live
+
+# Tests against a real S3 bucket, orbital-repo-test in us-west-2.
+# Not run for pull requests: they use AWS credentials.
+on:
+  schedule:
+    - cron: "47 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # to assume the AWS role through OIDC
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  s3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-west-2
+      - name: A store and a repository in the bucket
+        env:
+          ORBITAL_S3_TEST: s3://orbital-repo-test
+        run: |
+          go test -count=1 -v ./repository/s3store/ > live.log || { tail -n 50 live.log; exit 1; }
+          # a test that was skipped would pass
+          for test in AStoreInABucket ARepositoryInABucket; do
+            grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
+          done

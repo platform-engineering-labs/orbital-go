@@ -1,0 +1,458 @@
+[
+  {
+    "name": "https",
+    "kind": "address",
+    "text": "https://hub.example/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "https://hub.example/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "https-with-a-port",
+    "kind": "address",
+    "text": "https://hub.example:8443/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "https://hub.example:8443/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "a-slash-at-the-end-is-left-off",
+    "kind": "address",
+    "text": "https://hub.example/repos/a.example/main/",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "https://hub.example/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "s3",
+    "kind": "address",
+    "text": "s3://bucket/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "s3",
+      "uri": "s3://bucket/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "s3-at-the-root-of-a-bucket",
+    "kind": "address",
+    "text": "s3://bucket/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "s3",
+      "uri": "s3://bucket/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "file",
+    "kind": "address",
+    "text": "file:///srv/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "file",
+      "uri": "file:///srv/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "file-on-this-machine",
+    "kind": "address",
+    "text": "file://localhost/srv/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "file",
+      "uri": "file://localhost/srv/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "http-to-this-machine",
+    "kind": "address",
+    "text": "http://localhost:8080/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "http://localhost:8080/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "http-to-a-loopback-address",
+    "kind": "address",
+    "text": "http://[::1]:8080/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "http://[::1]:8080/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "a-name-with-every-character-a-name-may-have",
+    "kind": "address",
+    "text": "https://hub.example/a.example/main_2.x+y",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "https://hub.example/a.example/main_2.x+y",
+      "repository": "a.example/main_2.x+y"
+    }
+  },
+  {
+    "name": "http-to-another-machine",
+    "kind": "address",
+    "text": "http://hub.example/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-server-repository",
+    "kind": "address",
+    "text": "ops://hub.example/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "another-scheme",
+    "kind": "address",
+    "text": "ftp://hub.example/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-scheme",
+    "kind": "address",
+    "text": "hub.example/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-user",
+    "kind": "address",
+    "text": "https://user@hub.example/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-user-and-password",
+    "kind": "address",
+    "text": "https://user:secret@hub.example/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "keys-in-an-s3-uri",
+    "kind": "address",
+    "text": "s3://KEY:SECRET@bucket/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-query",
+    "kind": "address",
+    "text": "s3://bucket/a.example/main?region=us-west-2",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-fragment",
+    "kind": "address",
+    "text": "https://hub.example/a.example/main#stable",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-space",
+    "kind": "address",
+    "text": "https://hub.example/a.example/ma in",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-host",
+    "kind": "address",
+    "text": "https:///a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-bucket",
+    "kind": "address",
+    "text": "s3:///a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-file-on-another-machine",
+    "kind": "address",
+    "text": "file://other/srv/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-publisher",
+    "kind": "address",
+    "text": "https://hub.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-path",
+    "kind": "address",
+    "text": "https://hub.example",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-publisher-that-is-not-a-domain",
+    "kind": "address",
+    "text": "https://hub.example/re_pos/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-publisher-of-one-label",
+    "kind": "address",
+    "text": "file:///srv/repos/localhost/main",
+    "expect": {
+      "result": "ok",
+      "kind": "file",
+      "uri": "file:///srv/repos/localhost/main",
+      "repository": "localhost/main"
+    }
+  },
+  {
+    "name": "a-name-that-is-not-one",
+    "kind": "address",
+    "text": "https://hub.example/a.example/Main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "empty",
+    "kind": "address",
+    "text": "",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "named-by-a-shorthand",
+    "kind": "named",
+    "text": "a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "shorthand",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "named-by-a-uri",
+    "kind": "named",
+    "text": "https://hub.example/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "https://hub.example/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "named-by-a-name-alone",
+    "kind": "named",
+    "text": "main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "named-by-a-publisher-that-is-not-a-domain",
+    "kind": "named",
+    "text": "ex_ample/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "named-by-a-shorthand-with-a-publisher-of-one-label",
+    "kind": "named",
+    "text": "localhost/main",
+    "expect": {
+      "result": "ok",
+      "kind": "shorthand",
+      "repository": "localhost/main"
+    }
+  },
+  {
+    "name": "named-by-a-path",
+    "kind": "named",
+    "text": "a.example/repos/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "named-by-a-bad-uri",
+    "kind": "named",
+    "text": "https://hub.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "named-by-nothing",
+    "kind": "named",
+    "text": "",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "found",
+    "kind": "find",
+    "text": "a.example/main",
+    "records": [
+      {
+        "name": "other",
+        "uri": "s3://bucket/a.example/other"
+      },
+      {
+        "name": "main",
+        "uri": "https://hub.example/repos/a.example/main"
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "kind": "https",
+      "uri": "https://hub.example/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "found-in-a-bucket",
+    "kind": "find",
+    "text": "a.example/other",
+    "records": [
+      {
+        "name": "other",
+        "uri": "s3://bucket/a.example/other"
+      },
+      {
+        "name": "main",
+        "uri": "https://hub.example/repos/a.example/main"
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "kind": "s3",
+      "uri": "s3://bucket/a.example/other",
+      "repository": "a.example/other"
+    }
+  },
+  {
+    "name": "no-record-of-that-name",
+    "kind": "find",
+    "text": "a.example/dev",
+    "records": [
+      {
+        "name": "main",
+        "uri": "https://hub.example/repos/a.example/main"
+      }
+    ],
+    "expect": {
+      "result": "no-such-repository"
+    }
+  },
+  {
+    "name": "no-records",
+    "kind": "find",
+    "text": "a.example/main",
+    "expect": {
+      "result": "no-such-repository"
+    }
+  },
+  {
+    "name": "a-record-for-another-publisher",
+    "kind": "find",
+    "text": "a.example/main",
+    "records": [
+      {
+        "name": "main",
+        "uri": "https://hub.example/repos/b.example/main"
+      }
+    ],
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-record-for-another-name",
+    "kind": "find",
+    "text": "a.example/main",
+    "records": [
+      {
+        "name": "main",
+        "uri": "https://hub.example/repos/a.example/other"
+      }
+    ],
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-record-that-is-not-where-a-repository-can-be",
+    "kind": "find",
+    "text": "a.example/main",
+    "records": [
+      {
+        "name": "main",
+        "uri": "ops://hub.example/a.example/main"
+      }
+    ],
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-record-with-a-secret",
+    "kind": "find",
+    "text": "a.example/main",
+    "records": [
+      {
+        "name": "main",
+        "uri": "https://user:secret@hub.example/a.example/main"
+      }
+    ],
+    "expect": {
+      "result": "invalid-repository"
+    }
+  }
+]

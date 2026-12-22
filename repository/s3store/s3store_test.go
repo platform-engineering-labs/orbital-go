@@ -1,0 +1,333 @@
+package s3store_test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	opki "github.com/platform-engineering-labs/opki-go"
+	"github.com/platform-engineering-labs/opki-go/ca"
+	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/archive"
+	"github.com/platform-engineering-labs/orbital-go/repository"
+	"github.com/platform-engineering-labs/orbital-go/repository/s3store"
+)
+
+// The tests that reach S3 are run with a bucket to use, and credentials that
+// may read, write, delete and list in it:
+//
+//	ORBITAL_S3_TEST=s3://orbital-repo-test go test ./repository/s3store/
+//
+// Each uses a path of its own in the bucket, and deletes what it wrote.
+
+func code(err error) string {
+	if err == nil {
+		return "ok"
+	}
+	return orbital.CodeOf(err)
+}
+
+func TestAURLNamesABucketAndNothingMore(t *testing.T) {
+	for _, url := range []string{
+		"https://bucket/repo", "bucket/repo", "s3://", "s3:///repo", "s3://KEY:SECRET@bucket/repo",
+		"s3://bucket/repo?region=us-west-2", "s3://bucket/repo#stable", "s3://bucket/a b",
+	} {
+		_, err := s3store.New(context.Background(), url, s3store.Credentials{})
+		if code(err) != "invalid-repository" || strings.Contains(err.Error(), "SECRET") {
+			t.Errorf("%s: %v", url, err)
+		}
+	}
+	shown := fmt.Sprintf("%v %+v %#v", s3store.Keys("AKIDEXAMPLE", "hunter2", ""), s3store.Keys("AKIDEXAMPLE", "hunter2", ""), s3store.Keys("AKIDEXAMPLE", "hunter2", ""))
+	if strings.Contains(shown, "hunter2") || strings.Contains(shown, "AKID") {
+		t.Error(shown)
+	}
+}
+
+// store returns a store at a path of this test's own in the bucket that was
+// given, or skips the test if none was.
+func store(t *testing.T, test string) *s3store.Store {
+	bucket := os.Getenv("ORBITAL_S3_TEST")
+	if bucket == "" {
+		t.Skip("ORBITAL_S3_TEST names no bucket")
+	}
+	url := fmt.Sprintf("%s/tests/go-%s-%d/a.example/main", strings.TrimRight(bucket, "/"), test, time.Now().UnixNano())
+	made, err := s3store.New(context.Background(), url, s3store.Credentials{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return made
+}
+
+func empty(t *testing.T, store *s3store.Store) {
+	objects, err := store.List("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, object := range objects {
+		if err := store.Delete(object.Key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if left, _ := store.List(""); len(left) != 0 {
+		t.Errorf("left in the bucket: %v", left)
+	}
+}
+
+func TestAStoreInABucket(t *testing.T) {
+	store := store(t, "store")
+	if os.Getenv("ORBITAL_S3_ANONYMOUS") != "" {
+		t.Skip("there are no credentials to write with")
+	}
+	defer empty(t, store)
+	dir := t.TempDir()
+	file := func(contents []byte) string {
+		path := filepath.Join(dir, "file")
+		os.WriteFile(path, contents, 0o644)
+		return path
+	}
+	get := func(key string, known *repository.Tag) (repository.Got, repository.Tag, []byte) {
+		var out bytes.Buffer
+		got, tag, err := store.Get(key, known, &out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got, tag, out.Bytes()
+	}
+	put := func(key, contents string, when repository.When) (repository.Tag, bool) {
+		tag, written, err := store.Put(key, file([]byte(contents)), when)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tag, written
+	}
+
+	if got, _, _ := get("a/one", nil); got != repository.Missing {
+		t.Error("an object that is not there")
+	}
+	if _, found, _ := store.Size("a/one"); found {
+		t.Error("the size of an object that is not there")
+	}
+	if err := store.Delete("a/one"); err != nil {
+		t.Error(err)
+	}
+	if err := store.Write("a/one", file([]byte("first"))); err != nil {
+		t.Fatal(err)
+	}
+	var plain bytes.Buffer
+	if found, _ := store.Read("a/one", &plain); !found || plain.String() != "first" {
+		t.Errorf("read: %q", plain.String())
+	}
+	if size, found, _ := store.Size("a/one"); !found || size != 5 {
+		t.Errorf("size: %d", size)
+	}
+	got, first, contents := get("a/one", nil)
+	if got != repository.Found || string(contents) != "first" {
+		t.Errorf("get: %v %q", got, contents)
+	}
+	if got, _, contents := get("a/one", &first); got != repository.Unchanged || len(contents) != 0 {
+		t.Errorf("get what is known: %v", got)
+	}
+
+	// written only if it is absent, or as it was read
+	stale := repository.Tag(`"00000000000000000000000000000000"`)
+	if _, written := put("a/one", "second", repository.Absent); written {
+		t.Error("written over")
+	}
+	if _, written := put("a/one", "second", repository.Is(stale)); written {
+		t.Error("written on a stale version")
+	}
+	second, written := put("a/one", "second", repository.Is(first))
+	if !written || second == first {
+		t.Errorf("not written: %v", second)
+	}
+	if got, _, contents := get("a/one", &first); got != repository.Found || string(contents) != "second" {
+		t.Errorf("get what has changed: %v %q", got, contents)
+	}
+	if _, written := put("a/one", "third", repository.Is(first)); written {
+		t.Error("written on the version before")
+	}
+	if _, written := put("b/two", "third", repository.Absent); !written {
+		t.Error("not written where there was none")
+	}
+	if _, written := put("b/two", "third", repository.Absent); written {
+		t.Error("written twice")
+	}
+	if _, written := put("b/gone", "third", repository.Is(stale)); written {
+		t.Error("written where the object is gone")
+	}
+
+	// an object that is written in parts
+	big := bytes.Repeat([]byte{9}, 70<<20+17)
+	if err := store.Write("a/big", file(big)); err != nil {
+		t.Fatal(err)
+	}
+	var back bytes.Buffer
+	if found, err := store.Read("a/big", &back); !found || err != nil || !bytes.Equal(back.Bytes(), big) {
+		t.Errorf("a large object: %v %v", found, err)
+	}
+	var listed []string
+	objects, _ := store.List("")
+	for _, object := range objects {
+		listed = append(listed, fmt.Sprintf("%s %d", object.Key, object.Size))
+	}
+	want := fmt.Sprintf("a/big %d,a/one 6,b/two 5", len(big))
+	if strings.Join(listed, ",") != want {
+		t.Errorf("listed: %q", listed)
+	}
+	if time.Since(objects[0].Modified) > time.Hour {
+		t.Errorf("when it was written: %v", objects[0].Modified)
+	}
+}
+
+func TestARepositoryInABucket(t *testing.T) {
+	store := store(t, "repository")
+	if os.Getenv("ORBITAL_S3_ANONYMOUS") != "" {
+		t.Skip("there are no credentials to write with")
+	}
+	defer empty(t, store)
+	dir := t.TempDir()
+	now := time.Now().UTC()
+
+	// a publisher, its trust, and a package it signed
+	fatal := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	newKey := func() *opki.PrivateKey {
+		key, err := opki.GenerateKey(opki.Ed25519)
+		fatal(err)
+		return key
+	}
+	rootKey, issuerKey, signerKey := newKey(), newKey(), newKey()
+	at := func(name string) ca.Params { return ca.Params{Name: name, NotBefore: now.Add(-72 * time.Hour)} }
+	domain := opki.MustParseDomain("a.example")
+	root, err := ca.Root(domain, rootKey, at("root"))
+	fatal(err)
+	issuer, err := ca.Issuer(root, rootKey, issuerKey.PublicKeyDER(), at("issuer"))
+	fatal(err)
+	leaf, err := ca.Signer(issuer, issuerKey, signerKey.PublicKeyDER(), at("release"))
+	fatal(err)
+	trust := &opki.DomainTrust{
+		Domain: domain, Authority: domain, Roots: []opki.KeyID{root.KeyID()},
+		Certs: []*opki.Certificate{root, issuer, leaf}, FetchedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
+	}
+	id, err := orbital.ParseID("a.example/app@1.0.0_20261221T093000Z")
+	fatal(err)
+	linux, _ := orbital.ParsePlatform("linux-arm64")
+	header := &orbital.Header{Name: id.Name.Name, Version: id.Version, Publisher: domain, OS: linux.OS, Arch: linux.Arch}
+	_, built, err := archive.NewBuilder(header).WriteInto(dir)
+	fatal(err)
+	file, err := os.Open(built)
+	fatal(err)
+	info, _ := file.Stat()
+	opened, err := archive.Open(file, info.Size())
+	fatal(err)
+	var signed bytes.Buffer
+	_, err = opened.Sign(signerKey, now.Add(-12*time.Hour), &signed)
+	fatal(err)
+	file.Close()
+	fatal(os.WriteFile(built, signed.Bytes(), 0o644))
+
+	name, _ := orbital.ParseName("main")
+	repo := repository.New(store, domain, name)
+	stable := []repository.Channel{"stable"}
+	if found, _ := repo.Exists(); found {
+		t.Fatal("a repository where none was made")
+	}
+	if _, err := repo.Publish([]string{built}, stable, 0); code(err) != "no-such-repository" {
+		t.Errorf("publishing where there is none: %v", err)
+	}
+	fatal(repo.Init())
+	published, err := repo.Publish([]string{built}, stable, 0)
+	fatal(err)
+	if len(published[0].Added) != 1 {
+		t.Errorf("published: %+v", published)
+	}
+	again, err := repo.Publish([]string{built}, stable, 0)
+	fatal(err)
+	if len(again[0].Had) != 1 {
+		t.Errorf("published again: %+v", again)
+	}
+	check, err := repo.Check(linux)
+	fatal(err)
+	if len(check.Missing)+len(check.Unlisted) != 0 {
+		t.Errorf("check: %+v", check)
+	}
+
+	kept := filepath.Join(dir, "cache", "linux-arm64.db")
+	policy := opki.PolicyAt(now)
+	refreshed, err := repo.Refresh(linux, kept, trust, policy)
+	fatal(err)
+	if refreshed.State != repository.RefreshChanged || len(refreshed.Unverified) != 0 {
+		t.Errorf("refreshed: %+v", refreshed)
+	}
+	if unchanged, _ := repo.Refresh(linux, kept, trust, policy); unchanged == nil || unchanged.State != repository.RefreshUnchanged {
+		t.Errorf("refreshed again: %+v", unchanged)
+	}
+	all, _ := orbital.ParsePlatform("all-all")
+	if absent, _ := repo.Refresh(all, kept+".all", trust, policy); absent == nil || absent.State != repository.RefreshAbsent {
+		t.Errorf("a platform with nothing: %+v", absent)
+	}
+	metadata, err := repository.OpenMetadataReadOnly(kept)
+	fatal(err)
+	entries, err := metadata.Entries(stable)
+	metadata.Close()
+	fatal(err)
+	fetched, err := repo.Fetch(entries[0], filepath.Join(dir, "packages"))
+	fatal(err)
+	if got, _ := os.ReadFile(fetched); !bytes.Equal(got, signed.Bytes()) {
+		t.Error("what was fetched is not what was published")
+	}
+	yanked, err := repo.Yank(id, nil)
+	fatal(err)
+	if len(yanked) != 1 || len(yanked[0].Removed) != 1 {
+		t.Errorf("yanked: %+v", yanked)
+	}
+	if left, _ := store.List("linux-arm64/"); len(left) != 1 {
+		t.Errorf("after the yank: %v", left)
+	}
+	// initialising a repository that is there empties it
+	fatal(repo.Init())
+	if left, _ := store.List(""); len(left) != 1 {
+		t.Errorf("after initialising: %v", left)
+	}
+}
+
+// Run on a machine with no credentials at all, which a test cannot make of
+// one that has them:
+//
+//	AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
+//	AWS_EC2_METADATA_DISABLED=true ORBITAL_S3_ANONYMOUS=1 \
+//	ORBITAL_S3_TEST=s3://orbital-repo-test go test ./repository/s3store/ -run Anybody
+func TestWithoutCredentialsABucketIsReadAsAnybodyMayAndNotWritten(t *testing.T) {
+	if os.Getenv("ORBITAL_S3_ANONYMOUS") == "" {
+		t.Skip("ORBITAL_S3_ANONYMOUS is not set")
+	}
+	store := store(t, "anybody")
+	path := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(path, []byte("contents"), 0o644)
+	// what the bucket does not let anybody read is, to anybody, not there
+	if _, found, err := store.Size(".ops"); found || err != nil {
+		t.Errorf("size: %v %v", found, err)
+	}
+	if found, err := store.Read("a/one", &bytes.Buffer{}); found || err != nil {
+		t.Errorf("read: %v %v", found, err)
+	}
+	// and nothing is written
+	if err := store.Write("a/one", path); code(err) != "access-denied" {
+		t.Errorf("write: %v", err)
+	}
+	if _, _, err := store.Put("a/one", path, repository.Absent); code(err) != "access-denied" {
+		t.Errorf("put: %v", err)
+	}
+	if err := store.Delete("a/one"); code(err) != "access-denied" {
+		t.Errorf("delete: %v", err)
+	}
+}

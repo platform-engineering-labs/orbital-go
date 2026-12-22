@@ -7,8 +7,9 @@
 // requires and contains, and the signatures over it. Nothing in the model
 // reads a file or a clock. The package archive reads and builds the .opkg
 // archives that packages are kept in, the package opkgfile reads the
-// Opkgfiles that say what a package is, and the package solve says which
-// packages to install and remove for what is asked.
+// Opkgfiles that say what a package is, the package solve says which packages
+// to install and remove for what is asked, and the package repository is
+// where a publisher keeps packages for others to install.
 //
 // The rules are in Design.md in the Rust repository, and both implementations
 // pass the same test vectors (testdata/vectors), so both give the same answer

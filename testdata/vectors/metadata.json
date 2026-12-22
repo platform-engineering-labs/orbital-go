@@ -1,0 +1,2057 @@
+[
+  {
+    "name": "a-package-is-added",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "a-package-in-two-channels",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable",
+          "dev"
+        ]
+      }
+    ],
+    "read": [
+      "dev"
+    ],
+    "expect": {
+      "steps": [
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "what-is-read-is-in-any-of-the-channels",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "beta"
+        ]
+      }
+    ],
+    "read": [
+      "stable",
+      "dev"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "beta",
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "read-in-order-of-name-and-then-version",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"b\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"10.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"9.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261220T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new",
+        "new",
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261220T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@9.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@10.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/b@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "a-channel-that-is-not-there-has-nothing",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "nightly"
+    ],
+    "expect": {
+      "steps": [
+        "new"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "reading-without-a-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [],
+    "expect": {
+      "steps": [
+        "new"
+      ],
+      "read": "invalid-channel",
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "reading-a-channel-with-a-bad-name",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "Stable"
+    ],
+    "expect": {
+      "steps": [
+        "new"
+      ],
+      "read": "invalid-channel",
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "adding-the-same-package-again",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "had"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "adding-the-same-package-to-another-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}",
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 999,
+        "channels": [
+          "dev"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "had"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "another-package-under-a-name-and-version",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"not the same\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "conflict"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "an-older-version-is-not-refused",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "a-package-of-another-publisher",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"b.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "not-of-repository"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": []
+    }
+  },
+  {
+    "name": "a-package-for-another-platform",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "not-of-repository"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": []
+    }
+  },
+  {
+    "name": "a-package-that-is-not-signed",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "no-signature"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": []
+    }
+  },
+  {
+    "name": "a-package-added-to-no-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": []
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "invalid-channel"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": []
+    }
+  },
+  {
+    "name": "a-package-added-to-a-channel-with-a-bad-name",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable",
+          "dev-"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "invalid-channel"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": []
+    }
+  },
+  {
+    "name": "a-package-is-put-in-a-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "channel-add",
+        "id": "a.example/app@1.0.0_20261221T093000Z",
+        "channel": "stable"
+      },
+      {
+        "op": "channel-add",
+        "id": "a.example/app@1.0.0_20261221T093000Z",
+        "channel": "stable"
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "added",
+        "had"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "putting-a-package-that-is-not-there-in-a-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "channel-add",
+        "id": "a.example/app@2.0.0_20261221T093000Z",
+        "channel": "stable"
+      },
+      {
+        "op": "channel-add",
+        "id": "b.example/app@1.0.0_20261221T093000Z",
+        "channel": "stable"
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "no-such-package",
+        "no-such-package"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev"
+      ]
+    }
+  },
+  {
+    "name": "a-package-is-taken-from-one-of-its-channels",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev",
+          "stable"
+        ]
+      },
+      {
+        "op": "channel-remove",
+        "id": "a.example/app@1.0.0_20261221T093000Z",
+        "channel": "dev"
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "removed"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "a-package-taken-from-its-last-channel-is-removed",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "channel-remove",
+        "id": "a.example/app@1.0.0_20261221T093000Z",
+        "channel": "dev"
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "a-package-taken-from-a-channel-it-is-not-in",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "channel-remove",
+        "id": "a.example/app@1.0.0_20261221T093000Z",
+        "channel": "stable"
+      }
+    ],
+    "read": [
+      "dev"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "removed"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev"
+      ]
+    }
+  },
+  {
+    "name": "taking-a-package-that-is-not-there-from-a-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "channel-remove",
+        "id": "a.example/app@2.0.0_20261221T093000Z",
+        "channel": "dev"
+      }
+    ],
+    "read": [
+      "dev"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "no-such-package"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev"
+      ]
+    }
+  },
+  {
+    "name": "a-package-is-yanked",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev",
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "yank",
+        "id": "a.example/app@1.0.0_20261221T093000Z"
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ],
+      "yanked": [
+        "a.example/app@1.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "yanking-a-package-that-is-not-there",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "yank",
+        "id": "a.example/lib@1.0.0_20261221T093000Z"
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "no-such-package"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "yanking-a-package-twice",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "yank",
+        "id": "a.example/app@1.0.0_20261221T093000Z"
+      },
+      {
+        "op": "yank",
+        "id": "a.example/app@1.0.0_20261221T093000Z"
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z",
+        "no-such-package"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": [],
+      "yanked": [
+        "a.example/app@1.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "a-yanked-package-is-not-published-again",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "yank",
+        "id": "a.example/app@1.0.0_20261221T093000Z"
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"not the same\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261220T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z",
+        "yanked",
+        "yanked",
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261220T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ],
+      "yanked": [
+        "a.example/app@1.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "what-was-yanked-is-read-in-order",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"10.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"9.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "yank",
+        "id": "a.example/lib@1.0.0_20261221T093000Z"
+      },
+      {
+        "op": "yank",
+        "id": "a.example/app@10.0.0_20261221T093000Z"
+      },
+      {
+        "op": "yank",
+        "id": "a.example/app@9.0.0_20261221T093000Z"
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new",
+        "removed a.example/lib@1.0.0_20261221T093000Z",
+        "removed a.example/app@10.0.0_20261221T093000Z",
+        "removed a.example/app@9.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [],
+      "channels": [],
+      "yanked": [
+        "a.example/app@9.0.0_20261221T093000Z",
+        "a.example/app@10.0.0_20261221T093000Z",
+        "a.example/lib@1.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "a-package-removed-another-way-is-published-again",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "channel-remove",
+        "id": "a.example/app@1.0.0_20261221T093000Z",
+        "channel": "stable"
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z",
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z",
+        "new"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-keeps-the-newest",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 2
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@3.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-is-by-channel",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"4.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new",
+        "new",
+        "removed a.example/app@2.0.0_20261221T093000Z a.example/app@3.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@4.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "a-package-pruned-from-one-channel-stays-in-another",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev",
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "dev"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      }
+    ],
+    "read": [
+      "dev",
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new",
+        "removed a.example/app@2.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@3.0.0_20261221T093000Z",
+          "channels": [
+            "dev"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "dev",
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-is-by-name",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"lib\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"lib\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z a.example/lib@1.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/lib@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-counts-builds",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261220T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261220T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-orders-versions-and-not-their-text",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"10.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"9.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "removed a.example/app@9.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@10.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-to-none-keeps-everything",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 0
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "removed"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        },
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "pruning-to-more-than-there-are",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 5
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "removed"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@1.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  },
+  {
+    "name": "an-older-version-is-added-and-then-pruned",
+    "repository": "a.example/main",
+    "platform": "linux-arm64",
+    "steps": [
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "add",
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "signatures": [
+          "{\"type\":\"Signature\",\"v\":1,\"alg\":\"ed25519\",\"key_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"signed_at\":\"2026-12-21T09:30:00Z\",\"header\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"},\"manifest\":{\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"sig\":\"AAAA\"}}"
+        ],
+        "size": 100,
+        "channels": [
+          "stable"
+        ]
+      },
+      {
+        "op": "prune",
+        "count": 1
+      }
+    ],
+    "read": [
+      "stable"
+    ],
+    "expect": {
+      "steps": [
+        "new",
+        "new",
+        "removed a.example/app@1.0.0_20261221T093000Z"
+      ],
+      "read": "ok",
+      "entries": [
+        {
+          "id": "a.example/app@2.0.0_20261221T093000Z",
+          "channels": [
+            "stable"
+          ],
+          "size": 100,
+          "signatures": 1
+        }
+      ],
+      "channels": [
+        "stable"
+      ]
+    }
+  }
+]

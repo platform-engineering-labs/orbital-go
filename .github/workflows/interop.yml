@@ -44,6 +44,12 @@ jobs:
             echo "::error::opkgfile/schema differs from schema in the orbitalv3 repository: copy the files from there"
             exit 1
           fi
+      - name: The tables of a repository's metadata are the ones orbitalv3 has
+        run: |
+          if ! diff orbitalv3/sql/metadata.sql orbital-go/repository/metadata.sql; then
+            echo "::error::repository/metadata.sql differs from sql/metadata.sql in the orbitalv3 repository: copy it from there"
+            exit 1
+          fi
       - uses: actions/setup-go@v7
         with:
           go-version: stable
@@ -52,9 +58,26 @@ jobs:
         run: |
           go test -run 'Vectors$' -v ./... > interop.log || { tail -n 50 interop.log; exit 1; }
           # a renamed test would match nothing and pass
-          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature Format; do
+          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature Format Solve Metadata Address; do
             if ! grep -q -- "^--- PASS: Test${test}Vectors" interop.log; then
               echo "::error::the vector test Test${test}Vectors did not run"
               exit 1
             fi
           done
+      # A repository each implementation wrote is read by the other, and each
+      # publishes to one the other made.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: orbitalv3
+      - name: Rust writes a repository
+        working-directory: orbitalv3
+        run: ORBITAL_INTEROP="$RUNNER_TEMP/interop" cargo test --test repositories -- --ignored interop_write
+      - name: Go reads it, writes one, and publishes to Rust's
+        working-directory: orbital-go
+        run: |
+          ORBITAL_INTEROP="$RUNNER_TEMP/interop" go test -run 'TestInterop$' -v ./repository/ > interop.log || { tail -n 50 interop.log; exit 1; }
+          grep -q -- "^--- PASS: TestInterop" interop.log || { echo "::error::TestInterop did not run"; exit 1; }
+      - name: Rust reads both
+        working-directory: orbitalv3
+        run: ORBITAL_INTEROP="$RUNNER_TEMP/interop" cargo test --test repositories -- --ignored interop_read

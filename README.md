@@ -16,11 +16,13 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 ## Status
 
-Orbital is being built a layer at a time, each in Rust and then here. Three are done: the model,
-in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, and solving, in the
-package `solve`. Nothing yet reads the network.
+Orbital is being built a layer at a time, each in Rust and then here. Four are done: the model,
+in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, solving, in the
+package `solve`, and repositories, in the packages `repository` and `repository/s3store`.
 
-The model, `archive` and `solve` are Go alone. `opkgfile` evaluates Pkl, and is the one package that can
+The model, `archive`, `solve` and `repository` are Go alone, and `repository` keeps metadata
+with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
+carries AWS's client. `opkgfile` evaluates Pkl, and is the one package that can
 need cgo: see its documentation for how a program is built to evaluate Pkl in itself.
 
 ## Use

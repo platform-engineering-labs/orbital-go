@@ -52,6 +52,26 @@ const (
 	CodeFrozen       Code = "frozen"
 	CodeUnsolvable   Code = "unsolvable"
 	CodeTooHard      Code = "too-hard"
+	// From the repository package: a channel's name that breaks a rule, or
+	// none where one is needed; a file that is not a repository's metadata,
+	// or a row of it that breaks a rule; a package that is another
+	// publisher's or for another platform than the metadata it is put in; a
+	// package the metadata does not have; no repository where one is looked
+	// for; a place where no repository can be; a package published under the
+	// name and version of another, or of one that was yanked; a repository
+	// that others changed each time; a store that refused; and a database
+	// that could not be read or written.
+	CodeInvalidChannel    Code = "invalid-channel"
+	CodeInvalidMetadata   Code = "invalid-metadata"
+	CodeNotOfRepository   Code = "not-of-repository"
+	CodeNoSuchPackage     Code = "no-such-package"
+	CodeNoSuchRepository  Code = "no-such-repository"
+	CodeInvalidRepository Code = "invalid-repository"
+	CodeConflict          Code = "conflict"
+	CodeYanked            Code = "yanked"
+	CodeBusy              Code = "busy"
+	CodeAccessDenied      Code = "access-denied"
+	CodeDatabase          Code = "database"
 )
 
 // ReasonKind is which kind of thing a [Reason] is.
