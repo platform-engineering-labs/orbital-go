@@ -86,6 +86,12 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 --branch "$LIBPKL_VERSION" https://github.com/apple/pkl.git "$RUNNER_TEMP/pkl"
+          # Where CI is set, Pkl's build on a Mac takes the machine for one of
+          # Pkl's own: it gives the compiler 12 GB, which is more than a runner
+          # has, and stops it when it stalls for want of them.
+          if [ "$RUNNER_OS" = macOS ]; then
+            unset CI
+          fi
           (cd "$RUNNER_TEMP/pkl" && ./gradlew --no-daemon libpkl:buildNative)
           # one directory, named for the machine that built it
           built=("$RUNNER_TEMP"/pkl/libpkl/build/native-libs/*/)
