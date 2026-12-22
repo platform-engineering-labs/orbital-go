@@ -3,6 +3,7 @@ module github.com/platform-engineering-labs/orbital-go
 go 1.26.0
 
 require (
+	github.com/klauspost/compress v1.21.0
 	github.com/platform-engineering-labs/opki-go v0.1.2
 	github.com/platform-engineering-labs/pelz-go v0.1.0
 )

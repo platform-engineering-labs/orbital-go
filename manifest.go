@@ -121,6 +121,38 @@ func (m *Manifest) Contents() []Action {
 	return out
 }
 
+// At returns the directory, file or symlink at path, as a copy, if the
+// package has one.
+//
+// It is found without going through the others: the contents are kept by
+// path.
+func (m *Manifest) At(path TreePath) (Action, bool) {
+	action, ok := m.at(path)
+	if !ok {
+		return nil, false
+	}
+	return action.clone(), true
+}
+
+func (m *Manifest) at(path TreePath) (Action, bool) {
+	// the contents come first, and the signatures after them
+	contents := sort.Search(len(m.actions), func(i int) bool {
+		_, hasPath := PathOf(m.actions[i])
+		return !hasPath
+	})
+	index := sort.Search(contents, func(i int) bool {
+		found, _ := PathOf(m.actions[i])
+		return found >= path
+	})
+	if index == contents {
+		return nil, false
+	}
+	if found, _ := PathOf(m.actions[index]); found != path {
+		return nil, false
+	}
+	return m.actions[index], true
+}
+
 // Signatures returns the signatures, by key id, as copies.
 func (m *Manifest) Signatures() []*Signature {
 	var out []*Signature

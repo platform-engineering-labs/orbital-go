@@ -2,10 +2,11 @@
 // signed archives, repositories in buckets, and publishers whose keys are
 // found through DNS.
 //
-// It follows the Rust implementation, a layer at a time. So far it holds the
-// model: what a package is called, its version and platform, what it requires
-// and contains, and the signatures over it. Nothing in the model reads a file
-// or a clock.
+// It follows the Rust implementation, a layer at a time. This package holds
+// the model: what a package is called, its version and platform, what it
+// requires and contains, and the signatures over it. Nothing in the model
+// reads a file or a clock. The package archive reads and builds the .opkg
+// archives that packages are kept in.
 //
 // The rules are in Design.md in the Rust repository, and both implementations
 // pass the same test vectors (testdata/vectors), so both give the same answer

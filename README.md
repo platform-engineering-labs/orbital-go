@@ -16,8 +16,9 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 ## Status
 
-Orbital is being built a layer at a time, each in Rust and then here. The first is done: the model.
-Nothing yet reads a file or the network.
+Orbital is being built a layer at a time, each in Rust and then here. Two are done: the model, in
+this package, and the `.opkg` archive, in the package `archive`, without Opkgfiles so far. Nothing
+yet reads the network.
 
 ## Use
 

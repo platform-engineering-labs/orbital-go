@@ -1,0 +1,598 @@
+[
+  {
+    "name": "smallest",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "every-field",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\noriginator = \"example.org\"\nlicense = \"Apache-2.0\"\nsummary = \"Infrastructure as code\"\ndescription = \"\"\"\n  Infrastructure as code,\n  for people.\n  \"\"\"\nmetadata {\n  [\"ops\"] {\n    [\"channel\"] = \"stable\"\n    [\"a\"] = \"\"\n  }\n  [\"build\"] {\n    [\"commit\"] = \"27f9766\"\n  }\n}\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"originator\":\"example.org\",\"license\":\"Apache-2.0\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"Infrastructure as code\",\"description\":\"Infrastructure as code,\\nfor people.\",\"requirements\":[],\"metadata\":{\"build\":{\"commit\":\"27f9766\"},\"ops\":{\"a\":\"\",\"channel\":\"stable\"}}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "a-prerelease",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3-rc.1\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3-rc.1_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "requirements",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements {\n  // a name alone is a package of the same publisher\n  new { name = \"pkl\"; method = \"depends\" }\n  new { name = \"other.example/tool\"; method = \"depends\"; operator = \"GTE\"; version = semver.Version(\"2.0.0\") }\n  new { name = \"formae-legacy\"; method = \"conflicts\"; operator = \"ANY\" }\n  new { name = \"iac\"; method = \"provides\"; operator = \"EQ\"; version = semver.Version(\"1.0.0\") }\n  new { name = \"platform.engineering/agent\"; method = \"depends\"; operator = \"EQ\"; version = semver.Version(\"0.9.0-beta.2\") }\n}\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[{\"name\":\"other.example/tool\",\"method\":\"depends\",\"operator\":\"GTE\",\"version\":\"2.0.0\"},{\"name\":\"platform.engineering/agent\",\"method\":\"depends\",\"operator\":\"EQ\",\"version\":\"0.9.0-beta.2\"},{\"name\":\"platform.engineering/formae-legacy\",\"method\":\"conflicts\",\"operator\":\"ANY\"},{\"name\":\"platform.engineering/iac\",\"method\":\"provides\",\"operator\":\"EQ\",\"version\":\"1.0.0\"},{\"name\":\"platform.engineering/pkl\",\"method\":\"depends\",\"operator\":\"ANY\"}],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "requirements-as-a-typed-listing",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements = new Listing<requirement.Requirement> {\n  new {\n    name = \"pkl\"\n    method = \"depends\"\n    operator = \"ANY\"\n  }\n}\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[{\"name\":\"platform.engineering/pkl\",\"method\":\"depends\",\"operator\":\"ANY\"}],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "actions",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions {\n  new action.File { path = \"bin/ops\"; owner = \"ops\"; mode = 0o4755 }\n  new action.Dir { path = \"var/log\"; group = \"adm\"; mode = 0o750 }\n  new action.Dir { path = \"etc\" }\n  new action.SymLink { path = \"current\"; target = \"../releases/1.2.3\" }\n  new action.File { path = \"share/README\" }\n  new action.Dir { path = \"tmp\"; owner = \"root\"; group = \"root\"; mode = 0 }\n}\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": [
+        {
+          "mode": "4755",
+          "owner": "ops",
+          "path": "bin/ops",
+          "type": "File"
+        },
+        {
+          "group": "adm",
+          "mode": "0750",
+          "path": "var/log",
+          "type": "Dir"
+        },
+        {
+          "path": "etc",
+          "type": "Dir"
+        },
+        {
+          "path": "current",
+          "target": "../releases/1.2.3",
+          "type": "SymLink"
+        },
+        {
+          "path": "share/README",
+          "type": "File"
+        },
+        {
+          "group": "root",
+          "mode": "0000",
+          "owner": "root",
+          "path": "tmp",
+          "type": "Dir"
+        }
+      ]
+    }
+  },
+  {
+    "name": "built-for-another-platform",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "linux",
+    "arch": "x8664",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"x8664\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "a-platform-stated-in-the-file",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nos = \"all\"\narch = \"all\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "from-the-environment",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(read(\"env:VERSION\"))\npublisher = \"platform.engineering\"\noriginator = read(\"env:OPS_ORIGINATOR\")\nlicense = read?(\"env:NOT_SET\")\n",
+    "environment": {
+      "OPS_ORIGINATOR": "example.org",
+      "VERSION": "4.5.6"
+    },
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"4.5.6_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"originator\":\"example.org\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "a-file-read-beside-it",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = read(\"LICENSE.txt\").text.trim()\n",
+    "files": {
+      "LICENSE.txt": "Apache-2.0\n"
+    },
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"license\":\"Apache-2.0\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "a-file-beside-it",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"plugin.pkl\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nsummary = plugin.summary\n",
+    "files": {
+      "plugin.pkl": "summary = \"A plugin\"\n"
+    },
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"A plugin\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": []
+    }
+  },
+  {
+    "name": "not-pkl",
+    "source": "this is not pkl {",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "no-name",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "no-version",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "no-publisher",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "name-not-a-string",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = 5\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "version-as-a-string",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = \"1.2.3\"\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "version-not-semver",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-unknown-property",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nhomepage = \"https://example.org\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-unknown-os",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nos = \"windows\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-unknown-arch",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\narch = \"riscv\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-unknown-method",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"pkl\"; method = \"suggests\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-unknown-operator",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"pkl\"; method = \"depends\"; operator = \"GT\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-requirement-without-a-method",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"pkl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-mode-out-of-range",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Dir { path = \"bin\"; mode = 0o10000 } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-mode-below-zero",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Dir { path = \"bin\"; mode = -1 } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-mode-as-a-string",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Dir { path = \"bin\"; mode = \"0755\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-action-without-a-path",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Dir {} }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-symlink-without-a-target",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.SymLink { path = \"current\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-action-of-no-kind",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Action { path = \"bin\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-target-on-a-file",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.File { path = \"bin/ops\"; target = \"x\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-action-stating-its-type",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.File { path = \"bin/ops\"; type = \"Dir\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "metadata-not-of-strings",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nmetadata { [\"ops\"] { [\"n\"] = 5 } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-environment-variable-that-is-not-given",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = read(\"env:HOME\")\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-module-from-the-network",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = import(\"https://pkl.invalid/license.pkl\").license\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-module-from-a-package",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = import(\"package://pkl.invalid/license@1.0.0#/license.pkl\").license\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-file-that-is-not-there",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = import(\"missing.pkl\").license\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-resource-from-the-network",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = read(\"https://pkl.invalid/license.txt\").text\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-resource-from-a-package",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = read(\"package://pkl.invalid/license@1.0.0#/license.txt\").text\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "name-in-uppercase",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"Formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-name"
+    }
+  },
+  {
+    "name": "name-empty",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-name"
+    }
+  },
+  {
+    "name": "name-with-a-publisher",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"platform.engineering/formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-name"
+    }
+  },
+  {
+    "name": "empty",
+    "source": "",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-opkgfile"
+    }
+  },
+  {
+    "name": "version-with-build-metadata",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3+5\")\npublisher = \"platform.engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-version"
+    }
+  },
+  {
+    "name": "publisher-not-a-domain",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"Platform Engineering\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-domain"
+    }
+  },
+  {
+    "name": "summary-with-a-newline",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nsummary = \"one\\ntwo\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-header"
+    }
+  },
+  {
+    "name": "license-empty",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nlicense = \"\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-header"
+    }
+  },
+  {
+    "name": "a-requirement-twice",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements {\n  new { name = \"pkl\"; method = \"depends\" }\n  new { name = \"platform.engineering/pkl\"; method = \"depends\" }\n}\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-header"
+    }
+  },
+  {
+    "name": "depends-on-itself",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"formae\"; method = \"depends\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-header"
+    }
+  },
+  {
+    "name": "provides-a-name-of-another-publisher",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"other.example/iac\"; method = \"provides\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-header"
+    }
+  },
+  {
+    "name": "a-version-with-any",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"pkl\"; method = \"depends\"; version = semver.Version(\"1.0.0\") } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-requirement"
+    }
+  },
+  {
+    "name": "no-version-with-gte",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"pkl\"; method = \"depends\"; operator = \"GTE\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-requirement"
+    }
+  },
+  {
+    "name": "provides-with-gte",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"iac\"; method = \"provides\"; operator = \"GTE\"; version = semver.Version(\"1.0.0\") } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-requirement"
+    }
+  },
+  {
+    "name": "a-requirement-on-a-bad-name",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"Pkl\"; method = \"depends\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-name"
+    }
+  },
+  {
+    "name": "a-requirement-with-build-metadata",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nrequirements { new { name = \"pkl\"; method = \"depends\"; operator = \"EQ\"; version = semver.Version(\"1.0.0+7\") } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-version"
+    }
+  },
+  {
+    "name": "a-path-that-leaves-the-tree",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Dir { path = \"../etc\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-path"
+    }
+  },
+  {
+    "name": "an-absolute-path",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.File { path = \"/bin/ops\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-path"
+    }
+  },
+  {
+    "name": "an-owner-with-a-colon",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Dir { path = \"bin\"; owner = \"root:wheel\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-owner"
+    }
+  },
+  {
+    "name": "a-target-that-is-empty",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.SymLink { path = \"current\"; target = \"\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-path"
+    }
+  }
+]

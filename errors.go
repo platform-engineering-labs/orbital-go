@@ -29,6 +29,18 @@ const (
 	CodeUnsupportedVersion Code = "unsupported-version"
 	CodeNoSignature        Code = "no-signature"
 	CodeNoValidSignature   Code = "no-valid-signature"
+	// What follows is from the archive package: a file that is not an archive
+	// or breaks the format's rules, a compression this implementation does not
+	// read, contents that are not what the manifest says, a path where a
+	// package has no file, something on disk
+	// that cannot go into or come out of a package, and a read or a write that
+	// failed.
+	CodeInvalidArchive         Code = "invalid-archive"
+	CodeUnsupportedCompression Code = "unsupported-compression"
+	CodeContentsMismatch       Code = "contents-mismatch"
+	CodeNoSuchFile             Code = "no-such-file"
+	CodeInvalidSource          Code = "invalid-source"
+	CodeIO                     Code = "io"
 )
 
 // Error is the error type of this module.
@@ -44,7 +56,14 @@ type Error struct {
 	// Failures holds why each signature failed, in order, when Code is
 	// CodeNoValidSignature.
 	Failures []error
+	// Err is the error of the read or the write that failed, when Code is
+	// CodeIO.
+	Err error
 }
+
+// Unwrap returns the error of the read or the write that failed, if that is
+// what this is.
+func (e *Error) Unwrap() error { return e.Err }
 
 func (e *Error) Error() string {
 	if len(e.Failures) == 0 {
