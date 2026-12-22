@@ -1,0 +1,237 @@
+[
+  {
+    "name": "the-first-time",
+    "kind": "make",
+    "millis": 1400000000000,
+    "random": "000000000000000000000000000000",
+    "expect": {
+      "result": "ok",
+      "text": "000000000000000000000000000",
+      "millis": 1400000000000,
+      "random": "000000000000000000000000000000"
+    }
+  },
+  {
+    "name": "the-first-second-and-every-random-bit",
+    "kind": "make",
+    "millis": 1400000000000,
+    "random": "ffffffffffffffffffffffffffffff",
+    "expect": {
+      "result": "ok",
+      "text": "0000001szWVIyZES2MJoAMUmjwV",
+      "millis": 1400000000000,
+      "random": "ffffffffffffffffffffffffffffff"
+    }
+  },
+  {
+    "name": "a-time",
+    "kind": "make",
+    "millis": 1797897600000,
+    "random": "0102030405060708090a0b0c0d0e0f",
+    "expect": {
+      "result": "ok",
+      "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+      "millis": 1797897600000,
+      "random": "0102030405060708090a0b0c0d0e0f"
+    }
+  },
+  {
+    "name": "a-time-is-kept-to-4-ms",
+    "kind": "make",
+    "millis": 1797897600003,
+    "random": "0102030405060708090a0b0c0d0e0f",
+    "expect": {
+      "result": "ok",
+      "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+      "millis": 1797897600000,
+      "random": "0102030405060708090a0b0c0d0e0f"
+    }
+  },
+  {
+    "name": "the-next-4-ms",
+    "kind": "make",
+    "millis": 1797897600004,
+    "random": "0102030405060708090a0b0c0d0e0f",
+    "expect": {
+      "result": "ok",
+      "text": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+      "millis": 1797897600004,
+      "random": "0102030405060708090a0b0c0d0e0f"
+    }
+  },
+  {
+    "name": "the-last-4-ms-of-a-second",
+    "kind": "make",
+    "millis": 1797897600999,
+    "random": "0102030405060708090a0b0c0d0e0f",
+    "expect": {
+      "result": "ok",
+      "text": "3NnzQFFsqs8OT193hT30Bc68oH9",
+      "millis": 1797897600996,
+      "random": "0102030405060708090a0b0c0d0e0f"
+    }
+  },
+  {
+    "name": "the-last-time",
+    "kind": "make",
+    "millis": 5694967295999,
+    "random": "ffffffffffffffffffffffffffffff",
+    "expect": {
+      "result": "ok",
+      "text": "aWgEPTZhwdcloT2H1F9kxliFgLP",
+      "millis": 5694967295996,
+      "random": "ffffffffffffffffffffffffffffff"
+    }
+  },
+  {
+    "name": "before-the-first-time",
+    "kind": "make",
+    "millis": 1399999999999,
+    "random": "000000000000000000000000000000",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "after-the-last-time",
+    "kind": "make",
+    "millis": 5694967296000,
+    "random": "000000000000000000000000000000",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "before-1970",
+    "kind": "make",
+    "millis": -1,
+    "random": "000000000000000000000000000000",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "read",
+    "kind": "parse",
+    "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+    "expect": {
+      "result": "ok",
+      "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+      "millis": 1797897600000,
+      "random": "0102030405060708090a0b0c0d0e0f"
+    }
+  },
+  {
+    "name": "read-the-first",
+    "kind": "parse",
+    "text": "000000000000000000000000000",
+    "expect": {
+      "result": "ok",
+      "text": "000000000000000000000000000",
+      "millis": 1400000000000,
+      "random": "000000000000000000000000000000"
+    }
+  },
+  {
+    "name": "read-the-last",
+    "kind": "parse",
+    "text": "aWgEPTZhwdcloT2H1F9kxliFgLP",
+    "expect": {
+      "result": "ok",
+      "text": "aWgEPTZhwdcloT2H1F9kxliFgLP",
+      "millis": 5694967295996,
+      "random": "ffffffffffffffffffffffffffffff"
+    }
+  },
+  {
+    "name": "read-the-last-4-ms-of-the-first-second",
+    "kind": "parse",
+    "text": "000007Zr5XjDFV2bTdYTcLdkW0W",
+    "expect": {
+      "result": "ok",
+      "text": "000007Zr5XjDFV2bTdYTcLdkW0W",
+      "millis": 1400000000996,
+      "random": "000000000000000000000000000000"
+    }
+  },
+  {
+    "name": "empty",
+    "kind": "parse",
+    "text": "",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "too-short",
+    "kind": "parse",
+    "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIG",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "too-long",
+    "kind": "parse",
+    "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIGdd",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "a-character-that-is-not-base62",
+    "kind": "parse",
+    "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIG-",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "a-space",
+    "kind": "parse",
+    "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIG ",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "a-letter-that-is-not-ascii",
+    "kind": "parse",
+    "text": "3NnzQ7g1lKPBDW6SDpUWZGSOIé",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "a-250th-4-ms",
+    "kind": "parse",
+    "text": "000007bk54EWE4H3VzsHmi8XFx2",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "the-largest-20-bytes",
+    "kind": "parse",
+    "text": "aWgEPTl1tmebfsQzFP4bxwgy80V",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "one-more-than-20-bytes-hold",
+    "kind": "parse",
+    "text": "aWgEPTl1tmebfsQzFP4bxwgy80W",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  },
+  {
+    "name": "the-largest-text",
+    "kind": "parse",
+    "text": "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "expect": {
+      "result": "invalid-transaction-id"
+    }
+  }
+]

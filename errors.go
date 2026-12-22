@@ -72,6 +72,8 @@ const (
 	CodeBusy              Code = "busy"
 	CodeAccessDenied      Code = "access-denied"
 	CodeDatabase          Code = "database"
+	// From the tree package: text that is not the id of a transaction.
+	CodeInvalidTransactionID Code = "invalid-transaction-id"
 )
 
 // ReasonKind is which kind of thing a [Reason] is.
