@@ -61,12 +61,13 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+      - uses: ./orbital-go/.github/actions/libpkl
       - name: The vectors pass
         working-directory: orbital-go
         run: |
           go test -run 'Vectors$' -v ./... > interop.log || { tail -n 50 interop.log; exit 1; }
           # a renamed test would match nothing and pass
-          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature Format Solve Metadata Address TransactionID Registry Keys; do
+          for test in Name Version VersionOrder BuildTime Platform Requirement Request Field Manifest Signature Format Solve Metadata Address TransactionID Registry Keys TreeAccess Opkgfile TreeConfig; do
             if ! grep -q -- "^--- PASS: Test${test}Vectors" interop.log; then
               echo "::error::the vector test Test${test}Vectors did not run"
               exit 1

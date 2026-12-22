@@ -1,17 +1,14 @@
-package treefile_test
+package tree_test
 
 import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
-	"github.com/platform-engineering-labs/orbital-go/opkgfile"
 	"github.com/platform-engineering-labs/orbital-go/tree"
-	"github.com/platform-engineering-labs/orbital-go/treefile"
 	"github.com/platform-engineering-labs/pelz-go/vectortest"
 )
 
@@ -38,20 +35,7 @@ type configCase struct {
 	Expect configOutcome `json:"expect"`
 }
 
-// needPkl skips a test that cannot evaluate Pkl: the program was built to
-// run the pkl command, and there is none.
-func needPkl(t testing.TB) {
-	t.Helper()
-	if opkgfile.InProcess {
-		return
-	}
-	if _, err := exec.LookPath("pkl"); err != nil {
-		t.Skip("built without the tag libpkl, and no pkl is installed")
-	}
-}
-
 func TestTreeConfigVectors(t *testing.T) {
-	needPkl(t)
 	vectortest.Run(t, "../testdata/vectors/tree_configs.json", 25,
 		func(c configCase) string { return c.Name },
 		func(t *testing.T, c configCase) {
@@ -59,7 +43,7 @@ func TestTreeConfigVectors(t *testing.T) {
 			if err := os.WriteFile(path, []byte(c.Text), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			config, err := treefile.Load(context.Background(), path)
+			config, err := tree.LoadConfig(context.Background(), path)
 			got := configOutcome{Result: orbital.CodeOf(err)}
 			if err == nil {
 				platform, security, written := config.Platform.String(), string(config.Security), config.PKL()
@@ -72,7 +56,6 @@ func TestTreeConfigVectors(t *testing.T) {
 }
 
 func TestWhatIsWrittenIsReadBack(t *testing.T) {
-	needPkl(t)
 	path := filepath.Join(t.TempDir(), "tree.pkl")
 	for _, text := range []string{"linux-arm64", "linux-x8664", "darwin-arm64"} {
 		platform, _ := orbital.ParsePlatform(text)
@@ -82,7 +65,7 @@ func TestWhatIsWrittenIsReadBack(t *testing.T) {
 		}
 		config.Security, config.Reversible = tree.SecurityOffline, 12
 		os.WriteFile(path, []byte(config.PKL()), 0o644)
-		if back, err := treefile.Load(context.Background(), path); err != nil || back != config {
+		if back, err := tree.LoadConfig(context.Background(), path); err != nil || back != config {
 			t.Errorf("%s: %+v %v", text, back, err)
 		}
 	}
@@ -92,4 +75,34 @@ func TestWhatIsWrittenIsReadBack(t *testing.T) {
 			t.Errorf("%s: %v", text, err)
 		}
 	}
+}
+
+func TestATreeIsOpenedWithItsConfigurationRead(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	platform, _ := orbital.ParsePlatform("linux-x8664")
+	config, _ := tree.NewConfig(platform)
+	config.Security = tree.SecurityOffline
+	made, err := tree.Init(root, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	made.Close()
+	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
+		opened, err := tree.Open(context.Background(), root, access)
+		if err != nil || opened.Config() != config {
+			t.Fatalf("opened: %v %v", opened, err)
+		}
+		opened.Close()
+	}
+	// a configuration that cannot be evaluated is said, and the lock given up
+	os.WriteFile(filepath.Join(root, ".ops", "tree.pkl"), []byte("this is not Pkl {"), 0o644)
+	if _, err := tree.Open(context.Background(), root, tree.Writable); orbital.CodeOf(err) != "pkl" {
+		t.Errorf("a broken configuration: %v", err)
+	}
+	os.WriteFile(filepath.Join(root, ".ops", "tree.pkl"), []byte(config.PKL()), 0o644)
+	opened, err := tree.Open(context.Background(), root, tree.Writable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened.Close()
 }

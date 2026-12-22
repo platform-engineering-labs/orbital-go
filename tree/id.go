@@ -1,7 +1,7 @@
-// Package tree is what is installed, and the transactions that changed it.
+// Package tree is a tree: a directory that packages are installed in, with
+// the registry of a user's trees and the user's signing keys.
 //
-// So far this is the id of a transaction. The rules are in Design.md of the
-// Rust repository, under Trees.
+// The rules are in Design.md of the Rust repository, under Trees.
 package tree
 
 import (

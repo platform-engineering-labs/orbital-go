@@ -81,6 +81,10 @@ const (
 	CodeNoSuchTree  Code = "no-such-tree"
 	CodeTreeExists  Code = "tree-exists"
 	CodeInvalidTree Code = "invalid-tree"
+	// A tree that root owns and a user who is not root would change, and a
+	// tree that a user who does not own it would change.
+	CodePrivileged Code = "privileged"
+	CodeNotOwner   Code = "not-owner"
 	// And for the user's signing keys: a key and a certificate that cannot
 	// be kept, or a store that is not one or that others can read; a key
 	// that a publisher has already; and no key for a publisher.

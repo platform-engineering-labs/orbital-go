@@ -1,9 +1,12 @@
 package tree
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/schema"
 )
 
 // Security is how what is installed is verified.
@@ -23,7 +26,7 @@ const (
 const defaultReversible = 5
 
 // Config is what a tree's tree.pkl says: what the tree is, and nothing about
-// what is in it. The package treefile reads one, since that needs Pkl.
+// what is in it.
 type Config struct {
 	// Platform is the platform the tree's packages are for: a machine's,
 	// with an operating system and an architecture of its own. It is the
@@ -59,4 +62,87 @@ func (c Config) PKL() string {
 		text += fmt.Sprintf("reversible = %d\n", c.Reversible)
 	}
 	return text
+}
+
+// LoadConfig evaluates the tree.pkl at path.
+//
+// It may import the schema, Pkl's own modules and files. It reads nothing:
+// not the environment, not a property and not a file.
+//
+// It fails with [orbital.CodePkl] when it cannot be evaluated, with
+// [orbital.CodeInvalidTree] when what it evaluates to is not a tree's
+// configuration, and with [orbital.CodeInvalidPlatform] for a platform that
+// is not a machine's.
+func LoadConfig(ctx context.Context, path string) (Config, error) {
+	invalid := func(format string, args ...any) (Config, error) {
+		return Config{}, errorf(orbital.CodeInvalidTree, "invalid tree: tree.pkl "+format, args...)
+	}
+	evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "tree.pkl"})
+	if err != nil {
+		return Config{}, err
+	}
+	fields, isObject := evaluated.(map[string]any)
+	if !isObject {
+		return invalid("is not an object")
+	}
+	// take takes a setting that is text, and says what is wrong with it if
+	// it is not there or is something else.
+	take := func(name string) (string, string) {
+		value, found := fields[name]
+		delete(fields, name)
+		text, isText := value.(string)
+		switch {
+		case !found:
+			return "", "has no " + name
+		case !isText:
+			return "", "has a " + name + " that is not text"
+		}
+		return text, ""
+	}
+	osText, wrong := take("os")
+	if wrong != "" {
+		return invalid("%s", wrong)
+	}
+	operatingSystem, err := orbital.ParseOS(osText)
+	if err != nil {
+		return Config{}, err
+	}
+	archText, wrong := take("arch")
+	if wrong != "" {
+		return invalid("%s", wrong)
+	}
+	arch, err := orbital.ParseArch(archText)
+	if err != nil {
+		return Config{}, err
+	}
+	securityText, wrong := take("security")
+	if wrong != "" {
+		return invalid("%s", wrong)
+	}
+	security := Security(securityText)
+	if security != SecurityDefault && security != SecurityOffline {
+		return invalid("has the security %q: it is default or offline", securityText)
+	}
+	number, isNumber := fields["reversible"].(json.Number)
+	delete(fields, "reversible")
+	if !isNumber {
+		return invalid("has no reversible that is a number")
+	}
+	reversible, err := number.Int64()
+	if err != nil || reversible < 0 || reversible > 65535 {
+		return invalid("has a reversible that is not 0 to 65535")
+	}
+	for name := range fields {
+		return invalid("has %s, which is not known", name)
+	}
+	platform, err := orbital.NewPlatform(operatingSystem, arch)
+	if err != nil {
+		return Config{}, err
+	}
+	config, err := NewConfig(platform)
+	if err != nil {
+		return Config{}, err
+	}
+	config.Security, config.Reversible = security, uint16(reversible)
+	return config, nil
 }

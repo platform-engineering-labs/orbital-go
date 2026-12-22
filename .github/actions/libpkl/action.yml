@@ -1,0 +1,57 @@
+name: libpkl
+description: >
+  Makes Pkl's C library available, and sets the build up to link it in. This
+  module is built with it and no other way: see the package schema.
+
+runs:
+  using: composite
+  steps:
+    # The tag of apple/pkl that libpkl is built from. Pkl publishes no libpkl,
+    # so it is built here and kept in the cache. It is the version the pkl-go
+    # in go.mod is tested against: the two change together.
+    - shell: bash
+      run: echo "LIBPKL_VERSION=0.33.1" >> "$GITHUB_ENV"
+    - name: Restore libpkl from the cache
+      id: libpkl
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/libpkl
+        key: libpkl-${{ env.LIBPKL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+    - uses: actions/setup-java@v5
+      if: steps.libpkl.outputs.cache-hit != 'true'
+      with:
+        java-version: "21"
+        distribution: temurin
+    - name: Build libpkl from source
+      if: steps.libpkl.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        git clone --depth 1 --branch "$LIBPKL_VERSION" https://github.com/apple/pkl.git "$RUNNER_TEMP/pkl"
+        # Where CI is set, Pkl's build on a Mac takes the machine for one of
+        # Pkl's own: it gives the compiler 12 GB, which is more than a runner
+        # has, and stops it when it stalls for want of them.
+        if [ "$RUNNER_OS" = macOS ]; then
+          unset CI
+        fi
+        (cd "$RUNNER_TEMP/pkl" && ./gradlew --no-daemon libpkl:buildNative)
+        # one directory, named for the machine that built it
+        built=("$RUNNER_TEMP"/pkl/libpkl/build/native-libs/*/)
+        if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}lib/libpkl.a" ]; then
+          echo "::error::the build did not give one libpkl with a static library"
+          ls -R "$RUNNER_TEMP/pkl/libpkl/build/native-libs" || true
+          exit 1
+        fi
+        mkdir -p "$HOME/libpkl"
+        cp -R "${built[0]}." "$HOME/libpkl/"
+    - name: Keep libpkl in the cache
+      if: steps.libpkl.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/libpkl
+        key: libpkl-${{ env.LIBPKL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+    # Every go command after this links libpkl in, as part of the program.
+    - shell: bash
+      run: |
+        echo "PKG_CONFIG_PATH=$HOME/libpkl/lib/pkgconfig" >> "$GITHUB_ENV"
+        echo "GOFLAGS=-tags=libpkl,libpkl_static" >> "$GITHUB_ENV"

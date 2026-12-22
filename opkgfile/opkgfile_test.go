@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -57,18 +56,6 @@ func check(t testing.TB, err error) {
 	}
 }
 
-// needPkl skips a test that cannot evaluate Pkl: the program was built to
-// run the pkl command, and there is none.
-func needPkl(t testing.TB) {
-	t.Helper()
-	if opkgfile.InProcess {
-		return
-	}
-	if _, err := exec.LookPath("pkl"); err != nil {
-		t.Skip("built without the tag libpkl, and no pkl is installed")
-	}
-}
-
 func buildTime(t testing.TB) orbital.BuildTime {
 	t.Helper()
 	at, ok := orbital.BuildTimeFromUnix(built)
@@ -104,7 +91,6 @@ func stated(action archive.Declared) map[string]string {
 }
 
 func TestOpkgfileVectors(t *testing.T) {
-	needPkl(t)
 	name := func(c opkgfileCase) string { return c.Name }
 	vectortest.Run(t, "../testdata/vectors/opkgfiles.json", 55, name, func(t *testing.T, c opkgfileCase) {
 		dir := t.TempDir()
@@ -163,7 +149,6 @@ func linux(t testing.TB) orbital.Platform {
 }
 
 func TestAnOpkgfileAndADirectoryMakeAPackage(t *testing.T) {
-	needPkl(t)
 	project := t.TempDir()
 	at := func(path string) string { return filepath.Join(project, path) }
 	check(t, os.MkdirAll(at("dist/bin"), 0o755))
@@ -207,7 +192,6 @@ actions {
 }
 
 func TestABuildReadsTheEnvironmentOfTheProcess(t *testing.T) {
-	needPkl(t)
 	t.Setenv("OPS_LICENSE", "Apache-2.0")
 	path := filepath.Join(t.TempDir(), "Opkgfile")
 	check(t, os.WriteFile(path, []byte(smallest+`license = read("env:OPS_LICENSE")

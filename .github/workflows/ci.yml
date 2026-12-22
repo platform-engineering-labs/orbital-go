@@ -15,6 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # This module is built with Pkl's C library linked in, and no other way, so
+  # every job has it: the libpkl action restores it, or builds it.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -22,6 +24,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+      - uses: ./.github/actions/libpkl
       - name: Format
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: Vet
@@ -29,28 +32,14 @@ jobs:
       - name: go.mod is tidy
         run: go mod tidy -diff
 
+  # On each platform Orbital is built for, with the two Go releases that are
+  # still supported.
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        # the two Go releases that are still supported
+        platform: [linux-x8664, linux-arm64, darwin-arm64]
         go: [oldstable, stable]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: ${{ matrix.go }}
-      - run: go test -race ./...
-
-  # The package opkgfile evaluates Pkl. Here it does so in the test program
-  # itself, with Pkl's C library linked into it, on each platform Orbital is
-  # built for. The other jobs have no pkl, and skip what needs one.
-  pkl:
-    strategy:
-      fail-fast: false
-      matrix:
         include:
           - platform: linux-x8664
             runner: ubuntu-latest
@@ -58,74 +47,37 @@ jobs:
             runner: ubuntu-24.04-arm
           - platform: darwin-arm64
             runner: macos-latest
-    name: pkl (${{ matrix.platform }})
+    name: test (${{ matrix.platform }}, ${{ matrix.go }})
     runs-on: ${{ matrix.runner }}
-    env:
-      # The tag of apple/pkl that libpkl is built from. Pkl publishes no
-      # libpkl, so it is built here and kept in the cache. It is the version
-      # the pkl-go in go.mod is tested against: the two change together.
-      LIBPKL_VERSION: "0.33.1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: stable
-      - name: Restore libpkl from the cache
-        id: libpkl
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/libpkl
-          key: libpkl-${{ env.LIBPKL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-      - uses: actions/setup-java@v5
-        if: steps.libpkl.outputs.cache-hit != 'true'
-        with:
-          java-version: "21"
-          distribution: temurin
-      - name: Build libpkl from source
-        if: steps.libpkl.outputs.cache-hit != 'true'
+          go-version: ${{ matrix.go }}
+      - uses: ./.github/actions/libpkl
+      - name: Tests
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$LIBPKL_VERSION" https://github.com/apple/pkl.git "$RUNNER_TEMP/pkl"
-          # Where CI is set, Pkl's build on a Mac takes the machine for one of
-          # Pkl's own: it gives the compiler 12 GB, which is more than a runner
-          # has, and stops it when it stalls for want of them.
-          if [ "$RUNNER_OS" = macOS ]; then
-            unset CI
-          fi
-          (cd "$RUNNER_TEMP/pkl" && ./gradlew --no-daemon libpkl:buildNative)
-          # one directory, named for the machine that built it
-          built=("$RUNNER_TEMP"/pkl/libpkl/build/native-libs/*/)
-          if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}lib/libpkl.a" ]; then
-            echo "::error::the build did not give one libpkl with a static library"
-            ls -R "$RUNNER_TEMP/pkl/libpkl/build/native-libs" || true
-            exit 1
-          fi
-          mkdir -p "$HOME/libpkl"
-          cp -R "${built[0]}." "$HOME/libpkl/"
-      - name: Keep libpkl in the cache
-        if: steps.libpkl.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/libpkl
-          key: libpkl-${{ env.LIBPKL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
-      - name: Tests, with libpkl linked in
-        run: |
-          set -euo pipefail
-          export PKG_CONFIG_PATH="$HOME/libpkl/lib/pkgconfig"
-          go test -tags libpkl,libpkl_static -race -v ./... > pkl.log || { tail -n 80 pkl.log; exit 1; }
-          # a test that was skipped, or renamed, would pass without having run
-          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors; do
-            if ! grep -q -- "^--- PASS: ${test}" pkl.log; then
+          go test -race -v ./... > test.log || { tail -n 80 test.log; exit 1; }
+          # a test that was renamed would pass without having run
+          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors TestATreeIsOpenedWithItsConfigurationRead; do
+            if ! grep -q -- "^--- PASS: ${test}" test.log; then
               echo "::error::${test} did not run"
-              tail -n 80 pkl.log
+              tail -n 80 test.log
               exit 1
             fi
           done
+      # What root does on a user's tree can only be tried as root.
+      - name: As root, on a user's tree
+        run: |
+          set -euo pipefail
+          go test -c -o "$RUNNER_TEMP/tree.test" ./tree
+          (cd tree && sudo -E "$RUNNER_TEMP/tree.test" -test.v -test.run 'TestRootBecomesTheOwnerOfAUsersTree$') | tee root.log
+          grep -q -- "^--- PASS: TestRootBecomesTheOwnerOfAUsersTree" root.log
       - name: The test program has libpkl in it, and needs no pkl
         run: |
           set -euo pipefail
-          export PKG_CONFIG_PATH="$HOME/libpkl/lib/pkgconfig"
-          go test -tags libpkl,libpkl_static -c -o "$RUNNER_TEMP/opkgfile.test" ./opkgfile
+          go test -c -o "$RUNNER_TEMP/opkgfile.test" ./opkgfile
           # with nothing on the PATH, so that no pkl can be run
           (cd opkgfile && env -i PATH=/nonexistent "$RUNNER_TEMP/opkgfile.test" -test.run TestOpkgfileVectors)
 
@@ -136,5 +88,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+      - uses: ./.github/actions/libpkl
       # run with the newest Go: findings in the standard library depend on the toolchain
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

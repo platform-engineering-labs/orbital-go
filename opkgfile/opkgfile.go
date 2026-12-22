@@ -7,36 +7,21 @@
 //	spec, err := opkgfile.Load(ctx, "Opkgfile", opkgfile.NewOptions(platform, buildTime))
 //	builder, err := archive.FromSpec(spec, "dist", archive.DefaultOwners(), false)
 //
-// # How Pkl is evaluated
-//
-// Pkl is evaluated by pkl-go, which does it in one of two ways, chosen when
-// the program is built:
-//
-//   - Built with the tag libpkl, it calls Pkl's C library in the program
-//     itself, and no pkl has to be installed. With libpkl_static as well, the
-//     library is part of the program. Both need cgo, and libpkl where
-//     pkg-config finds it.
-//   - Without the tag, it runs the pkl command, which has to be installed.
-//
-// [InProcess] says which a program was built with. An Opkgfile is held to the
-// same limits either way.
+// Pkl is evaluated by the package schema, which says how a program is built
+// to evaluate it in itself.
 //
 // The rules are in Design.md in the Rust repository, under Opkgfiles, and
 // both implementations pass the same test vectors.
 package opkgfile
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
-	"github.com/apple/pkl-go/pkl"
 	opki "github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/archive"
@@ -45,10 +30,6 @@ import (
 
 // FileName is the name an Opkgfile has.
 const FileName = "Opkgfile"
-
-// scheme is what the schema is served under: an Opkgfile starts with
-// amends "orbital:/opkg.pkl".
-const scheme = "orbital"
 
 // Options is what an Opkgfile is evaluated with.
 type Options struct {
@@ -83,64 +64,24 @@ func invalid(format string, args ...any) error {
 	return fail(orbital.CodeInvalidOpkgfile, "invalid Opkgfile: "+format, args...)
 }
 
-// reader serves the schema to Pkl.
-type reader struct{}
-
-func (reader) Scheme() string                                  { return scheme }
-func (reader) IsGlobbable() bool                               { return false }
-func (reader) HasHierarchicalUris() bool                       { return true }
-func (reader) IsLocal() bool                                   { return true }
-func (reader) ListElements(url.URL) ([]pkl.PathElement, error) { return nil, nil }
-
-func (reader) Read(module url.URL) (string, error) {
-	text, err := schema.Files.ReadFile(strings.TrimPrefix(module.Path, "/"))
-	if err != nil {
-		return "", fmt.Errorf("the schema has no module %s", module.String())
-	}
-	return string(text), nil
-}
-
 // Load evaluates the Opkgfile at path.
 //
 // It fails with [orbital.CodePkl] when it cannot be evaluated, with
 // [orbital.CodeInvalidOpkgfile] when what it evaluates to is not the shape of
 // one, and with the error of whichever rule of the model a value breaks.
 func Load(ctx context.Context, path string, options Options) (archive.Spec, error) {
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return archive.Spec{}, fail(orbital.CodePkl, "the Opkgfile cannot be evaluated: %v", err)
-	}
-	evaluator, err := pkl.NewEvaluator(ctx, func(o *pkl.EvaluatorOptions) {
-		o.ModuleReaders = []pkl.ModuleReader{reader{}}
-		// the schema, Pkl's own modules, and files: nothing is fetched
-		o.AllowedModules = []string{"orbital:", "pkl:", "file:"}
-		// what read may name: the environment given, the platform, and
-		// files. Stated here, and not left to what Pkl allows by default.
-		o.AllowedResources = []string{"env:", "prop:", "file:"}
-		o.Env = options.Environment
-		if o.Env == nil {
-			o.Env = map[string]string{}
-		}
-		o.Properties = map[string]string{
+	evaluated, err := schema.Evaluate(ctx, path, schema.Options{
+		What: "the Opkgfile",
+		// what read may name: the environment given, the platform, and files
+		Resources:   []string{"env:", "prop:", "file:"},
+		Environment: options.Environment,
+		Properties: map[string]string{
 			"os":   options.Platform.OS.String(),
 			"arch": options.Platform.Arch.String(),
-		}
-		o.OutputFormat = "json"
+		},
 	})
 	if err != nil {
-		return archive.Spec{}, fail(orbital.CodePkl, "the Opkgfile cannot be evaluated: %v", err)
-	}
-	defer evaluator.Close()
-	text, err := evaluator.EvaluateOutputText(ctx, pkl.FileSource(absolute))
-	if err != nil {
-		return archive.Spec{}, fail(orbital.CodePkl, "the Opkgfile cannot be evaluated: %v", err)
-	}
-	decoder := json.NewDecoder(bytes.NewReader([]byte(text)))
-	// a number stays as it is written, so that a mode is not read as a float
-	decoder.UseNumber()
-	var evaluated any
-	if err := decoder.Decode(&evaluated); err != nil {
-		return archive.Spec{}, fail(orbital.CodePkl, "the Opkgfile cannot be evaluated: it did not give JSON: %v", err)
+		return archive.Spec{}, err
 	}
 	return spec(evaluated, options.BuildTime)
 }

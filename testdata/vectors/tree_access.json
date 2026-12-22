@@ -1,0 +1,32 @@
+[
+  {
+    "name": "a-users-own-tree",
+    "owner": 501,
+    "user": 501,
+    "expect": "ok"
+  },
+  {
+    "name": "roots-tree-as-root",
+    "owner": 0,
+    "user": 0,
+    "expect": "ok"
+  },
+  {
+    "name": "roots-tree-as-a-user",
+    "owner": 0,
+    "user": 501,
+    "expect": "privileged"
+  },
+  {
+    "name": "another-users-tree",
+    "owner": 502,
+    "user": 501,
+    "expect": "not-owner"
+  },
+  {
+    "name": "a-users-tree-as-root",
+    "owner": 501,
+    "user": 0,
+    "expect": "not-owner"
+  }
+]
