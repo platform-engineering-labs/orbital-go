@@ -1,0 +1,280 @@
+[
+  {
+    "name": "a-key-is-kept-with-its-certificate",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem"
+      },
+      {
+        "op": "get",
+        "publisher": "a.example"
+      },
+      {
+        "op": "get",
+        "publisher": "b.example"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+        "none"
+      ],
+      "keys": [
+        {
+          "publisher": "a.example",
+          "key_id": "24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+          "algorithm": "ed25519",
+          "name": "release",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "keys-are-listed-by-publisher",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "b-signer.cert.pem",
+        "key": "b-signer.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok ee1c99bd675c70609fe72836bbd471ad74e637945bfe9b7e924b8fadd844b20a",
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd"
+      ],
+      "keys": [
+        {
+          "publisher": "a.example",
+          "key_id": "24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+          "algorithm": "ed25519",
+          "name": "release",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        },
+        {
+          "publisher": "b.example",
+          "key_id": "ee1c99bd675c70609fe72836bbd471ad74e637945bfe9b7e924b8fadd844b20a",
+          "algorithm": "ed25519",
+          "name": "release",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-publisher-has-one-key",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "a-second.cert.pem",
+        "key": "a-second.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+        "key-exists",
+        "key-exists"
+      ],
+      "keys": [
+        {
+          "publisher": "a.example",
+          "key_id": "24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+          "algorithm": "ed25519",
+          "name": "release",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-key-is-replaced-when-that-is-asked-for",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "a-second.cert.pem",
+        "key": "a-second.key.pem",
+        "replace": true
+      },
+      {
+        "op": "get",
+        "publisher": "a.example"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+        "ok 928c93bd5513a3a1085f49c77c430643d5c933ed2db1436256fec0b0ed6afaa3",
+        "ok 928c93bd5513a3a1085f49c77c430643d5c933ed2db1436256fec0b0ed6afaa3"
+      ],
+      "keys": [
+        {
+          "publisher": "a.example",
+          "key_id": "928c93bd5513a3a1085f49c77c430643d5c933ed2db1436256fec0b0ed6afaa3",
+          "algorithm": "ed25519",
+          "name": "next",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "replacing-where-there-is-none-keeps-the-key",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem",
+        "replace": true
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd"
+      ],
+      "keys": [
+        {
+          "publisher": "a.example",
+          "key_id": "24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+          "algorithm": "ed25519",
+          "name": "release",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-key-that-is-not-the-certificates",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-second.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "b-signer.key.pem"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "invalid-key",
+        "invalid-key"
+      ],
+      "keys": []
+    }
+  },
+  {
+    "name": "a-certificate-that-is-not-a-signers",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-issuer.cert.pem",
+        "key": "a-issuer.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "a-root.cert.pem",
+        "key": "a-root.key.pem"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "invalid-key",
+        "invalid-key"
+      ],
+      "keys": []
+    }
+  },
+  {
+    "name": "a-key-is-removed",
+    "steps": [
+      {
+        "op": "import",
+        "certificate": "a-signer.cert.pem",
+        "key": "a-signer.key.pem"
+      },
+      {
+        "op": "import",
+        "certificate": "b-signer.cert.pem",
+        "key": "b-signer.key.pem"
+      },
+      {
+        "op": "remove",
+        "publisher": "a.example"
+      },
+      {
+        "op": "remove",
+        "publisher": "a.example"
+      },
+      {
+        "op": "get",
+        "publisher": "a.example"
+      },
+      {
+        "op": "import",
+        "certificate": "a-second.cert.pem",
+        "key": "a-second.key.pem"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok 24a445758e243765a9c651d09a3afe6f75c3056c7d1c5458c040a30ceb8e43fd",
+        "ok ee1c99bd675c70609fe72836bbd471ad74e637945bfe9b7e924b8fadd844b20a",
+        "ok",
+        "no-such-key",
+        "none",
+        "ok 928c93bd5513a3a1085f49c77c430643d5c933ed2db1436256fec0b0ed6afaa3"
+      ],
+      "keys": [
+        {
+          "publisher": "a.example",
+          "key_id": "928c93bd5513a3a1085f49c77c430643d5c933ed2db1436256fec0b0ed6afaa3",
+          "algorithm": "ed25519",
+          "name": "next",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        },
+        {
+          "publisher": "b.example",
+          "key_id": "ee1c99bd675c70609fe72836bbd471ad74e637945bfe9b7e924b8fadd844b20a",
+          "algorithm": "ed25519",
+          "name": "release",
+          "not_before": "2026-12-22T00:00:00Z",
+          "not_after": "2027-12-22T00:00:00Z"
+        }
+      ]
+    }
+  }
+]

@@ -74,6 +74,19 @@ const (
 	CodeDatabase          Code = "database"
 	// From the tree package: text that is not the id of a transaction.
 	CodeInvalidTransactionID Code = "invalid-transaction-id"
+	// Also from the tree package: no tree to act on; no tree of a name or
+	// at a path in the registry; a tree that is registered already; and a
+	// directory that is not a tree, or a registry that is not one.
+	CodeNoTree      Code = "no-tree"
+	CodeNoSuchTree  Code = "no-such-tree"
+	CodeTreeExists  Code = "tree-exists"
+	CodeInvalidTree Code = "invalid-tree"
+	// And for the user's signing keys: a key and a certificate that cannot
+	// be kept, or a store that is not one or that others can read; a key
+	// that a publisher has already; and no key for a publisher.
+	CodeInvalidKey Code = "invalid-key"
+	CodeKeyExists  Code = "key-exists"
+	CodeNoSuchKey  Code = "no-such-key"
 )
 
 // ReasonKind is which kind of thing a [Reason] is.
