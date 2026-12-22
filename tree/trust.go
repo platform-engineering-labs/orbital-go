@@ -1,0 +1,297 @@
+package tree
+
+import (
+	"cmp"
+	"database/sql"
+	"errors"
+	"slices"
+
+	"github.com/platform-engineering-labs/opki-go"
+	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
+)
+
+// A tree's trust list, and the trust snapshots of its publishers. Both are in
+// the tree's database.
+//
+// The trust list is the repositories a tree takes packages from. An entry
+// names a credential and does not hold one, so the list is no secret.
+
+// TrustEntry is a repository in a tree's trust list.
+type TrustEntry struct {
+	// Address is where the repository is, which says whose it is and its
+	// name.
+	Address repository.Address
+	// Shorthand is whether it was added by its shorthand,
+	// publisher/reponame, so that where it is can be looked up again.
+	Shorthand bool
+	// Publish is where to publish to, if that is somewhere else, or nil.
+	Publish *repository.Address
+	// Channels are the channels the tree takes packages from, at least one.
+	// What the list gives back is in order, each once.
+	Channels []repository.Channel
+	// Priority is which repository comes first: a lower number does.
+	Priority uint32
+	// Prune is how many versions of a package a publish keeps. 0 keeps them
+	// all.
+	Prune uint32
+	// Enabled is whether the tree uses it.
+	Enabled bool
+	// FetchCredential is the name of the credential to fetch with, if
+	// HasFetchCredential. Without one, what the machine has is used.
+	FetchCredential    string
+	HasFetchCredential bool
+	// PublishCredential is the name of the credential to publish with, if
+	// HasPublishCredential.
+	PublishCredential    string
+	HasPublishCredential bool
+}
+
+// NewTrustEntry returns an entry for the repository at address, with the
+// channels given: used, with priority 0, keeping every version, and with
+// what the machine has for credentials.
+func NewTrustEntry(address repository.Address, channels ...repository.Channel) TrustEntry {
+	return TrustEntry{Address: address, Channels: channels, Enabled: true}
+}
+
+// Repository returns the repository, as publisher/reponame.
+func (e TrustEntry) Repository() string {
+	return e.Address.Publisher.String() + "/" + e.Address.Name.String()
+}
+
+// Validate fails with [orbital.CodeInvalidChannel] if the entry has no
+// channel, and with [orbital.CodeInvalidRepository] if where it publishes to
+// is another repository, or a credential's name is empty.
+func (e TrustEntry) Validate() error {
+	if len(e.Channels) == 0 {
+		return errorf(orbital.CodeInvalidChannel, "invalid channel: %s has no channel: an entry names at least one", e.Repository())
+	}
+	if e.Publish != nil && (e.Publish.Publisher != e.Address.Publisher || e.Publish.Name != e.Address.Name) {
+		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s: where it publishes to is another repository", e.Repository())
+	}
+	if (e.HasFetchCredential && e.FetchCredential == "") || (e.HasPublishCredential && e.PublishCredential == "") {
+		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s: a credential's name is empty", e.Repository())
+	}
+	return nil
+}
+
+func repositoryExists(tx *sql.Tx, publisher opki.Domain, name orbital.Name) (bool, error) {
+	var one int
+	err := tx.QueryRow("SELECT 1 FROM repository WHERE publisher = ?1 AND name = ?2",
+		publisher.String(), name.String()).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, wrapState(err)
+}
+
+func writeEntry(tx *sql.Tx, entry TrustEntry) error {
+	publisher, name := entry.Address.Publisher.String(), entry.Address.Name.String()
+	if _, err := tx.Exec("DELETE FROM repository WHERE publisher = ?1 AND name = ?2", publisher, name); err != nil {
+		return stateError(err)
+	}
+	optional := func(text string, has bool) any {
+		if has {
+			return text
+		}
+		return nil
+	}
+	var publish any
+	if entry.Publish != nil {
+		publish = entry.Publish.URI
+	}
+	if _, err := tx.Exec(
+		"INSERT INTO repository (publisher, name, address, shorthand, publish, priority, prune, enabled, "+
+			"fetch_credential, publish_credential) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+		publisher, name, entry.Address.URI, entry.Shorthand, publish, entry.Priority, entry.Prune, entry.Enabled,
+		optional(entry.FetchCredential, entry.HasFetchCredential),
+		optional(entry.PublishCredential, entry.HasPublishCredential),
+	); err != nil {
+		return stateError(err)
+	}
+	for _, channel := range entry.Channels {
+		if _, err := tx.Exec(
+			"INSERT OR IGNORE INTO repository_channel (publisher, name, channel) VALUES (?1, ?2, ?3)",
+			publisher, name, channel.String()); err != nil {
+			return stateError(err)
+		}
+	}
+	return nil
+}
+
+func (s *State) putRepository(entry TrustEntry, there bool) error {
+	if err := entry.Validate(); err != nil {
+		return err
+	}
+	if err := s.settled(); err != nil {
+		return err
+	}
+	return s.within(func(tx *sql.Tx) error {
+		exists, err := repositoryExists(tx, entry.Address.Publisher, entry.Address.Name)
+		switch {
+		case err != nil:
+			return err
+		case exists && !there:
+			return errorf(orbital.CodeRepositoryExists, "%s is in the trust list already", entry.Repository())
+		case !exists && there:
+			return errorf(orbital.CodeNoSuchRepository, "no such repository: %s", entry.Repository())
+		}
+		return writeEntry(tx, entry)
+	})
+}
+
+// AddRepository adds a repository to the trust list.
+//
+// It fails as [TrustEntry.Validate] does, with
+// [orbital.CodeRepositoryExists] if the repository is in the list, since to
+// take another channel of it its entry is changed, and with
+// [orbital.CodeUnfinishedTransaction] while a transaction is open.
+func (s *State) AddRepository(entry TrustEntry) error { return s.putRepository(entry, false) }
+
+// UpdateRepository puts entry in the place of the entry the trust list has
+// for its repository. It fails as [State.AddRepository] does, but with
+// [orbital.CodeNoSuchRepository] if the repository is not in the list.
+func (s *State) UpdateRepository(entry TrustEntry) error { return s.putRepository(entry, true) }
+
+// RemoveRepository takes a repository out of the trust list, and returns its
+// entry. The publisher's trust snapshot goes with the publisher's last
+// repository. It fails with [orbital.CodeNoSuchRepository], and with
+// [orbital.CodeUnfinishedTransaction] while a transaction is open.
+func (s *State) RemoveRepository(publisher opki.Domain, name orbital.Name) (*TrustEntry, error) {
+	if err := s.settled(); err != nil {
+		return nil, err
+	}
+	entry, err := s.Repository(publisher, name)
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil {
+		return nil, errorf(orbital.CodeNoSuchRepository, "no such repository: %s/%s", publisher, name)
+	}
+	return entry, s.within(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM repository WHERE publisher = ?1 AND name = ?2",
+			publisher.String(), name.String()); err != nil {
+			return stateError(err)
+		}
+		_, err := tx.Exec("DELETE FROM trust WHERE publisher = ?1 "+
+			"AND NOT EXISTS (SELECT 1 FROM repository WHERE publisher = ?1)", publisher.String())
+		return wrapState(err)
+	})
+}
+
+// Repository returns the entry of a repository, or nil if it is not in the
+// trust list.
+func (s *State) Repository(publisher opki.Domain, name orbital.Name) (*TrustEntry, error) {
+	entries, err := s.Repositories()
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.Address.Publisher == publisher && entry.Address.Name == name {
+			return &entry, nil
+		}
+	}
+	return nil, nil
+}
+
+// Repositories returns the trust list, in the order the repositories come:
+// by priority, a lower number first, and then by publisher and name.
+func (s *State) Repositories() ([]TrustEntry, error) {
+	channels := map[[2]string][]repository.Channel{}
+	rows, err := s.db.Query("SELECT publisher, name, channel FROM repository_channel ORDER BY channel")
+	if err != nil {
+		return nil, stateError(err)
+	}
+	for rows.Next() {
+		var publisher, name, text string
+		if err := rows.Scan(&publisher, &name, &text); err != nil {
+			rows.Close()
+			return nil, stateError(err)
+		}
+		channel, err := repository.ParseChannel(text)
+		if err != nil {
+			rows.Close()
+			return nil, invalidState("the repository %s/%s: %v", publisher, name, err)
+		}
+		key := [2]string{publisher, name}
+		channels[key] = append(channels[key], channel)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, stateError(err)
+	}
+
+	rows, err = s.db.Query("SELECT publisher, name, address, shorthand, publish, priority, prune, enabled, " +
+		"fetch_credential, publish_credential FROM repository")
+	if err != nil {
+		return nil, stateError(err)
+	}
+	defer rows.Close()
+	entries := []TrustEntry{}
+	for rows.Next() {
+		var publisher, name, address string
+		var publish, fetchWith, publishWith sql.NullString
+		var entry TrustEntry
+		if err := rows.Scan(&publisher, &name, &address, &entry.Shorthand, &publish, &entry.Priority,
+			&entry.Prune, &entry.Enabled, &fetchWith, &publishWith); err != nil {
+			return nil, stateError(err)
+		}
+		bad := func(err error) error { return invalidState("the repository %s/%s: %v", publisher, name, err) }
+		if entry.Address, err = repository.ParseAddress(address); err != nil {
+			return nil, bad(err)
+		}
+		if entry.Address.Publisher.String() != publisher || entry.Address.Name.String() != name {
+			return nil, bad(errors.New("its address is of another repository"))
+		}
+		if publish.Valid {
+			parsed, err := repository.ParseAddress(publish.String)
+			if err != nil {
+				return nil, bad(err)
+			}
+			entry.Publish = &parsed
+		}
+		entry.Channels = channels[[2]string{publisher, name}]
+		entry.FetchCredential, entry.HasFetchCredential = fetchWith.String, fetchWith.Valid
+		entry.PublishCredential, entry.HasPublishCredential = publishWith.String, publishWith.Valid
+		entries = append(entries, entry)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, stateError(err)
+	}
+	slices.SortFunc(entries, func(a, b TrustEntry) int {
+		return cmp.Or(
+			cmp.Compare(a.Priority, b.Priority),
+			cmp.Compare(a.Address.Publisher.String(), b.Address.Publisher.String()),
+			cmp.Compare(a.Address.Name.String(), b.Address.Name.String()),
+		)
+	})
+	return entries, nil
+}
+
+// SetTrust keeps a publisher's trust snapshot, in the place of the one the
+// tree has for it.
+func (s *State) SetTrust(trust *opki.DomainTrust) error {
+	_, err := s.db.Exec("INSERT INTO trust (publisher, snapshot) VALUES (?1, ?2) "+
+		"ON CONFLICT (publisher) DO UPDATE SET snapshot = excluded.snapshot",
+		trust.Domain.String(), string(trust.JSON()))
+	return wrapState(err)
+}
+
+// Trust returns the trust snapshot the tree has for a publisher, or nil.
+func (s *State) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
+	var text string
+	err := s.db.QueryRow("SELECT snapshot FROM trust WHERE publisher = ?1", publisher.String()).Scan(&text)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, stateError(err)
+	}
+	trust, err := opki.ParseDomainTrust([]byte(text))
+	if err != nil {
+		return nil, invalidState("the trust snapshot of %s: %v", publisher, err)
+	}
+	if trust.Domain != publisher {
+		return nil, invalidState("the trust snapshot of %s is of another publisher", publisher)
+	}
+	return trust, nil
+}

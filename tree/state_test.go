@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 	"github.com/platform-engineering-labs/pelz-go/vectortest"
@@ -30,6 +32,72 @@ type stateStep struct {
 	Reverses   *string  `json:"reverses"`
 	Operations []string `json:"operations"`
 	Index      *int     `json:"index"`
+
+	Repo  *stateRepo `json:"repo"`
+	Trust *string    `json:"trust"`
+}
+
+type stateRepo struct {
+	Address           string   `json:"address"`
+	Shorthand         bool     `json:"shorthand"`
+	Publish           *string  `json:"publish"`
+	Channels          []string `json:"channels"`
+	Priority          uint32   `json:"priority"`
+	Prune             uint32   `json:"prune"`
+	Disabled          bool     `json:"disabled"`
+	FetchCredential   *string  `json:"fetch_credential"`
+	PublishCredential *string  `json:"publish_credential"`
+}
+
+func (r stateRepo) entry() (tree.TrustEntry, error) {
+	address, err := repository.ParseAddress(r.Address)
+	if err != nil {
+		return tree.TrustEntry{}, err
+	}
+	entry := tree.TrustEntry{
+		Address: address, Shorthand: r.Shorthand, Priority: r.Priority, Prune: r.Prune, Enabled: !r.Disabled,
+	}
+	if r.Publish != nil {
+		publish, err := repository.ParseAddress(*r.Publish)
+		if err != nil {
+			return tree.TrustEntry{}, err
+		}
+		entry.Publish = &publish
+	}
+	for _, text := range r.Channels {
+		channel, err := repository.ParseChannel(text)
+		if err != nil {
+			return tree.TrustEntry{}, err
+		}
+		entry.Channels = append(entry.Channels, channel)
+	}
+	if r.FetchCredential != nil {
+		entry.FetchCredential, entry.HasFetchCredential = *r.FetchCredential, true
+	}
+	if r.PublishCredential != nil {
+		entry.PublishCredential, entry.HasPublishCredential = *r.PublishCredential, true
+	}
+	return entry, nil
+}
+
+func repoOf(entry tree.TrustEntry) stateRepo {
+	out := stateRepo{
+		Address: entry.Address.URI, Shorthand: entry.Shorthand, Channels: []string{},
+		Priority: entry.Priority, Prune: entry.Prune, Disabled: !entry.Enabled,
+	}
+	if entry.Publish != nil {
+		out.Publish = &entry.Publish.URI
+	}
+	for _, channel := range entry.Channels {
+		out.Channels = append(out.Channels, channel.String())
+	}
+	if entry.HasFetchCredential {
+		out.FetchCredential = &entry.FetchCredential
+	}
+	if entry.HasPublishCredential {
+		out.PublishCredential = &entry.PublishCredential
+	}
+	return out
 }
 
 type stateLogged struct {
@@ -138,6 +206,7 @@ type stateCase struct {
 		Installed []stateHeld `json:"installed"`
 		// absent where there is none
 		Transactions []stateLogged `json:"transactions"`
+		Repositories []stateRepo   `json:"repositories"`
 	} `json:"expect"`
 }
 
@@ -292,6 +361,43 @@ func (s stateStep) run(t *testing.T, state *tree.State) (string, error) {
 			return "ok", state.Finish(id)
 		}
 		return "ok", state.Abandon(id)
+	case "add-repo", "update-repo":
+		entry, err := s.Repo.entry()
+		if err != nil {
+			return "", err
+		}
+		if s.Op == "add-repo" {
+			return "ok", state.AddRepository(entry)
+		}
+		return "ok", state.UpdateRepository(entry)
+	case "remove-repo":
+		publisher, name, _ := strings.Cut(*s.Path, "/")
+		domain, err := opki.ParseDomain(publisher)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := orbital.ParseName(name)
+		if err != nil {
+			return "", err
+		}
+		_, err = state.RemoveRepository(domain, parsed)
+		return "ok", err
+	case "set-trust":
+		trust, err := opki.ParseDomainTrust([]byte(*s.Trust))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "ok", state.SetTrust(trust)
+	case "trust":
+		domain, err := opki.ParseDomain(*s.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		trust, err := state.Trust(domain)
+		if err != nil || trust == nil {
+			return "none", err
+		}
+		return string(trust.JSON()), nil
 	case "unfinished":
 		open, err := state.Unfinished()
 		if err != nil || open == nil {
@@ -304,7 +410,7 @@ func (s stateStep) run(t *testing.T, state *tree.State) (string, error) {
 }
 
 func TestStateVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/state.json", 27,
+	vectortest.Run(t, "../testdata/vectors/state.json", 32,
 		func(c stateCase) string { return c.Name },
 		func(t *testing.T, c stateCase) {
 			path := filepath.Join(t.TempDir(), "state.db")
@@ -356,6 +462,21 @@ func TestStateVectors(t *testing.T) {
 				if held[index] != c.Expect.Installed[index] {
 					t.Errorf("installed %d:\n got %v\nwant %v", index, held[index], c.Expect.Installed[index])
 				}
+			}
+			entries, err := state.Repositories()
+			if err != nil {
+				t.Fatal(err)
+			}
+			repositories := []stateRepo{}
+			for _, entry := range entries {
+				repositories = append(repositories, repoOf(entry))
+			}
+			want := c.Expect.Repositories
+			if want == nil {
+				want = []stateRepo{}
+			}
+			if !reflect.DeepEqual(repositories, want) {
+				t.Errorf("the trust list:\n got %+v\nwant %+v", repositories, want)
 			}
 			listed, err := state.Transactions()
 			if err != nil {

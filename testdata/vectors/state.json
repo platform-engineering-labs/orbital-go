@@ -1320,5 +1320,492 @@
         }
       ]
     }
+  },
+  {
+    "name": "the-trust-list-in-the-order-the-repositories-come",
+    "steps": [
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/a.example/tools",
+          "shorthand": true,
+          "publish": "s3://bucket/a.example/tools",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 3,
+          "disabled": true,
+          "fetch_credential": "reader",
+          "publish_credential": "publisher"
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "installed": [],
+      "repositories": [
+        {
+          "address": "https://host.example/a.example/tools",
+          "shorthand": true,
+          "publish": "s3://bucket/a.example/tools",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 3,
+          "disabled": true,
+          "fetch_credential": "reader",
+          "publish_credential": "publisher"
+        },
+        {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        },
+        {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "a-repository-is-in-the-list-once",
+    "steps": [
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "file:///srv/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 1,
+          "prune": 0
+        }
+      },
+      {
+        "op": "update-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "update-repo",
+        "repo": {
+          "address": "https://host.example/a.example/tools",
+          "shorthand": true,
+          "publish": "s3://bucket/a.example/tools",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 3,
+          "disabled": true,
+          "fetch_credential": "reader",
+          "publish_credential": "publisher"
+        }
+      },
+      {
+        "op": "remove-repo",
+        "path": "a.example/tools"
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        }
+      },
+      {
+        "op": "remove-repo",
+        "path": "b.example/main"
+      },
+      {
+        "op": "remove-repo",
+        "path": "b.example/main"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "repository-exists",
+        "ok",
+        "no-such-repository",
+        "no-such-repository",
+        "ok",
+        "ok",
+        "no-such-repository"
+      ],
+      "installed": [],
+      "repositories": [
+        {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "an-entry-that-is-not-one",
+    "steps": [
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "publish": "s3://bucket/a.example/other",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "publish": "s3://bucket/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0,
+          "fetch_credential": ""
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "ops://a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "Not One"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        "invalid-channel",
+        "invalid-repository",
+        "invalid-repository",
+        "invalid-repository",
+        "invalid-repository",
+        "invalid-channel"
+      ],
+      "installed": []
+    }
+  },
+  {
+    "name": "a-publishers-trust-snapshot",
+    "steps": [
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/a.example/tools",
+          "shorthand": true,
+          "publish": "s3://bucket/a.example/tools",
+          "channels": [
+            "dev",
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 3,
+          "disabled": true,
+          "fetch_credential": "reader",
+          "publish_credential": "publisher"
+        }
+      },
+      {
+        "op": "trust",
+        "path": "a.example"
+      },
+      {
+        "op": "set-trust",
+        "trust": "{\n  \"domain\": \"a.example\",\n  \"authority\": \"a.example\",\n  \"roots\": [],\n  \"certs\": [],\n  \"fetched_at\": \"2026-12-22T10:00:00Z\",\n  \"expires_at\": \"2026-12-22T10:05:00Z\"\n}\n"
+      },
+      {
+        "op": "trust",
+        "path": "a.example"
+      },
+      {
+        "op": "trust",
+        "path": "b.example"
+      },
+      {
+        "op": "set-trust",
+        "trust": "{\n  \"domain\": \"a.example\",\n  \"authority\": \"a.example\",\n  \"roots\": [],\n  \"certs\": [],\n  \"fetched_at\": \"2026-12-22T10:07:00Z\",\n  \"expires_at\": \"2026-12-22T10:12:00Z\"\n}\n"
+      },
+      {
+        "op": "trust",
+        "path": "a.example"
+      },
+      {
+        "op": "remove-repo",
+        "path": "a.example/main"
+      },
+      {
+        "op": "trust",
+        "path": "a.example"
+      },
+      {
+        "op": "remove-repo",
+        "path": "a.example/tools"
+      },
+      {
+        "op": "trust",
+        "path": "a.example"
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "none",
+        "ok",
+        "{\n  \"domain\": \"a.example\",\n  \"authority\": \"a.example\",\n  \"roots\": [],\n  \"certs\": [],\n  \"fetched_at\": \"2026-12-22T10:00:00Z\",\n  \"expires_at\": \"2026-12-22T10:05:00Z\"\n}\n",
+        "none",
+        "ok",
+        "{\n  \"domain\": \"a.example\",\n  \"authority\": \"a.example\",\n  \"roots\": [],\n  \"certs\": [],\n  \"fetched_at\": \"2026-12-22T10:07:00Z\",\n  \"expires_at\": \"2026-12-22T10:12:00Z\"\n}\n",
+        "ok",
+        "{\n  \"domain\": \"a.example\",\n  \"authority\": \"a.example\",\n  \"roots\": [],\n  \"certs\": [],\n  \"fetched_at\": \"2026-12-22T10:07:00Z\",\n  \"expires_at\": \"2026-12-22T10:12:00Z\"\n}\n",
+        "ok",
+        "none",
+        "ok"
+      ],
+      "installed": [],
+      "repositories": [
+        {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "the-trust-list-is-not-changed-while-a-transaction-is-open",
+    "steps": [
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "begin",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        }
+      },
+      {
+        "op": "update-repo",
+        "repo": {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      },
+      {
+        "op": "remove-repo",
+        "path": "a.example/main"
+      },
+      {
+        "op": "set-trust",
+        "trust": "{\n  \"domain\": \"a.example\",\n  \"authority\": \"a.example\",\n  \"roots\": [],\n  \"certs\": [],\n  \"fetched_at\": \"2026-12-22T10:00:00Z\",\n  \"expires_at\": \"2026-12-22T10:05:00Z\"\n}\n"
+      },
+      {
+        "op": "abandon",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd"
+      },
+      {
+        "op": "add-repo",
+        "repo": {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "unfinished-transaction",
+        "unfinished-transaction",
+        "unfinished-transaction",
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "installed": [],
+      "transactions": [
+        {
+          "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+          "status": "abandoned",
+          "policy": "updated",
+          "jobs": [],
+          "operations": []
+        }
+      ],
+      "repositories": [
+        {
+          "address": "file:///srv/b.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 5,
+          "prune": 0
+        },
+        {
+          "address": "https://host.example/repos/a.example/main",
+          "channels": [
+            "stable"
+          ],
+          "priority": 10,
+          "prune": 0
+        }
+      ]
+    }
   }
 ]

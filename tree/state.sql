@@ -58,3 +58,33 @@ CREATE TABLE tx_operation (
   done INTEGER NOT NULL,
   PRIMARY KEY (tx, seq)
 ) STRICT, WITHOUT ROWID;
+
+-- The trust list: the repositories a tree takes packages from. A
+-- repository is in it once.
+CREATE TABLE repository (
+  publisher TEXT NOT NULL,
+  name TEXT NOT NULL,
+  address TEXT NOT NULL,
+  shorthand INTEGER NOT NULL,
+  publish TEXT,
+  priority INTEGER NOT NULL,
+  prune INTEGER NOT NULL,
+  enabled INTEGER NOT NULL,
+  fetch_credential TEXT,
+  publish_credential TEXT,
+  PRIMARY KEY (publisher, name)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE repository_channel (
+  publisher TEXT NOT NULL,
+  name TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  PRIMARY KEY (publisher, name, channel),
+  FOREIGN KEY (publisher, name) REFERENCES repository (publisher, name) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+
+-- A publisher's trust snapshot, as opki writes it.
+CREATE TABLE trust (
+  publisher TEXT PRIMARY KEY,
+  snapshot TEXT NOT NULL
+) STRICT, WITHOUT ROWID;

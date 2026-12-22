@@ -251,6 +251,9 @@ func checkState(db *sql.DB) error {
 		"SELECT id, publisher, name, version, header, manifest, requested, frozen, installed_by FROM package LIMIT 0",
 		"SELECT path, package, kind FROM object LIMIT 0",
 		"SELECT id, policy, reverses, status FROM tx LIMIT 0",
+		"SELECT publisher, name, address, shorthand, publish, priority, prune, enabled, fetch_credential, publish_credential FROM repository LIMIT 0",
+		"SELECT publisher, name, channel FROM repository_channel LIMIT 0",
+		"SELECT publisher, snapshot FROM trust LIMIT 0",
 		"SELECT tx, seq, kind, target, dependents FROM tx_job LIMIT 0",
 		"SELECT tx, seq, change, package, requested, frozen, done FROM tx_operation LIMIT 0",
 	} {

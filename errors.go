@@ -82,8 +82,11 @@ const (
 	// Also from the tree package: a package names a user or a group that
 	// the machine does not have; and what is in a tree where a package's
 	// file is to go cannot be replaced.
-	CodeNoSuchOwner        Code = "no-such-owner"
-	CodeInTheWay           Code = "in-the-way"
+	CodeNoSuchOwner Code = "no-such-owner"
+	CodeInTheWay    Code = "in-the-way"
+	// Also from the tree package: a repository is in a tree's trust list
+	// already.
+	CodeRepositoryExists   Code = "repository-exists"
 	CodeNoSuchTransaction  Code = "no-such-transaction"
 	CodeInvalidTransaction Code = "invalid-transaction"
 	// Also from the tree package: no tree to act on; no tree of a name or
