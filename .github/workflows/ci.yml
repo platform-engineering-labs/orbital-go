@@ -44,6 +44,85 @@ jobs:
           go-version: ${{ matrix.go }}
       - run: go test -race ./...
 
+  # The package opkgfile evaluates Pkl. Here it does so in the test program
+  # itself, with Pkl's C library linked into it, on each platform Orbital is
+  # built for. The other jobs have no pkl, and skip what needs one.
+  pkl:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x8664
+            runner: ubuntu-latest
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+          - platform: darwin-arm64
+            runner: macos-latest
+    name: pkl (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    env:
+      # The tag of apple/pkl that libpkl is built from. Pkl publishes no
+      # libpkl, so it is built here and kept in the cache. It is the version
+      # the pkl-go in go.mod is tested against: the two change together.
+      LIBPKL_VERSION: "0.33.1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Restore libpkl from the cache
+        id: libpkl
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/libpkl
+          key: libpkl-${{ env.LIBPKL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - uses: actions/setup-java@v5
+        if: steps.libpkl.outputs.cache-hit != 'true'
+        with:
+          java-version: "21"
+          distribution: temurin
+      - name: Build libpkl from source
+        if: steps.libpkl.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$LIBPKL_VERSION" https://github.com/apple/pkl.git "$RUNNER_TEMP/pkl"
+          (cd "$RUNNER_TEMP/pkl" && ./gradlew --no-daemon libpkl:buildNative)
+          # one directory, named for the machine that built it
+          built=("$RUNNER_TEMP"/pkl/libpkl/build/native-libs/*/)
+          if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}lib/libpkl.a" ]; then
+            echo "::error::the build did not give one libpkl with a static library"
+            ls -R "$RUNNER_TEMP/pkl/libpkl/build/native-libs" || true
+            exit 1
+          fi
+          mkdir -p "$HOME/libpkl"
+          cp -R "${built[0]}." "$HOME/libpkl/"
+      - name: Keep libpkl in the cache
+        if: steps.libpkl.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/libpkl
+          key: libpkl-${{ env.LIBPKL_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Tests, with libpkl linked in
+        run: |
+          set -euo pipefail
+          export PKG_CONFIG_PATH="$HOME/libpkl/lib/pkgconfig"
+          go test -tags libpkl,libpkl_static -race -v ./... > pkl.log || { tail -n 80 pkl.log; exit 1; }
+          # a test that was skipped, or renamed, would pass without having run
+          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage; do
+            if ! grep -q -- "^--- PASS: ${test}" pkl.log; then
+              echo "::error::${test} did not run"
+              tail -n 80 pkl.log
+              exit 1
+            fi
+          done
+      - name: The test program has libpkl in it, and needs no pkl
+        run: |
+          set -euo pipefail
+          export PKG_CONFIG_PATH="$HOME/libpkl/lib/pkgconfig"
+          go test -tags libpkl,libpkl_static -c -o "$RUNNER_TEMP/opkgfile.test" ./opkgfile
+          # with nothing on the PATH, so that no pkl can be run
+          (cd opkgfile && env -i PATH=/nonexistent "$RUNNER_TEMP/opkgfile.test" -test.run TestOpkgfileVectors)
+
   audit:
     runs-on: ubuntu-latest
     steps:

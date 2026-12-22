@@ -1,0 +1,42 @@
+/// What an Opkgfile may say about the things a package contains.
+module orbital.action
+
+/// Permission bits, as an octal number: `0o755`.
+typealias Mode = Int(isBetween(0, 0o7777))
+
+abstract class Action {
+  /// Which kind of action this is.
+  fixed type: String
+
+  /// Where it goes in a tree: relative, like `bin/ops`.
+  path: String
+
+  /// The user and the group that own it. Left out, the ones the package is
+  /// built with.
+  owner: String?
+  group: String?
+}
+
+/// A directory. It need not be in the directory the package is built from.
+class Dir extends Action {
+  fixed type = "Dir"
+
+  /// Left out, the bits the directory has where the package is built from,
+  /// or `0o755` if it is not there.
+  mode: Mode?
+}
+
+/// A file, which is in the directory the package is built from.
+class File extends Action {
+  fixed type = "File"
+
+  /// Left out, the bits the file has where the package is built from.
+  mode: Mode?
+}
+
+/// A symbolic link. It need not be in the directory the package is built from.
+class SymLink extends Action {
+  fixed type = "SymLink"
+
+  target: String
+}

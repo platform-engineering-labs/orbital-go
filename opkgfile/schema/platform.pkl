@@ -1,0 +1,5 @@
+/// What a package runs on.
+module orbital.platform
+
+typealias Arch = "all"|"arm64"|"x8664"
+typealias OS = "all"|"darwin"|"linux"

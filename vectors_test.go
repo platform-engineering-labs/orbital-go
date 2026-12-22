@@ -180,8 +180,13 @@ func TestPlatformVectors(t *testing.T) {
 		case "platform":
 			value, err = orbital.ParsePlatform(c.Text)
 		case "runs":
-			pkg, _ := orbital.ParsePlatform(c.Text)
-			host, _ := orbital.ParsePlatform(*c.Host)
+			var pkg, host orbital.Platform
+			if pkg, err = orbital.ParsePlatform(c.Text); err != nil {
+				break
+			}
+			if host, err = orbital.ParsePlatform(*c.Host); err != nil {
+				break
+			}
 			accepted := false
 			for _, platform := range host.Accepts() {
 				accepted = accepted || platform == pkg
@@ -195,7 +200,10 @@ func TestPlatformVectors(t *testing.T) {
 				value = text("yes")
 			}
 		case "accepts":
-			host, _ := orbital.ParsePlatform(c.Text)
+			var host orbital.Platform
+			if host, err = orbital.ParsePlatform(c.Text); err != nil {
+				break
+			}
 			var names []string
 			for _, platform := range host.Accepts() {
 				names = append(names, platform.String())

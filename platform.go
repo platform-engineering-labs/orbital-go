@@ -46,9 +46,47 @@ func ParseArch(text string) (Arch, error) {
 func (a Arch) String() string { return string(a) }
 
 // Platform is an operating system and an architecture: linux-x8664, all-all.
+//
+// Six pairs are platforms: linux-x8664, linux-arm64, linux-all, darwin-arm64,
+// darwin-all and all-all.
+//
+//   - darwin-x8664 is not: Orbital has no packages for Macs with Intel
+//     processors.
+//   - all-x8664 and all-arm64 are not: what is built for a processor is built
+//     for an operating system too, so nothing is for one architecture and
+//     every operating system.
+//
+// [NewPlatform] and [ParsePlatform] refuse a pair that is no platform, and
+// [Platform.Validate] says whether a value built otherwise is one.
 type Platform struct {
 	OS   OS
 	Arch Arch
+}
+
+// NewPlatform returns the platform of os and arch. It fails with
+// [CodeInvalidPlatform] for a pair that is no platform: darwin with x8664, and
+// all with an architecture other than all.
+func NewPlatform(os OS, arch Arch) (Platform, error) {
+	platform := Platform{OS: os, Arch: arch}
+	return platform, platform.Validate()
+}
+
+// Validate reports whether the operating system and the architecture are each
+// one, and the two together a platform.
+func (p Platform) Validate() error {
+	if _, err := ParseOS(string(p.OS)); err != nil {
+		return err
+	}
+	if _, err := ParseArch(string(p.Arch)); err != nil {
+		return err
+	}
+	if p.OS == Darwin && p.Arch == X8664 {
+		return errorf(CodeInvalidPlatform, "invalid platform %q: there are no packages for darwin on x8664", p.String())
+	}
+	if p.OS == OSAll && p.Arch != ArchAll {
+		return errorf(CodeInvalidPlatform, "invalid platform %q: what is for every operating system is for every architecture: all-all", p.String())
+	}
+	return nil
 }
 
 // ParsePlatform parses os-arch.
@@ -65,7 +103,7 @@ func ParsePlatform(text string) (Platform, error) {
 	if err != nil {
 		return Platform{}, err
 	}
-	return Platform{OS: parsedOS, Arch: parsedArch}, nil
+	return NewPlatform(parsedOS, parsedArch)
 }
 
 // CurrentPlatform returns the platform this program was built for. It reports
@@ -88,7 +126,7 @@ func CurrentPlatform() (Platform, bool) {
 	default:
 		return Platform{}, false
 	}
-	return platform, true
+	return platform, platform.Validate() == nil
 }
 
 func (p Platform) String() string { return p.OS.String() + "-" + p.Arch.String() }
@@ -102,7 +140,7 @@ func (p Platform) RunsOn(host Platform) bool {
 }
 
 // Accepts returns the platforms whose packages run on this host, most
-// specific first: os-arch, os-all, all-arch, all-all.
-func (p Platform) Accepts() [4]Platform {
-	return [4]Platform{p, {p.OS, ArchAll}, {OSAll, p.Arch}, {OSAll, ArchAll}}
+// specific first: os-arch, os-all, all-all.
+func (p Platform) Accepts() [3]Platform {
+	return [3]Platform{p, {p.OS, ArchAll}, {OSAll, ArchAll}}
 }

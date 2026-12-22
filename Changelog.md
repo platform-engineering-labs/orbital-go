@@ -21,7 +21,17 @@ The archive, in the package `archive`:
 - Signing an archive, which keeps its payload as it is.
 - Archives built here are read by the Rust implementation, and the other way round.
 
-Not here yet: Opkgfiles, which are written in Pkl.
+Opkgfiles, in the package `opkgfile`:
+
+- An Opkgfile is written in Pkl and evaluated with
+  [pkl-go](https://github.com/apple/pkl-go), against the schema of the Rust implementation, which
+  this package carries. It states the header and may declare actions.
+- It reads the environment the build runs in, and files, and cannot fetch anything: what it may
+  import and what it may read are both stated to Pkl.
+- Built with the tags `libpkl` and `libpkl_static`, a program evaluates Pkl in itself, with
+  Pkl's C library as part of it, and no `pkl` has to be installed. Without the tags it runs the
+  `pkl` command.
+- A platform is every pair of an operating system and an architecture but `darwin-x8664`.
 
 The model:
 

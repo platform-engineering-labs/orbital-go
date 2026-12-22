@@ -1,3 +1,5 @@
+github.com/apple/pkl-go v0.15.0 h1:JZp0RYsYtNX3u6kwyRH1Iu4qdtEhivnGUV/Ky2d0f2M=
+github.com/apple/pkl-go v0.15.0/go.mod h1:cfCfsvEUmzsUL5jCiC0rmieN6H0mXAcTtUSdyTXsAKE=
 github.com/aws/aws-sdk-go-v2 v1.51.1 h1:o3MZY/n+xd3EEGbe2gWho624rrtmNHIVAvWd6Mw0tvU=
 github.com/aws/aws-sdk-go-v2 v1.51.1/go.mod h1:ILWYzcI7WQOf7NlSivEDCPFAwKC/hQe0p/OxP0rNDvM=
 github.com/aws/aws-sdk-go-v2/config v1.34.2 h1:1yEq/5Sxn8HRQVPgi6Vv/JrwCBnT7nzE0k+Khg7JlRw=
@@ -36,6 +38,14 @@ github.com/platform-engineering-labs/opki-go v0.1.2 h1:H7vXvdlffosSYT1q8OkvIIxs6
 github.com/platform-engineering-labs/opki-go v0.1.2/go.mod h1:z9juAHUVyO6bh2uPCpRVk1TqEXGeE+ee9P8el+cSzI4=
 github.com/platform-engineering-labs/pelz-go v0.1.0 h1:VDWgAgDwojaXB0oxnz8m9p5MWpVE2IzNgsH3A/DERr4=
 github.com/platform-engineering-labs/pelz-go v0.1.0/go.mod h1:hAm77FSYAIiQj6OsgdQgTF06rzNAoSRi+0xoSdGoN2o=
+github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
+github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
+github.com/vmihailenco/msgpack/v5 v5.4.1 h1:cQriyiUvjTwOHg8QZaPihLWeRAAVoCpE00IUPn0Bjt8=
+github.com/vmihailenco/msgpack/v5 v5.4.1/go.mod h1:GaZTsDaehaPpQVyxrf5mtQlH+pc21PIudVV/E3rRQok=
+github.com/vmihailenco/tagparser/v2 v2.0.0 h1:y09buUbR+b5aycVFQs/g70pqKVZNBmxwAhO7/IwNM9g=
+github.com/vmihailenco/tagparser/v2 v2.0.0/go.mod h1:Wri+At7QHww0WTrCBeu4J6bNtoV6mEfg5OIWRZA9qds=
+go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
+go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/mod v0.43.0 h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=
 golang.org/x/mod v0.43.0/go.mod h1:4ec1JnuyBz5+FIVhg86UsA39YG8BpnrZdJYSNHmGzHY=
 golang.org/x/net v0.65.0 h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=

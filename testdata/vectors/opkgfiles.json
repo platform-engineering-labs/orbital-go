@@ -443,6 +443,24 @@
     }
   },
   {
+    "name": "darwin-on-x8664",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nos = \"darwin\"\narch = \"x8664\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "every-os-on-one-arch",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nos = \"all\"\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
     "name": "empty",
     "source": "",
     "os": "darwin",

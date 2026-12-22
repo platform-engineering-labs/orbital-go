@@ -41,6 +41,10 @@ const (
 	CodeNoSuchFile             Code = "no-such-file"
 	CodeInvalidSource          Code = "invalid-source"
 	CodeIO                     Code = "io"
+	// From the opkgfile package: an Opkgfile that evaluates and is not the
+	// shape of one, and one that cannot be evaluated.
+	CodeInvalidOpkgfile Code = "invalid-opkgfile"
+	CodePkl             Code = "pkl"
 )
 
 // Error is the error type of this module.

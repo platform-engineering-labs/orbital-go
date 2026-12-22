@@ -1,0 +1,51 @@
+/// What a package is: an Opkgfile amends this module.
+///
+/// Every rule is checked again when the package is built. What is declared
+/// here gives defaults and catches a mistake early.
+module orbital.Opkgfile
+
+import "pkl:semver"
+import "action.pkl"
+import "platform.pkl"
+import "requirement.pkl"
+
+/// The package's name, without its publisher.
+name: String
+
+/// The release. The time of the build is added when the package is built.
+version: semver.Version
+
+/// The domain whose keys sign the package.
+publisher: String
+
+/// Who wrote the software, if not the publisher.
+originator: String?
+
+license: String?
+
+/// What the package runs on. Given by whoever builds it, unless stated here.
+os: platform.OS = read("prop:os") as platform.OS
+arch: platform.Arch = read("prop:arch") as platform.Arch
+
+/// One line.
+summary: String = ""
+
+description: String = ""
+
+requirements: Listing<requirement.Requirement>?
+
+/// Namespaces of keys and values that the package carries and Orbital does
+/// not interpret.
+metadata: Mapping<String, Mapping<String, String>>?
+
+/// What to say about a directory, file or symlink of the package, where what
+/// is found in the directory it is built from is not enough.
+actions: Listing<action.Action>?
+
+output {
+  renderer {
+    converters {
+      [semver.Version] = (it) -> it.toString()
+    }
+  }
+}

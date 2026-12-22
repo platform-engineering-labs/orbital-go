@@ -108,6 +108,10 @@ func (h *Header) Validate() error {
 	if _, err := ParseOS(string(h.OS)); err != nil {
 		return err
 	}
+	// each is one, and the two together must be a platform
+	if err := h.Platform().Validate(); err != nil {
+		return err
+	}
 	if h.Version.BuildTime.IsZero() {
 		return badHeader("the version %s has no build time", h.Version)
 	}

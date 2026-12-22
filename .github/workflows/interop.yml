@@ -38,6 +38,12 @@ jobs:
             echo "::error::testdata/vectors differs from the orbitalv3 repository: copy the files from there"
             exit 1
           fi
+      - name: The Opkgfile schema is the one orbitalv3 has
+        run: |
+          if ! diff -r orbitalv3/schema orbital-go/opkgfile/schema; then
+            echo "::error::opkgfile/schema differs from schema in the orbitalv3 repository: copy the files from there"
+            exit 1
+          fi
       - uses: actions/setup-go@v7
         with:
           go-version: stable
