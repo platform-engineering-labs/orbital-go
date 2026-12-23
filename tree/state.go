@@ -633,8 +633,8 @@ func (s *State) Clashes(incoming []*orbital.Manifest, leaving []orbital.PackageN
 
 func (s *State) beneath(path string) ([]orbital.PackageName, error) {
 	rows, err := s.db.Query(
-		"SELECT p.publisher, p.name FROM object o JOIN package p ON p.id = o.package "+
-			"WHERE o.path >= ?1 AND o.path < ?2 LIMIT 64", path+"/", path+"0")
+		"SELECT DISTINCT p.publisher, p.name FROM object o JOIN package p ON p.id = o.package "+
+			"WHERE o.path >= ?1 AND o.path < ?2", path+"/", path+"0")
 	if err != nil {
 		return nil, stateError(err)
 	}

@@ -105,6 +105,15 @@ func Init(root string, config Config) (*Tree, error) {
 	if err := make(lock, 0o644, func() error { return os.WriteFile(lock, nil, 0o644) }); err != nil {
 		return nil, err
 	}
+	// the database is there from the start, so that what only reads the
+	// tree finds one
+	state, err := OpenState(filepath.Join(data, StateFile), Writable)
+	if err != nil {
+		return nil, err
+	}
+	if err := state.Close(); err != nil {
+		return nil, stateError(err)
+	}
 	// the configuration is what makes the directory a tree, and is written
 	// last and whole
 	staged, err := os.CreateTemp(data, ".tmp-*")
@@ -125,15 +134,6 @@ func Init(root string, config Config) (*Tree, error) {
 	}
 	if err != nil {
 		return nil, ioAt(file, err)
-	}
-	// the database is there from the start, so that what only reads the
-	// tree finds one
-	state, err := OpenState(filepath.Join(data, StateFile), Writable)
-	if err != nil {
-		return nil, err
-	}
-	if err := state.Close(); err != nil {
-		return nil, stateError(err)
 	}
 	return open(root, Writable, func(string) (Config, error) { return config, nil })
 }

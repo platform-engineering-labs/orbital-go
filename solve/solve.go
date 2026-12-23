@@ -346,6 +346,16 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 		}
 		held[name] = pkg
 	}
+	for _, job := range jobs {
+		if job.Kind == JobInstall {
+			// its method is not looked at, and the rest of it is
+			asked := job.Requirement
+			asked.Method = orbital.Depends
+			if err := asked.Validate(); err != nil {
+				return nil, err
+			}
+		}
+	}
 	heldNames := sortedNames(held)
 	world := newWorld(pool, held)
 	removed, err := removals(held, heldNames, jobs)

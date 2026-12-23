@@ -1099,3 +1099,42 @@ func TestARepositoryThatIsInNoStoreIsChangedByOperations(t *testing.T) {
 		"a.example/main repair",
 		"a.example/main check linux-arm64")
 }
+
+func TestARepositoryWithNothingLeftInItIsListedAsNothing(t *testing.T) {
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
+	handle := mustGet[*engine.TrustedRepository](t)(opened.Repository(entryOf(t, "a.example").Repository()))
+	listed := mustGet[[]engine.Listed](t)(handle.Contents(engine.All))
+	if len(listed) == 0 {
+		t.Fatal("nothing is listed")
+	}
+	// every platform's metadata is left there, with no package in it
+	for _, one := range listed {
+		mustGet[[]repository.Changed](t)(handle.Yank(mustGet[orbital.ID](t)(one.Entry.Header.ID())))
+	}
+	if left := mustGet[[]engine.Listed](t)(handle.Contents(engine.All)); len(left) != 0 {
+		t.Errorf("%+v", left)
+	}
+}
+
+func TestATreeIsNotMadeWithRepositoriesItCannotHave(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	// the same repository twice: nothing is made, and nothing is left
+	making := engine.Open{
+		Which: engine.At(root), Remote: publisherOnly(t),
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	if _, err := making.Init(linuxTree(t)); codeOf(err) != "invalid-repository" {
+		t.Fatalf("%v", err)
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Errorf("the tree was made: %v", err)
+	}
+}

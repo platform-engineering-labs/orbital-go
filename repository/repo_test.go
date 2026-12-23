@@ -480,7 +480,17 @@ func TestChannelsAndYankingAreForEveryPlatformOrTheOnesNamed(t *testing.T) {
 	equal(t, "a platform with nothing", []string{code(err)}, []string{"no-such-package"})
 
 	// taken from one channel it stays, and from its last it goes
-	must[[]repository.Changed](t)(repo.RemoveFromChannel(app, "dev", nil))
+	// nothing is published to no channel, and that is said of no package too
+	if _, err := repo.Publish(nil, nil, 0); err == nil || !strings.Contains(err.Error(), "invalid channel") {
+		t.Errorf("%v", err)
+	}
+	if taken := must[[]repository.Changed](t)(repo.RemoveFromChannel(app, "dev", nil)); !taken[0].Changed {
+		t.Errorf("%+v", taken)
+	}
+	// from a channel it is not in, nothing is changed and nothing written
+	if again := must[[]repository.Changed](t)(repo.RemoveFromChannel(app, "dev", nil)); again[0].Changed || len(again[0].Removed) != 0 {
+		t.Errorf("%+v", again)
+	}
 	equal(t, "linux", w.read("linux-arm64", "dev", "stable"), []string{"app@1.0.0 stable"})
 	changed := must[[]repository.Changed](t)(repo.RemoveFromChannel(app, "stable", linux))
 	equal(t, "removed", strings_(changed[0].Removed), []string{app.String()})

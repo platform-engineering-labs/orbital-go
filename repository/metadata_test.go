@@ -115,8 +115,8 @@ func (s metadataStep) run(metadata *repository.Metadata) (string, error) {
 		}
 		return "had", nil
 	case "channel-remove":
-		removed, err := metadata.RemoveFromChannel(id, channel)
-		return removedText(removed), err
+		taken, err := metadata.RemoveFromChannel(id, channel)
+		return removedText(taken.Removed), err
 	}
 	panic("unknown step " + s.Op)
 }

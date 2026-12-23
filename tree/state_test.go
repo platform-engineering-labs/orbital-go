@@ -410,7 +410,7 @@ func (s stateStep) run(t *testing.T, state *tree.State) (string, error) {
 }
 
 func TestStateVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/state.json", 32,
+	vectortest.Run(t, "../testdata/vectors/state.json", 33,
 		func(c stateCase) string { return c.Name },
 		func(t *testing.T, c stateCase) {
 			path := filepath.Join(t.TempDir(), "state.db")

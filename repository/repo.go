@@ -815,6 +815,10 @@ func (r *Repository) Publish(archives []string, channels []Channel, prune uint32
 	if err := r.require(); err != nil {
 		return nil, err
 	}
+	// said of nothing to publish too
+	if len(channels) == 0 {
+		return nil, errorf(orbital.CodeInvalidChannel, "invalid channel: a package is published to at least one channel")
+	}
 	byPlatform := map[string][]offered{}
 	for _, path := range archives {
 		file, err := os.Open(path)
@@ -1049,8 +1053,9 @@ func (r *Repository) AddToChannel(id orbital.ID, channel Channel, platforms []or
 // archive deleted.
 func (r *Repository) RemoveFromChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error) {
 	return r.each(platforms, &id, false, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
-		removed, err := metadata.RemoveFromChannel(id, channel)
-		return true, removed, err
+		// a package that was not in the channel changes nothing
+		taken, err := metadata.RemoveFromChannel(id, channel)
+		return taken.Taken > 0 || len(taken.Removed) > 0, taken.Removed, err
 	})
 }
 

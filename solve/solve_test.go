@@ -161,3 +161,23 @@ func TestPoolRefusesAHostThatIsNotAMachine(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestAJobToInstallIsHeldToTheRulesOfARequirement(t *testing.T) {
+	host, err := orbital.ParsePlatform("linux-arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := solve.NewPool(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := orbital.ParsePackageName("a.example/app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// an operator that needs a version, and none
+	asked := orbital.Requirement{Name: name, Method: orbital.Depends, Operator: orbital.GTE}
+	if _, err := solve.Solve(pool, nil, []solve.Job{solve.Install(asked)}, solve.DefaultOptions()); !errors.Is(err, orbital.CodeInvalidRequirement) {
+		t.Fatalf("got %v", err)
+	}
+}

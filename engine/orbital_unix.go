@@ -169,6 +169,18 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	if err != nil {
 		return nil, err
 	}
+	// what the tree is to have is looked at before anything is made, or
+	// destroyed to make room
+	listed := map[repository.RepositoryName]bool{}
+	for _, entry := range o.ManagedRepositories {
+		if err := entry.Validate(); err != nil {
+			return nil, err
+		}
+		if listed[entry.Repository()] {
+			return nil, errorf(orbital.CodeInvalidRepository, "%s is listed more than once", entry.Repository())
+		}
+		listed[entry.Repository()] = true
+	}
 	if o.Force && tree.IsTree(root) {
 		there, err := tree.Open(context.Background(), root, tree.Writable)
 		if err != nil {
@@ -188,11 +200,8 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	opened.Logger().Info("made a tree", "tree", root, "platform", config.Platform.String())
 	state, err := opened.State()
 	if err == nil {
-		for _, entry := range o.ManagedRepositories {
-			if err = state.AddRepository(entry); err != nil {
-				break
-			}
-		}
+		// all of them, or none
+		_, err = state.SetRepositories(o.ManagedRepositories)
 		state.Close()
 	}
 	if err != nil {
@@ -712,8 +721,9 @@ func registryDir(said string) (string, error) {
 // destroyed forgets the tree in the registry, where the registry has it,
 // and then destroys it with destroy. It is forgotten while it is there, so
 // that which tree is current is known and another can be made current.
-func (o *Orbital) destroyed(may func() error, destroy func() error) error {
-	// whether the tree may be destroyed is said before it is forgotten
+func (o *Orbital) destroyed(may func() error, destroy func() error) (failed error) {
+	// whether the tree may be destroyed, and forgotten, is said before
+	// anything is deleted
 	if err := may(); err != nil {
 		return err
 	}
@@ -732,11 +742,20 @@ func (o *Orbital) destroyed(may func() error, destroy func() error) error {
 			return err
 		}
 		if found != nil {
-			// said before anything is deleted
-			if _, err := registry.Forget(found.Name); err != nil {
+			if err := registry.MayForget(found.Name); err != nil {
 				return err
 			}
-			o.tree.Logger().Info("forgot a tree", "name", found.Name.String())
+			logger := o.tree.Logger()
+			// once it is gone, so that one that could not be destroyed is
+			// still known
+			defer func() {
+				if failed != nil {
+					return
+				}
+				if _, failed = registry.Forget(found.Name); failed == nil {
+					logger.Info("forgot a tree", "name", found.Name.String())
+				}
+			}()
 		}
 	}
 	if o.fetched != "" {
@@ -747,7 +766,7 @@ func (o *Orbital) destroyed(may func() error, destroy func() error) error {
 }
 
 // Destroy destroys the tree: see [tree.Tree.Destroy]. A tree that the
-// registry has is first forgotten there, as [tree.Registry.Forget] does it:
+// registry has is then forgotten there, as [tree.Registry.Forget] does it:
 // where it is the current tree, the first of the rest is made current, and
 // the current tree that is the only one is not destroyed, which is
 // [orbital.CodeInvalidRequest], with nothing deleted. It is closed.

@@ -483,23 +483,30 @@ func (m *Metadata) AddToChannel(id orbital.ID, channel Channel) (bool, error) {
 }
 
 // RemoveFromChannel takes a package from a channel. One taken from its last
-// channel is removed. It returns the packages that were removed: this one,
-// or none. It fails with [orbital.CodeNoSuchPackage] if the file does not
+// channel is removed. It returns whether it was in the channel, as how many
+// places were taken away, and the packages that were removed: this one, or
+// none. It fails with [orbital.CodeNoSuchPackage] if the file does not
 // have the package.
-func (m *Metadata) RemoveFromChannel(id orbital.ID, channel Channel) ([]orbital.ID, error) {
-	var removed []orbital.ID
+func (m *Metadata) RemoveFromChannel(id orbital.ID, channel Channel) (Pruned, error) {
+	var pruned Pruned
 	err := m.change(func(tx *sql.Tx) error {
 		row, err := m.rowOf(tx, id)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec("DELETE FROM channel WHERE channel = ? AND package = ?", string(channel), row); err != nil {
+		done, err := tx.Exec("DELETE FROM channel WHERE channel = ? AND package = ?", string(channel), row)
+		if err != nil {
 			return err
 		}
-		removed, err = m.removeUnlisted(tx)
+		taken, err := done.RowsAffected()
+		if err != nil {
+			return err
+		}
+		pruned.Taken = int(taken)
+		pruned.Removed, err = m.removeUnlisted(tx)
 		return err
 	})
-	return removed, err
+	return pruned, err
 }
 
 // Yank takes a package from every channel, which removes it, and records

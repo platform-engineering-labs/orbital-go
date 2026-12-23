@@ -109,6 +109,10 @@ func entriesOf(kept string, channels []repository.Channel, all bool) ([]reposito
 		if channels, err = metadata.Channels(); err != nil {
 			return nil, err
 		}
+		// one with no package left in it has no channel, and lists nothing
+		if len(channels) == 0 {
+			return nil, nil
+		}
 	}
 	return metadata.Entries(channels)
 }

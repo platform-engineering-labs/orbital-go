@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/platform-engineering-labs/opki-go"
@@ -314,48 +315,67 @@ func (c *counting) Write(bytes []byte) (int, error) {
 	return written, err
 }
 
-// keep verifies the archive of a package that was given as a file, and
-// copies it into the tree's cache.
+// keep copies the archive of a package that was given as a file into the
+// tree's cache, and verifies the copy: so that what is kept is what was
+// verified, whatever becomes of the file meanwhile.
 func keep(t *tree.Tree, given string, id orbital.ID, against *verifying) (*Obtained, error) {
-	if err := against.check(given, id); err != nil {
-		return nil, err
-	}
 	from, err := os.Open(given)
 	if err != nil {
 		return nil, ioAt(given, err)
 	}
 	defer from.Close()
-	info, err := from.Stat()
-	if err != nil {
-		return nil, ioAt(given, err)
-	}
-	opened, err := archive.Open(from, info.Size())
-	if err != nil {
-		return nil, err
-	}
 	dir := t.ArchiveDir(id.Name.Publisher)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, ioAt(dir, err)
 	}
-	path := filepath.Join(dir, archive.FileName(opened.Manifest().Header()))
 	staged, err := os.CreateTemp(dir, ".tmp-*")
 	if err != nil {
 		return nil, ioAt(dir, err)
 	}
-	defer os.Remove(staged.Name())
-	if _, err = from.Seek(0, io.SeekStart); err == nil {
-		_, err = io.Copy(staged, from)
-	}
+	copied := staged.Name()
+	defer os.Remove(copied)
+	_, err = io.Copy(staged, from)
 	if closing := staged.Close(); err == nil {
 		err = closing
 	}
-	if err == nil {
-		err = os.Rename(staged.Name(), path)
-	}
 	if err != nil {
+		return nil, ioAt(given, err)
+	}
+	if err := against.check(copied, id); err != nil {
+		// what is said of it is said of the file that was given
+		var said *orbital.Error
+		if errors.As(err, &said) && said.Code == orbital.CodeInvalidArchive {
+			return nil, &orbital.Error{Code: said.Code, Message: strings.ReplaceAll(said.Message, copied, given), Err: said.Err}
+		}
+		return nil, err
+	}
+	header, err := headerOf(copied)
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.Join(dir, archive.FileName(header))
+	if err := os.Rename(copied, path); err != nil {
 		return nil, ioAt(path, err)
 	}
 	t.Report(tree.Event{Kind: tree.EventVerified, ID: id})
 	t.Logger().Debug("a package was given as a file, and is kept in the cache", "package", id.String(), "file", given)
 	return &Obtained{ID: id, Path: path}, nil
+}
+
+// headerOf reads the header of the archive at path.
+func headerOf(path string) (*orbital.Header, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, ioAt(path, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return nil, ioAt(path, err)
+	}
+	opened, err := archive.Open(file, info.Size())
+	if err != nil {
+		return nil, err
+	}
+	return opened.Manifest().Header(), nil
 }
