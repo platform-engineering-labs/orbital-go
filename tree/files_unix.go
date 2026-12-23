@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -176,7 +177,22 @@ func unlisted(manifest *orbital.Manifest) []string {
 // the package does not list is something else, and with
 // [orbital.CodeNoSuchOwner] for a user or a group the machine does not have.
 func CheckFiles(root string, manifest *orbital.Manifest, owners Owners) error {
+	// A directory the package lists takes the place of a file or a symlink
+	// that is there: nothing beneath it is there to be in the way.
+	var replaced []string
+	for _, action := range manifest.Contents() {
+		if _, isDir := action.(*orbital.Dir); !isDir {
+			continue
+		}
+		path, _ := orbital.PathOf(action)
+		if info, err := os.Lstat(filepath.Join(root, path.String())); err == nil && !info.IsDir() {
+			replaced = append(replaced, path.String())
+		}
+	}
 	for _, above := range unlisted(manifest) {
+		if slices.ContainsFunc(replaced, func(listed string) bool { return strings.HasPrefix(above, listed+"/") }) {
+			continue
+		}
 		place := filepath.Join(root, above)
 		// through a symlink: one that leads to a directory is one
 		info, err := os.Stat(place)
@@ -288,17 +304,7 @@ func InstallFiles(root string, manifest *orbital.Manifest, contents Contents, ow
 		return nil
 	}
 
-	for _, above := range unlisted(manifest) {
-		place := filepath.Join(root, above)
-		if _, err := os.Stat(place); err != nil {
-			if err := os.Mkdir(place, unlistedDir); err != nil {
-				return ioAt(place, err)
-			}
-			if err := chmod(place, unlistedDir); err != nil {
-				return err
-			}
-		}
-	}
+	notListed := unlisted(manifest)
 	// A directory's mode is set last, innermost first: one that cannot be
 	// written to would keep its own contents out.
 	type directory struct {
@@ -308,7 +314,30 @@ func InstallFiles(root string, manifest *orbital.Manifest, contents Contents, ow
 	var directories []directory
 	for _, action := range manifest.Contents() {
 		path, _ := orbital.PathOf(action)
-		place := filepath.Join(root, path.String())
+		// The directories it is in that the package does not list are made
+		// as it is come to, outermost first: what is listed above them is
+		// there by then, since the contents are in the order of their paths.
+		text := path.String()
+		for at := strings.Index(text, "/"); at >= 0; {
+			above := text[:at]
+			if slices.Contains(notListed, above) {
+				place := filepath.Join(root, above)
+				if _, err := os.Stat(place); err != nil {
+					if err := os.Mkdir(place, unlistedDir); err != nil {
+						return ioAt(place, err)
+					}
+					if err := chmod(place, unlistedDir); err != nil {
+						return err
+					}
+				}
+			}
+			next := strings.Index(text[at+1:], "/")
+			if next < 0 {
+				break
+			}
+			at += 1 + next
+		}
+		place := filepath.Join(root, text)
 		switch a := action.(type) {
 		case *orbital.Dir:
 			info, err := os.Lstat(place)
@@ -322,8 +351,14 @@ func InstallFiles(root string, manifest *orbital.Manifest, contents Contents, ow
 					return ioAt(place, err)
 				}
 			}
-			// so that it can be written in, whatever it was
-			if err := chmod(place, 0o700); err != nil {
+			// so that it can be written in, whatever it was: what it lets
+			// others do is left as it is until its own mode is set, since a
+			// directory that is there may be in use
+			now, err := os.Stat(place)
+			if err != nil {
+				return ioAt(place, err)
+			}
+			if err := chmod(place, uint32(now.Mode().Perm())|0o700); err != nil {
 				return err
 			}
 			if err := own(place, action); err != nil {

@@ -121,18 +121,33 @@ func regionOf(ctx context.Context, bucket string) (string, error) {
 // bucket; and with [orbital.CodeAccessDenied] if the machine has credentials
 // that cannot be used: ones that have run out are not taken for none.
 func New(ctx context.Context, url string, given Credentials) (*Store, error) {
-	bad := func(why string) (*Store, error) {
-		shown := url
-		if at := strings.LastIndex(url, "@"); at >= 0 {
-			shown = "s3://" + url[at+1:]
+	// what is said of a URL is said without the user in it, which may be a
+	// secret: the user is what is before an @ in what names the host, and an
+	// @ in the path is part of the path
+	scheme, after, hasScheme := strings.Cut(url, "://")
+	if !hasScheme {
+		scheme, after = "", url
+	}
+	authority, inPath := after, ""
+	if at := strings.Index(after, "/"); at >= 0 {
+		authority, inPath = after[:at], after[at:]
+	}
+	shown := url
+	if at := strings.LastIndex(authority, "@"); at >= 0 {
+		shown = authority[at+1:] + inPath
+		if hasScheme {
+			shown = scheme + "://" + shown
 		}
+	}
+	bad := func(why string) (*Store, error) {
 		return nil, errorf(orbital.CodeInvalidRepository, "invalid repository: %q %s", shown, why)
 	}
 	rest, ok := strings.CutPrefix(url, "s3://")
 	if !ok {
 		return bad("is not an s3 URL")
 	}
-	if strings.ContainsAny(rest, "@?#") || strings.ContainsFunc(rest, func(r rune) bool { return unicode.IsControl(r) || r == ' ' }) {
+	if strings.Contains(authority, "@") || strings.ContainsAny(rest, "?#") ||
+		strings.ContainsFunc(rest, func(r rune) bool { return unicode.IsControl(r) || r == ' ' }) {
 		return bad("has a user, a query or a fragment: a bucket is named, and nothing more")
 	}
 	bucket, path, _ := strings.Cut(rest, "/")

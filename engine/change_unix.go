@@ -644,12 +644,18 @@ func ProposeReversal(t *tree.Tree, id tree.TransactionID) (*Proposal, error) {
 		if operation.Change != tree.ChangeInstall {
 			continue
 		}
+		// What is in the cache is taken only if it opens and is the package:
+		// one that is spoilt is passed over for what a repository lists, as
+		// getting a package passes it over.
 		var header *orbital.Header
 		if path := cached(t, operation.Package); path != "" {
-			if header, err = headerIn(path); err != nil {
-				return nil, err
+			if kept, err := headerIn(path); err == nil {
+				if id, err := kept.ID(); err == nil && id == operation.Package {
+					header = kept
+				}
 			}
-		} else {
+		}
+		if header == nil {
 			found, err := listed(t, entries, operation.Package)
 			if err != nil {
 				return nil, err
@@ -733,40 +739,72 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 			"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
 	}
 	if !proposal.IsEmpty() {
-		id, err := transact(t, remote, proposal, now)
+		id, marked, err := transact(t, remote, proposal, now)
 		if err != nil {
 			return nil, err
 		}
-		applied.Transaction = &id
+		applied.Transaction, applied.Marked = &id, marked
 	}
 	if proposal.exactly {
-		if applied.Marked, err = recordAsked(t, proposal.asked); err != nil {
+		rest, err := recordAsked(t, proposal.asked, func(orbital.PackageName) bool { return true })
+		if err != nil {
 			return nil, err
 		}
+		applied.Marked = append(applied.Marked, rest...)
+		slices.SortFunc(applied.Marked, func(a, b Marked) int { return compareNames(a.Name, b.Name) })
 	}
 	return applied, nil
 }
 
 // transact gets the packages a proposal installs, and begins and does its
 // transaction.
-func transact(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (tree.TransactionID, error) {
+func transact(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (tree.TransactionID, []Marked, error) {
 	id := tree.NewTransactionIDNow()
 	got, err := ObtainWith(t, remote, installs(proposal.operations), proposal.files, now)
 	if err != nil {
-		return id, err
+		return id, nil, err
 	}
 	archives := NewArchives(got)
 	defer archives.Close()
-	if err := t.Begin(id, proposal.jobs, proposal.policy, proposal.reverses, proposal.operations, archives); err != nil {
-		return id, err
+	// What stays is recorded as asked for or as not before the transaction
+	// is begun, since nothing of the kind is recorded while one is open: one
+	// that stops partway and is finished later has this behind it already.
+	// If it is not begun, it is put back.
+	var marked []Marked
+	if proposal.exactly {
+		staying := func(name orbital.PackageName) bool {
+			return !slices.ContainsFunc(proposal.operations, func(operation tree.Operation) bool {
+				return operation.Change == tree.ChangeRemove && operation.Package.Name == name
+			})
+		}
+		if marked, err = recordAsked(t, proposal.asked, staying); err != nil {
+			return id, nil, err
+		}
 	}
-	return id, t.Resume(id, archives)
+	if proposal.reverses != nil {
+		// What reverses a transaction is worked out again here, where the
+		// tree is held to be changed: it may not be what was proposed any
+		// more, and is then not done.
+		err = t.Reverse(id, *proposal.reverses, archives)
+	} else {
+		err = t.Begin(id, proposal.jobs, proposal.policy, nil, proposal.operations, archives)
+	}
+	if err != nil {
+		if state, opening := t.State(); opening == nil {
+			for _, was := range marked {
+				state.SetRequested(was.Name, !was.Requested)
+			}
+			state.Close()
+		}
+		return id, nil, err
+	}
+	return id, marked, t.Resume(id, archives)
 }
 
 // recordAsked records each installed package as asked for when its name is
 // one of asked, and as not when it is not, and returns the ones it recorded
 // anew, in the order of their names.
-func recordAsked(t *tree.Tree, asked []orbital.PackageName) ([]Marked, error) {
+func recordAsked(t *tree.Tree, asked []orbital.PackageName, of func(orbital.PackageName) bool) ([]Marked, error) {
 	state, err := t.State()
 	if err != nil {
 		return nil, err
@@ -779,7 +817,7 @@ func recordAsked(t *tree.Tree, asked []orbital.PackageName) ([]Marked, error) {
 	var marked []Marked
 	for _, one := range installed {
 		name := one.Header.PackageName()
-		if requested := slices.Contains(asked, name); one.Requested != requested {
+		if requested := slices.Contains(asked, name); of(name) && one.Requested != requested {
 			if _, err := state.SetRequested(name, requested); err != nil {
 				return nil, err
 			}

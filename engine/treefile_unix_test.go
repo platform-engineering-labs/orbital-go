@@ -1150,3 +1150,42 @@ func TestATreeIsNotMadeWithRepositoriesItCannotHave(t *testing.T) {
 		t.Errorf("the tree was made: %v", err)
 	}
 }
+
+func TestWhatIsKeptInTheCacheIsReadByEverybody(t *testing.T) {
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
+	mustGet[*engine.Applied](t)(opened.Install(engine.Package(requestOf(t, "app"))))
+
+	// the copies of metadata, what says which they are, and the archives:
+	// whoever reads the tree reads them, whoever made them
+	seen := 0
+	err := filepath.WalkDir(opened.Tree().CacheDir(), func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		mode := info.Mode().Perm()
+		switch {
+		case entry.IsDir() && mode&0o755 != 0o755:
+			t.Errorf("%s is %o", path, mode)
+		case !entry.IsDir() && mode != 0o644:
+			t.Errorf("%s is %o", path, mode)
+		}
+		if !entry.IsDir() {
+			seen++
+		}
+		return nil
+	})
+	if err != nil || seen < 4 {
+		t.Errorf("%v, %d files", err, seen)
+	}
+}

@@ -31,6 +31,68 @@
     }
   },
   {
+    "name": "a-directory-that-is-not-listed-beneath-one-that-is",
+    "steps": [
+      {
+        "op": "check",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"opt\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"opt/lib/core/so\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+      },
+      {
+        "op": "install",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"opt\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"opt/lib/core/so\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "contents": {
+          "opt/lib/core/so": "x"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok"
+      ],
+      "tree": [
+        "dir 0750 opt",
+        "dir 0755 opt/lib",
+        "dir 0755 opt/lib/core",
+        "file 0644 opt/lib/core/so x"
+      ]
+    }
+  },
+  {
+    "name": "a-directory-takes-the-place-of-a-file-with-more-beneath-it",
+    "steps": [
+      {
+        "op": "put",
+        "things": [
+          "f:opt=was"
+        ]
+      },
+      {
+        "op": "check",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"opt\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"opt/lib/so\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}"
+      },
+      {
+        "op": "install",
+        "manifest": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"opt\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"opt/lib/so\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e\",\"offset\":0,\"csize\":0,\"size\":0}]}",
+        "contents": {
+          "opt/lib/so": "x"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "tree": [
+        "dir 0755 opt",
+        "dir 0755 opt/lib",
+        "file 0644 opt/lib/so x"
+      ]
+    }
+  },
+  {
     "name": "in-a-users-tree-a-mode-is-its-permissions",
     "steps": [
       {

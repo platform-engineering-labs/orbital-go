@@ -166,7 +166,7 @@ func listing(t *testing.T, root, dir string, owned bool, lines map[string]string
 }
 
 func TestTreeFilesVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/tree_files.json", 14,
+	vectortest.Run(t, "../testdata/vectors/tree_files.json", 16,
 		func(c filesCase) string { return c.Name },
 		func(t *testing.T, c filesCase) {
 			root := t.TempDir()

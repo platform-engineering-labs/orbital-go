@@ -241,6 +241,28 @@ func trustID(trust *opki.DomainTrust) string {
 	return "go:" + hex.EncodeToString(sum[:])
 }
 
+// MakeDirs makes the directory dir and whatever is above it that is not
+// there, and lets everybody read and enter what was made, whatever the mask
+// of who runs this is. What was there already is left as it was.
+func MakeDirs(dir string) error {
+	var made []string
+	for above := dir; above != "" && above != string(filepath.Separator) && above != "."; above = filepath.Dir(above) {
+		if _, err := os.Lstat(above); err == nil {
+			break
+		}
+		made = append(made, above)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return ioAt(dir, err)
+	}
+	for _, path := range made {
+		if err := os.Chmod(path, 0o755); err != nil {
+			return ioAt(path, err)
+		}
+	}
+	return nil
+}
+
 // replace puts bytes at path, whole or not at all.
 func replace(path string, write func(*os.File) error) error {
 	dir := filepath.Dir(path)
@@ -252,6 +274,10 @@ func replace(path string, write func(*os.File) error) error {
 	err = write(staged)
 	if closing := staged.Close(); err == nil {
 		err = closing
+	}
+	// what is kept is read by whoever uses the tree
+	if err == nil {
+		err = os.Chmod(staged.Name(), 0o644)
 	}
 	if err == nil {
 		err = os.Rename(staged.Name(), path)
@@ -324,8 +350,8 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 	trusted := trustID(trust)
 
 	dir := filepath.Dir(kept)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, ioAt(dir, err)
+	if err := MakeDirs(dir); err != nil {
+		return nil, err
 	}
 	tagPath := kept + ".tag"
 	// The version, and on the next line the trust. A copy that was verified
@@ -472,6 +498,10 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 	if err != nil {
 		return nil, err
 	}
+	// what is kept is read by whoever uses the tree
+	if err := os.Chmod(fetched.Name(), 0o644); err != nil {
+		return nil, ioAt(kept, err)
+	}
 	if err := os.Rename(fetched.Name(), kept); err != nil {
 		return nil, ioAt(kept, err)
 	}
@@ -551,8 +581,8 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", ioAt(dir, err)
+	if err := MakeDirs(dir); err != nil {
+		return "", err
 	}
 	dest := filepath.Join(dir, archive.FileName(entry.Header))
 	if info, err := os.Stat(dest); err == nil && info.Mode().IsRegular() {

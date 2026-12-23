@@ -325,8 +325,8 @@ func keep(t *tree.Tree, given string, id orbital.ID, against *verifying) (*Obtai
 	}
 	defer from.Close()
 	dir := t.ArchiveDir(id.Name.Publisher)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, ioAt(dir, err)
+	if err := repository.MakeDirs(dir); err != nil {
+		return nil, err
 	}
 	staged, err := os.CreateTemp(dir, ".tmp-*")
 	if err != nil {
@@ -354,6 +354,10 @@ func keep(t *tree.Tree, given string, id orbital.ID, against *verifying) (*Obtai
 		return nil, err
 	}
 	path := filepath.Join(dir, archive.FileName(header))
+	// what is kept is read by whoever uses the tree
+	if err := os.Chmod(copied, 0o644); err != nil {
+		return nil, ioAt(copied, err)
+	}
 	if err := os.Rename(copied, path); err != nil {
 		return nil, ioAt(path, err)
 	}

@@ -42,6 +42,12 @@ func TestAURLNamesABucketAndNothingMore(t *testing.T) {
 			t.Errorf("%s: %v", url, err)
 		}
 	}
+	// what is said of a URL of another kind is said of that URL, without its
+	// user
+	_, other := s3store.New(context.Background(), "https://KEY:SECRET@host/a/b", s3store.Credentials{})
+	if other == nil || !strings.Contains(other.Error(), "https://host/a/b") || strings.Contains(other.Error(), "SECRET") {
+		t.Errorf("%v", other)
+	}
 	shown := fmt.Sprintf("%v %+v %#v", s3store.Keys("AKIDEXAMPLE", "hunter2", ""), s3store.Keys("AKIDEXAMPLE", "hunter2", ""), s3store.Keys("AKIDEXAMPLE", "hunter2", ""))
 	if strings.Contains(shown, "hunter2") || strings.Contains(shown, "AKID") {
 		t.Error(shown)
