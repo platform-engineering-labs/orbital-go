@@ -20,12 +20,12 @@ import (
 // Chooser is who chooses when a name without a publisher is the name of more
 // than one package. A program asks its user; a library cannot.
 type Chooser interface {
-	// Choose returns the package that is meant by request, among
-	// candidates, which are in order and more than one. Nil chooses none.
-	Choose(request orbital.Request, candidates []orbital.PackageName) (*orbital.PackageName, error)
+	// Choose returns the package that is meant by name, among candidates,
+	// which are in order and more than one. Nil chooses none.
+	Choose(name orbital.Reference, candidates []orbital.PackageName) (*orbital.PackageName, error)
 }
 
-func settle(request orbital.Request, found []orbital.PackageName, chooser Chooser, none error) (orbital.PackageName, error) {
+func settle(request orbital.Reference, found []orbital.PackageName, chooser Chooser, none error) (orbital.PackageName, error) {
 	slices.SortFunc(found, compareNames)
 	found = slices.Compact(found)
 	ambiguous := func() error {
@@ -68,9 +68,9 @@ func settle(request orbital.Request, found []orbital.PackageName, chooser Choose
 //
 // Nothing is refreshed, and what is chosen is not kept: once the package is
 // installed, a request to remove or update the name finds it.
-func Resolve(t *tree.Tree, request orbital.Request, chooser Chooser) (orbital.PackageName, error) {
-	if !request.Reference.Publisher.IsZero() {
-		return orbital.PackageName{Publisher: request.Reference.Publisher, Name: request.Reference.Name}, nil
+func Resolve(t *tree.Tree, request orbital.Reference, chooser Chooser) (orbital.PackageName, error) {
+	if !request.Publisher.IsZero() {
+		return orbital.PackageName{Publisher: request.Publisher, Name: request.Name}, nil
 	}
 	pool, err := Pool(t)
 	if err != nil {
@@ -78,7 +78,7 @@ func Resolve(t *tree.Tree, request orbital.Request, chooser Chooser) (orbital.Pa
 	}
 	var found []orbital.PackageName
 	for _, name := range pool.Names() {
-		if name.Name == request.Reference.Name {
+		if name.Name == request.Name {
 			found = append(found, name)
 		}
 	}
@@ -87,30 +87,23 @@ func Resolve(t *tree.Tree, request orbital.Request, chooser Chooser) (orbital.Pa
 		return orbital.PackageName{}, err
 	}
 	for _, one := range installed {
-		if one.Header.Name == request.Reference.Name {
+		if one.Header.Name == request.Name {
 			found = append(found, one.Header.PackageName())
 		}
 	}
 	return settle(request, found, chooser, noSuchRequest(request))
 }
 
-func noSuchRequest(request orbital.Request) error {
+func noSuchRequest(request orbital.Reference) error {
 	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", request)
 }
 
-// ResolveInstalled returns the package a request to remove or to update
-// names: as [Resolve], but looked for among what is installed alone, and
+// ResolveInstalled returns the package a name to remove or to update names:
+// as [Resolve], but looked for among what is installed alone, and
 // [orbital.CodeNotInstalled] where nothing of the name is.
-//
-// It fails with [orbital.CodeInvalidRequest] for a request with a version:
-// what is installed of a name is removed or updated, whatever version it is.
-func ResolveInstalled(t *tree.Tree, request orbital.Request, chooser Chooser) (orbital.PackageName, error) {
-	if request.Version != nil {
-		return orbital.PackageName{}, errorf(orbital.CodeInvalidRequest,
-			"%s: what is installed of a name is removed or updated, and no version is said", request)
-	}
-	if !request.Reference.Publisher.IsZero() {
-		return orbital.PackageName{Publisher: request.Reference.Publisher, Name: request.Reference.Name}, nil
+func ResolveInstalled(t *tree.Tree, request orbital.Reference, chooser Chooser) (orbital.PackageName, error) {
+	if !request.Publisher.IsZero() {
+		return orbital.PackageName{Publisher: request.Publisher, Name: request.Name}, nil
 	}
 	installed, err := installedIn(t)
 	if err != nil {
@@ -118,18 +111,29 @@ func ResolveInstalled(t *tree.Tree, request orbital.Request, chooser Chooser) (o
 	}
 	var found []orbital.PackageName
 	for _, one := range installed {
-		if one.Header.Name == request.Reference.Name {
+		if one.Header.Name == request.Name {
 			found = append(found, one.Header.PackageName())
 		}
 	}
 	return settle(request, found, chooser, errorf(orbital.CodeNotInstalled, "%s is not installed", request))
 }
 
+// Dependents is whether removing a package takes what needs it too.
+type Dependents bool
+
+const (
+	// KeepDependents is that what needs it stays, so a package that
+	// something needs is not removed: that has no solution.
+	KeepDependents Dependents = false
+	// RemoveDependents is that what needs it is removed with it.
+	RemoveDependents Dependents = true
+)
+
 // InstallJobs returns the jobs that install what requests ask for, in order.
 func InstallJobs(t *tree.Tree, requests []orbital.Request, chooser Chooser) ([]solve.Job, error) {
 	var jobs []solve.Job
 	for _, request := range requests {
-		name, err := Resolve(t, request, chooser)
+		name, err := Resolve(t, request.Reference, chooser)
 		if err != nil {
 			return nil, err
 		}
@@ -138,29 +142,28 @@ func InstallJobs(t *tree.Tree, requests []orbital.Request, chooser Chooser) ([]s
 	return jobs, nil
 }
 
-// RemoveJobs returns the jobs that remove what requests name, in order: with
-// dependents, what needs each too.
-func RemoveJobs(t *tree.Tree, requests []orbital.Request, dependents bool, chooser Chooser) ([]solve.Job, error) {
+// RemoveJobs returns the jobs that remove the packages names name, in order.
+func RemoveJobs(t *tree.Tree, names []orbital.Reference, dependents Dependents, chooser Chooser) ([]solve.Job, error) {
 	var jobs []solve.Job
-	for _, request := range requests {
-		name, err := ResolveInstalled(t, request, chooser)
+	for _, named := range names {
+		name, err := ResolveInstalled(t, named, chooser)
 		if err != nil {
 			return nil, err
 		}
-		jobs = append(jobs, solve.Remove(name, dependents))
+		jobs = append(jobs, solve.Remove(name, bool(dependents)))
 	}
 	return jobs, nil
 }
 
-// UpdateJobs returns the jobs that update what requests name, in order. With
-// none, it is the one job that updates every installed package.
-func UpdateJobs(t *tree.Tree, requests []orbital.Request, chooser Chooser) ([]solve.Job, error) {
-	if len(requests) == 0 {
+// UpdateJobs returns the jobs that update the packages names name, in order.
+// With none, it is the one job that updates every installed package.
+func UpdateJobs(t *tree.Tree, names []orbital.Reference, chooser Chooser) ([]solve.Job, error) {
+	if len(names) == 0 {
 		return []solve.Job{solve.Upgrade()}, nil
 	}
 	var jobs []solve.Job
-	for _, request := range requests {
-		name, err := ResolveInstalled(t, request, chooser)
+	for _, named := range names {
+		name, err := ResolveInstalled(t, named, chooser)
 		if err != nil {
 			return nil, err
 		}

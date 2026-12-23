@@ -779,7 +779,7 @@ type picks struct {
 	offered   [][]string
 }
 
-func (p *picks) Choose(request orbital.Request, candidates []orbital.PackageName) (*orbital.PackageName, error) {
+func (p *picks) Choose(request orbital.Reference, candidates []orbital.PackageName) (*orbital.PackageName, error) {
 	var offered []string
 	for _, one := range candidates {
 		offered = append(offered, one.String())
@@ -788,8 +788,14 @@ func (p *picks) Choose(request orbital.Request, candidates []orbital.PackageName
 	if p.publisher == "" {
 		return nil, nil
 	}
-	name, err := orbital.ParsePackageName(p.publisher + "/" + request.Reference.Name.String())
+	name, err := orbital.ParsePackageName(p.publisher + "/" + request.Name.String())
 	return &name, err
+}
+
+// refOf is a package by its name, with or without its publisher.
+func refOf(t *testing.T, text string) orbital.Reference {
+	t.Helper()
+	return mustGet[orbital.Reference](t)(orbital.ParseReference(text))
 }
 
 func requestOf(t *testing.T, text string) orbital.Request {
@@ -813,31 +819,31 @@ func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
 
 	// one package has the name: nobody is asked
 	nobody := &picks{}
-	if tool := mustGet[orbital.PackageName](t)(engine.Resolve(opened, requestOf(t, "tool"), nobody)); tool != nameOf(t, "tool") || len(nobody.offered) != 0 {
+	if tool := mustGet[orbital.PackageName](t)(engine.Resolve(opened, refOf(t, "tool"), nobody)); tool != nameOf(t, "tool") || len(nobody.offered) != 0 {
 		t.Errorf("%v, offered %v", tool, nobody.offered)
 	}
 	// a name with its publisher is that package, whether there is one or not
-	if said := mustGet[orbital.PackageName](t)(engine.Resolve(opened, requestOf(t, "c.example/whatever"), nil)); said.String() != "c.example/whatever" {
+	if said := mustGet[orbital.PackageName](t)(engine.Resolve(opened, refOf(t, "c.example/whatever"), nil)); said.String() != "c.example/whatever" {
 		t.Errorf("%v", said)
 	}
-	if _, err := engine.Resolve(opened, requestOf(t, "nothing"), nil); codeOf(err) != "no-such-package" {
+	if _, err := engine.Resolve(opened, refOf(t, "nothing"), nil); codeOf(err) != "no-such-package" {
 		t.Errorf("%v", err)
 	}
 
 	// more than one has it: somebody chooses, or it is not known which
-	_, err := engine.Resolve(opened, requestOf(t, "lib"), nil)
+	_, err := engine.Resolve(opened, refOf(t, "lib"), nil)
 	if codeOf(err) != "ambiguous" || !strings.Contains(err.Error(), "a.example/lib, b.example/lib") {
 		t.Errorf("%v", err)
 	}
 	theirs := &picks{publisher: "b.example"}
-	if lib := mustGet[orbital.PackageName](t)(engine.Resolve(opened, requestOf(t, "lib"), theirs)); lib.String() != "b.example/lib" {
+	if lib := mustGet[orbital.PackageName](t)(engine.Resolve(opened, refOf(t, "lib"), theirs)); lib.String() != "b.example/lib" {
 		t.Errorf("%v", lib)
 	}
 	if len(theirs.offered) != 1 || !slices.Equal(theirs.offered[0], []string{"a.example/lib", "b.example/lib"}) {
 		t.Errorf("offered %v", theirs.offered)
 	}
 	for _, chooser := range []*picks{{}, {publisher: "c.example"}} {
-		if _, err := engine.Resolve(opened, requestOf(t, "lib"), chooser); codeOf(err) != "ambiguous" {
+		if _, err := engine.Resolve(opened, refOf(t, "lib"), chooser); codeOf(err) != "ambiguous" {
 			t.Errorf("%v", err)
 		}
 	}
@@ -865,12 +871,12 @@ func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
 
 	// what is installed of a name is what is removed or updated, and nobody
 	// is asked though two publishers have the name
-	installed := mustGet[orbital.PackageName](t)(engine.ResolveInstalled(opened, requestOf(t, "lib"), nil))
+	installed := mustGet[orbital.PackageName](t)(engine.ResolveInstalled(opened, refOf(t, "lib"), nil))
 	if installed.String() != "b.example/lib" {
 		t.Errorf("%v", installed)
 	}
-	lib := []orbital.Request{requestOf(t, "lib")}
-	if removal := mustGet[[]solve.Job](t)(engine.RemoveJobs(opened, lib, true, nil)); len(removal) != 1 ||
+	lib := []orbital.Reference{refOf(t, "lib")}
+	if removal := mustGet[[]solve.Job](t)(engine.RemoveJobs(opened, lib, engine.RemoveDependents, nil)); len(removal) != 1 ||
 		removal[0].Kind != solve.JobRemove || removal[0].Name != installed || !removal[0].Dependents {
 		t.Errorf("%+v", removal)
 	}
@@ -882,14 +888,16 @@ func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
 	if all := mustGet[[]solve.Job](t)(engine.UpdateJobs(opened, nil, nil)); len(all) != 1 || all[0].Kind != solve.JobUpgrade {
 		t.Errorf("%+v", all)
 	}
-	if _, err := engine.ResolveInstalled(opened, requestOf(t, "app"), nil); codeOf(err) != "not-installed" {
+	if _, err := engine.ResolveInstalled(opened, refOf(t, "app"), nil); codeOf(err) != "not-installed" {
 		t.Errorf("%v", err)
 	}
-	if _, err := engine.ResolveInstalled(opened, requestOf(t, "lib@1.0.0"), nil); codeOf(err) != "invalid-request" {
+	// what is installed of a name is removed or updated whatever version it
+	// is: a name has no version to say
+	if _, err := orbital.ParseReference("lib@1.0.0"); err == nil {
 		t.Errorf("%v", err)
 	}
 	// and to install the name is still to be asked which
-	if _, err := engine.Resolve(opened, requestOf(t, "lib"), nil); codeOf(err) != "ambiguous" {
+	if _, err := engine.Resolve(opened, refOf(t, "lib"), nil); codeOf(err) != "ambiguous" {
 		t.Errorf("%v", err)
 	}
 }
@@ -1042,14 +1050,15 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 	if refreshed := mustGet[[]tree.Refreshed](t)(made.Refresh()); refreshed[0].Err != nil {
 		t.Fatal(refreshed[0].Err)
 	}
-	app, lib, tool := requestOf(t, "app"), requestOf(t, "lib"), requestOf(t, "tool")
-	proposal := mustGet[*engine.Proposal](t)(made.ProposeInstall(app))
+	app, lib, tool := refOf(t, "app"), refOf(t, "lib"), refOf(t, "tool")
+	wanted := engine.Package(requestOf(t, "app"))
+	proposal := mustGet[*engine.Proposal](t)(made.ProposeInstall(wanted))
 	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+app@1.0.0!")
-	installed := mustGet[*tree.TransactionID](t)(made.Install(app))
+	installed := mustGet[*tree.TransactionID](t)(made.Install(wanted))
 	if installed == nil || readIn(made.Tree(), "bin/app") != "app 1.0.0" {
 		t.Fatal("the package was not installed")
 	}
-	if again := mustGet[*tree.TransactionID](t)(made.Install(app)); again != nil {
+	if again := mustGet[*tree.TransactionID](t)(made.Install(wanted)); again != nil {
 		t.Errorf("%v", again)
 	}
 	if all := mustGet[[]tree.TransactionStatus](t)(made.Transactions()); len(all) != 1 {
@@ -1081,14 +1090,14 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 
 	// freezing, and the cache
 	for _, want := range []bool{true, false} {
-		if changed := mustGet[[]bool](t)(made.SetFrozen(true, lib)); !slices.Equal(changed, []bool{want}) {
+		if changed := mustGet[[]bool](t)(made.Freeze(lib)); !slices.Equal(changed, []bool{want}) {
 			t.Errorf("%v", changed)
 		}
 	}
 	if id := mustGet[*tree.TransactionID](t)(made.Update()); id != nil {
 		t.Errorf("%v", id)
 	}
-	if changed := mustGet[[]bool](t)(made.SetFrozen(false, lib)); !slices.Equal(changed, []bool{true}) {
+	if changed := mustGet[[]bool](t)(made.Thaw(lib)); !slices.Equal(changed, []bool{true}) {
 		t.Errorf("%v", changed)
 	}
 	if cleaned := mustGet[tree.Cleaned](t)(made.CacheClean()); len(cleaned.Removed) != 0 {
@@ -1096,7 +1105,7 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 	}
 
 	// removed with what needs it, and that reversed
-	removed := mustGet[*tree.TransactionID](t)(made.Remove(true, lib))
+	removed := mustGet[*tree.TransactionID](t)(made.Remove(engine.RemoveDependents, lib))
 	if all := mustGet[[]solve.Installed](t)(made.Installed()); len(all) != 0 {
 		t.Errorf("%d installed", len(all))
 	}
@@ -1113,10 +1122,10 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 	if all := mustGet[[]solve.Installed](t)(reader.Installed()); len(all) != 2 {
 		t.Errorf("%d installed", len(all))
 	}
-	if _, err := reader.Install(tool); codeOf(err) != "read-only" {
+	if _, err := reader.Install(engine.Package(requestOf(t, "tool"))); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)
 	}
-	if _, err := reader.SetFrozen(true, lib); codeOf(err) != "read-only" {
+	if _, err := reader.Freeze(lib); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)
 	}
 	if err := reader.AddRepository(entryOf(t, "b.example")); codeOf(err) != "read-only" {

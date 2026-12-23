@@ -115,13 +115,13 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 
 	file = treefileOf(t, "reversible = 2\n", "tool")
 	opened = with(file)
-	lib := requestOf(t, "lib")
-	mustGet[[]bool](t)(opened.SetFrozen(true, lib))
+	lib := refOf(t, "lib")
+	mustGet[[]bool](t)(opened.Freeze(lib))
 	// a frozen package that the file does not want stops it
 	if _, err := opened.ProposeTreefile(file); codeOf(err) != "frozen" {
 		t.Errorf("%v", err)
 	}
-	mustGet[[]bool](t)(opened.SetFrozen(false, lib))
+	mustGet[[]bool](t)(opened.Thaw(lib))
 	apply(opened, file)
 	expect(t, "installed", installedOf(t, opened.Tree()), "tool@1.0.0!")
 	apply(opened, treefileOf(t, "reversible = 2\n", "tool", "lib"))
@@ -213,11 +213,11 @@ func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
 		"doing +lib@1.0.0 1/2", "done +lib@1.0.0 1/2", "doing +app@1.0.0! 2/2", "done +app@1.0.0! 2/2")
 
 	// what is removed, and then what is in the cache already
-	lib := requestOf(t, "lib")
-	mustGet[*tree.TransactionID](t)(opened.Remove(true, lib))
+	lib := refOf(t, "lib")
+	mustGet[*tree.TransactionID](t)(opened.Remove(engine.RemoveDependents, lib))
 	expect(t, "heard", listening.take(),
 		"doing -app@1.0.0! 1/2", "done -app@1.0.0! 1/2", "doing -lib@1.0.0 2/2", "done -lib@1.0.0 2/2")
-	mustGet[*tree.TransactionID](t)(opened.Install(lib))
+	mustGet[*tree.TransactionID](t)(opened.Install(engine.Package(requestOf(t, "lib"))))
 	expect(t, "heard", listening.take(), "cached lib@1.0.0", "doing +lib@1.0.0! 1/1", "done +lib@1.0.0! 1/1")
 
 	// a repository that cannot be refreshed is said too
@@ -254,26 +254,31 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 	defer opened.Close()
 	mustGet[[]tree.Refreshed](t)(opened.Refresh())
 
-	// what is a file, and what is a name
-	for given, want := range map[string]bool{
-		"./extra.opkg": true, url: true, "file:///tmp/x": true, "a.example/extra": false, "extra@1.0.0": false,
+	// what is a file, what is at a URL, and what is a name
+	target := func(text string) engine.InstallTarget {
+		t.Helper()
+		return mustGet[engine.InstallTarget](t)(engine.ParseInstallTarget(text))
+	}
+	for text, want := range map[string]engine.InstallTarget{
+		"./extra.opkg": engine.File("./extra.opkg"), url: engine.URL(url), "file:///tmp/x": engine.File("/tmp/x"),
 	} {
-		if engine.IsFile(given) != want {
-			t.Errorf("IsFile(%q) is %v", given, !want)
+		if got := target(text); got != want {
+			t.Errorf("%q is %+v", text, got)
 		}
 	}
-	bring := func(given string) *engine.Brought {
-		t.Helper()
-		return mustGet[*engine.Brought](t)(opened.Bring(given))
+	if named := target("a.example/extra@1.0.0"); named.File != "" || named.URL != "" || named.Request.String() != "a.example/extra@1.0.0" {
+		t.Errorf("%+v", named)
+	}
+	if _, err := engine.ParseInstallTarget("file://elsewhere/x"); codeOf(err) != "invalid-request" {
+		t.Errorf("%v", err)
+	}
+	if !engine.IsFile("./extra.opkg") || !engine.IsFile(url) || engine.IsFile("extra@1.0.0") {
+		t.Error("what is a file and what is a name are not told apart")
 	}
 
-	// a file joins what there is, and what it needs comes from the
-	// repository
-	given := bring(extra)
-	if given.ID.Name.String() != "a.example/extra" {
-		t.Errorf("%s", given.ID)
-	}
-	proposal := mustGet[*engine.Proposal](t)(opened.ProposeInstallWith([]engine.Brought{*given}, requestOf(t, "tool")))
+	// a file is installed with a package that is asked for by name, in one:
+	// it joins what there is, and what it needs comes from the repository
+	proposal := mustGet[*engine.Proposal](t)(opened.ProposeInstall(engine.File(extra), engine.Package(requestOf(t, "tool"))))
 	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+extra@1.0.0!", "+tool@1.0.0!")
 	// what was given is not fetched
 	var fetched []string
@@ -286,7 +291,7 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 		t.Error("extra was not installed")
 	}
 	// it is kept in the cache as any package is, so it can be put back
-	removed := mustGet[*tree.TransactionID](t)(opened.Remove(false, requestOf(t, "extra")))
+	removed := mustGet[*tree.TransactionID](t)(opened.Remove(engine.KeepDependents, refOf(t, "extra")))
 	if err := os.Remove(extra); err != nil {
 		t.Fatal(err)
 	}
@@ -301,29 +306,20 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 
 	// one at a URL, of a publisher that has no repository in the trust
 	// list: it is fetched, and verified against that publisher's trust
-	given = bring(url)
-	if given.Path == other {
-		t.Error("what is at a URL was not fetched")
-	}
-	mustGet[*tree.TransactionID](t)(opened.InstallWith([]engine.Brought{*given}))
+	mustGet[*tree.TransactionID](t)(opened.Install(target(url)))
 	if readIn(opened.Tree(), "bin/other") != "other 1.0.0" {
 		t.Error("other was not installed")
 	}
 
-	// a file URL is the file where it is
-	given = bring("file://" + mac)
-	if given.Path != mac {
-		t.Errorf("%s", given.Path)
-	}
-	// and what does not run on what the tree is for is refused
-	if _, err := opened.InstallWith([]engine.Brought{*given}); codeOf(err) != "invalid-platform" {
+	// what does not run on what the tree is for is refused, given as a file
+	// URL
+	if _, err := opened.Install(target("file://" + mac)); codeOf(err) != "invalid-platform" {
 		t.Errorf("%v", err)
 	}
 
 	// what its publisher did not sign is not installed, and the file is
 	// left as it is
-	given = bring(forged)
-	if _, err := opened.InstallWith([]engine.Brought{*given}); codeOf(err) != "no-valid-signature" {
+	if _, err := opened.Install(engine.File(forged)); codeOf(err) != "no-valid-signature" {
 		t.Errorf("%v", err)
 	}
 	if _, err := os.Stat(forged); err != nil || readIn(opened.Tree(), "bin/forged") != "" {
@@ -331,18 +327,17 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 	}
 
 	// what is not there, and what is not a package
-	if _, err := opened.Bring("missing.opkg"); codeOf(err) != "io" {
-		t.Errorf("%v", err)
-	}
-	if _, err := opened.Bring("https://dl.example/none.opkg"); codeOf(err) != "no-such-package" {
-		t.Errorf("%v", err)
-	}
 	junk := filepath.Join(t.TempDir(), "junk.opkg")
 	if err := os.WriteFile(junk, []byte("not a package"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := opened.Bring(junk); codeOf(err) != "invalid-archive" {
-		t.Errorf("%v", err)
+	for code, given := range map[string]engine.InstallTarget{
+		"io": engine.File("missing.opkg"), "no-such-package": engine.URL("https://dl.example/none.opkg"),
+		"invalid-archive": engine.File(junk),
+	} {
+		if _, err := opened.ProposeInstall(given); codeOf(err) != code {
+			t.Errorf("%s: %v", code, err)
+		}
 	}
 }
 
@@ -538,7 +533,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	}
 	opened := mustGet[*engine.Orbital](t)(open.Init(linuxTree(t)))
 	mustGet[[]tree.Refreshed](t)(opened.Refresh())
-	mustGet[*tree.TransactionID](t)(opened.Install(requestOf(t, "app")))
+	mustGet[*tree.TransactionID](t)(opened.Install(engine.Package(requestOf(t, "app"))))
 	// something in the tree that no package put there
 	mine := filepath.Join(root, "bin", "mine")
 	if err := os.WriteFile(mine, []byte("mine"), 0o644); err != nil {
@@ -570,7 +565,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 
 	// destroyed: what packages put there goes, and what did not stays
 	mustGet[[]tree.Refreshed](t)(opened.Refresh())
-	mustGet[*tree.TransactionID](t)(opened.Install(requestOf(t, "tool")))
+	mustGet[*tree.TransactionID](t)(opened.Install(engine.Package(requestOf(t, "tool"))))
 	if err := opened.Destroy(); err != nil {
 		t.Fatal(err)
 	}
@@ -860,7 +855,7 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 	}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	mustGet[[]tree.Refreshed](t)(made.Refresh())
-	mustGet[*tree.TransactionID](t)(made.Install(requestOf(t, "app")))
+	mustGet[*tree.TransactionID](t)(made.Install(engine.Package(requestOf(t, "app"))))
 	made.Close()
 
 	// and then opened with none: what only reads the tree needs none
@@ -871,7 +866,7 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 	if all := mustGet[[]engine.PackageStatus](t)(opened.Available()); len(all) != 3 {
 		t.Errorf("%d names", len(all))
 	}
-	if status := mustGet[*engine.PackageStatus](t)(opened.Status(requestOf(t, "lib"))); status.Installed == nil {
+	if status := mustGet[*engine.PackageStatus](t)(opened.Status(refOf(t, "lib"))); status.Installed == nil {
 		t.Error("lib is installed, and is not said to be")
 	}
 	main := mustGet[repository.RepositoryName](t)(repository.ParseRepositoryName("a.example/main"))

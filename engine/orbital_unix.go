@@ -412,36 +412,6 @@ func (o *Orbital) Close() error {
 	return o.tree.Close()
 }
 
-// Bring brings the package that given is, where what was asked for is a
-// file and not a name: see [IsFile] and [Bring]. One at a URL is fetched,
-// and kept until this is closed.
-func (o *Orbital) Bring(given string) (*Brought, error) {
-	if o.fetched == "" {
-		dir, err := os.MkdirTemp("", "orbital-*")
-		if err != nil {
-			return nil, ioAt(os.TempDir(), err)
-		}
-		o.fetched = dir
-	}
-	return Bring(o.remote, given, o.fetched)
-}
-
-// ProposeInstallWith proposes installing what requests ask for and the
-// packages that were given as files: see [ProposeWith].
-func (o *Orbital) ProposeInstallWith(brought []Brought, requests ...orbital.Request) (*Proposal, error) {
-	jobs, err := InstallJobs(o.tree, requests, o.chooser)
-	if err != nil {
-		return nil, err
-	}
-	return ProposeWith(o.tree, jobs, brought)
-}
-
-// InstallWith installs what requests ask for and the packages that were
-// given as files: proposed, and applied.
-func (o *Orbital) InstallWith(brought []Brought, requests ...orbital.Request) (*tree.TransactionID, error) {
-	return o.do(o.ProposeInstallWith(brought, requests...))
-}
-
 // Tree returns the tree.
 func (o *Orbital) Tree() *tree.Tree { return o.tree }
 
@@ -457,29 +427,63 @@ func (o *Orbital) state(use func(*tree.State) error) error {
 	return use(state)
 }
 
-// ProposeInstall proposes installing what requests ask for.
-func (o *Orbital) ProposeInstall(requests ...orbital.Request) (*Proposal, error) {
+// bring brings a package that was given as a file or by a URL. One at a URL
+// is fetched, and kept until this is closed.
+func (o *Orbital) bring(given string) (*Brought, error) {
+	if o.fetched == "" {
+		dir, err := os.MkdirTemp("", "orbital-*")
+		if err != nil {
+			return nil, ioAt(os.TempDir(), err)
+		}
+		o.fetched = dir
+	}
+	return Bring(o.remote, given, o.fetched)
+}
+
+// ProposeInstall proposes installing targets: packages that are asked for by
+// name, and packages that are given as a file or by a URL, together. See
+// [ProposeWith] for how one that is given takes part.
+//
+// One at a URL is fetched now, to a place that is kept until this is closed.
+func (o *Orbital) ProposeInstall(targets ...InstallTarget) (*Proposal, error) {
+	var requests []orbital.Request
+	var brought []Brought
+	for _, target := range targets {
+		given := target.File
+		if given == "" {
+			given = target.URL
+		}
+		if given == "" {
+			requests = append(requests, target.Request)
+			continue
+		}
+		one, err := o.bring(given)
+		if err != nil {
+			return nil, err
+		}
+		brought = append(brought, *one)
+	}
 	jobs, err := InstallJobs(o.tree, requests, o.chooser)
 	if err != nil {
 		return nil, err
 	}
-	return Propose(o.tree, jobs)
+	return ProposeWith(o.tree, jobs, brought)
 }
 
-// ProposeRemove proposes removing what requests name: with dependents, what
-// needs each too.
-func (o *Orbital) ProposeRemove(dependents bool, requests ...orbital.Request) (*Proposal, error) {
-	jobs, err := RemoveJobs(o.tree, requests, dependents, o.chooser)
+// ProposeRemove proposes removing the packages names name, and with
+// [RemoveDependents] what needs each too.
+func (o *Orbital) ProposeRemove(dependents Dependents, names ...orbital.Reference) (*Proposal, error) {
+	jobs, err := RemoveJobs(o.tree, names, dependents, o.chooser)
 	if err != nil {
 		return nil, err
 	}
 	return Propose(o.tree, jobs)
 }
 
-// ProposeUpdate proposes updating what requests name, or with none, every
-// installed package.
-func (o *Orbital) ProposeUpdate(requests ...orbital.Request) (*Proposal, error) {
-	jobs, err := UpdateJobs(o.tree, requests, o.chooser)
+// ProposeUpdate proposes updating the packages names name, or with none,
+// every installed package.
+func (o *Orbital) ProposeUpdate(names ...orbital.Reference) (*Proposal, error) {
+	jobs, err := UpdateJobs(o.tree, names, o.chooser)
 	if err != nil {
 		return nil, err
 	}
@@ -529,19 +533,19 @@ func (o *Orbital) do(proposal *Proposal, err error) (*tree.TransactionID, error)
 }
 
 // Install installs what requests ask for: proposed, and applied.
-func (o *Orbital) Install(requests ...orbital.Request) (*tree.TransactionID, error) {
-	return o.do(o.ProposeInstall(requests...))
+func (o *Orbital) Install(targets ...InstallTarget) (*tree.TransactionID, error) {
+	return o.do(o.ProposeInstall(targets...))
 }
 
-// Remove removes what requests name: proposed, and applied.
-func (o *Orbital) Remove(dependents bool, requests ...orbital.Request) (*tree.TransactionID, error) {
-	return o.do(o.ProposeRemove(dependents, requests...))
+// Remove removes the packages names name: proposed, and applied.
+func (o *Orbital) Remove(dependents Dependents, names ...orbital.Reference) (*tree.TransactionID, error) {
+	return o.do(o.ProposeRemove(dependents, names...))
 }
 
-// Update updates what requests name, or with none, every installed package:
-// proposed, and applied.
-func (o *Orbital) Update(requests ...orbital.Request) (*tree.TransactionID, error) {
-	return o.do(o.ProposeUpdate(requests...))
+// Update updates the packages names name, or with none, every installed
+// package: proposed, and applied.
+func (o *Orbital) Update(names ...orbital.Reference) (*tree.TransactionID, error) {
+	return o.do(o.ProposeUpdate(names...))
 }
 
 // Transactions returns the transactions, oldest first, and how each stands.
@@ -590,7 +594,7 @@ func (o *Orbital) Installed() ([]solve.Installed, error) { return installedIn(o.
 func (o *Orbital) Available() ([]PackageStatus, error) { return Available(o.tree) }
 
 // Status returns how the name a request names stands.
-func (o *Orbital) Status(request orbital.Request) (*PackageStatus, error) {
+func (o *Orbital) Status(request orbital.Reference) (*PackageStatus, error) {
 	name, err := Resolve(o.tree, request, o.chooser)
 	if err != nil {
 		return nil, err
@@ -599,7 +603,7 @@ func (o *Orbital) Status(request orbital.Request) (*PackageStatus, error) {
 }
 
 // Info returns the header of the package a request names.
-func (o *Orbital) Info(request orbital.Request) (*orbital.Header, error) {
+func (o *Orbital) Info(request orbital.Reference) (*orbital.Header, error) {
 	name, err := Resolve(o.tree, request, o.chooser)
 	if err != nil {
 		return nil, err
@@ -609,7 +613,7 @@ func (o *Orbital) Info(request orbital.Request) (*orbital.Header, error) {
 
 // Contents returns what the installed package a request names has in the
 // tree.
-func (o *Orbital) Contents(request orbital.Request) (*orbital.Manifest, error) {
+func (o *Orbital) Contents(request orbital.Reference) (*orbital.Manifest, error) {
 	name, err := ResolveInstalled(o.tree, request, o.chooser)
 	if err != nil {
 		return nil, err
@@ -620,9 +624,15 @@ func (o *Orbital) Contents(request orbital.Request) (*orbital.Manifest, error) {
 // Refresh refreshes the tree.
 func (o *Orbital) Refresh() ([]tree.Refreshed, error) { return o.tree.Refresh(o.remote, o.clock()) }
 
-// SetFrozen freezes what requests name, or thaws it, and returns whether
-// each was changed.
-func (o *Orbital) SetFrozen(frozen bool, requests ...orbital.Request) ([]bool, error) {
+// Freeze freezes the installed packages names name, so that each stays as it
+// is, and returns whether each was changed by this.
+func (o *Orbital) Freeze(names ...orbital.Reference) ([]bool, error) { return o.frozen(true, names) }
+
+// Thaw thaws the installed packages names name, and returns whether each was
+// changed by this.
+func (o *Orbital) Thaw(names ...orbital.Reference) ([]bool, error) { return o.frozen(false, names) }
+
+func (o *Orbital) frozen(frozen bool, requests []orbital.Reference) ([]bool, error) {
 	if err := writable(o.tree); err != nil {
 		return nil, err
 	}
@@ -749,7 +759,7 @@ func (o *Orbital) Nuke() error { return o.destroyed(o.tree.MayNuke, o.tree.Nuke)
 func (o *Orbital) Fetch(dir string, platform *orbital.Platform, requests ...orbital.Request) ([]string, error) {
 	var requirements []orbital.Requirement
 	for _, request := range requests {
-		name, err := Resolve(o.tree, request, o.chooser)
+		name, err := Resolve(o.tree, request.Reference, o.chooser)
 		if err != nil {
 			return nil, err
 		}

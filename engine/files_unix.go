@@ -27,6 +27,56 @@ type Brought struct {
 	Path string
 }
 
+// InstallTarget is what is asked to be installed: a package by its name, or a
+// package that is given, as a file or by a URL. [Package], [File] and [URL]
+// make one, and [ParseInstallTarget] reads one.
+type InstallTarget struct {
+	// Request is the package, by its name, and a version of it where one is
+	// said: for a target that is neither a file nor at a URL.
+	Request orbital.Request
+	// File is the path of the archive, or "".
+	File string
+	// URL is where the archive is, or "".
+	URL string
+}
+
+// Package is a package that is asked to be installed by its name.
+func Package(request orbital.Request) InstallTarget { return InstallTarget{Request: request} }
+
+// File is the archive at a path, to be installed.
+func File(path string) InstallTarget { return InstallTarget{File: path} }
+
+// URL is the archive at a URL, to be installed.
+func URL(url string) InstallTarget { return InstallTarget{URL: url} }
+
+// ParseInstallTarget reads what is asked to be installed. What has :// in it
+// is a URL, but a file:// one, which is the file. What ends in .opkg is a
+// file. Anything else is a package's name, with a version where one is said.
+func ParseInstallTarget(text string) (InstallTarget, error) {
+	scheme, _, isURL := strings.Cut(text, "://")
+	switch {
+	case isURL && scheme == "file":
+		path, err := localPath(text)
+		return File(path), err
+	case isURL:
+		return URL(text), nil
+	case strings.HasSuffix(text, ".opkg"):
+		return File(text), nil
+	}
+	request, err := orbital.ParseRequest(text)
+	return Package(request), err
+}
+
+// localPath returns the path a file:// URL names.
+func localPath(url string) (string, error) {
+	path := strings.TrimPrefix(strings.TrimPrefix(url, "file://"), "localhost")
+	if !strings.HasPrefix(path, "/") {
+		return "", errorf(orbital.CodeInvalidRequest,
+			"%s: a file URL names a path on this machine: file:///path", url)
+	}
+	return path, nil
+}
+
 // IsFile reports whether what was asked for is a file and not a name: it has
 // :// in it, or ends in .opkg.
 func IsFile(given string) bool {
@@ -43,12 +93,11 @@ func IsFile(given string) bool {
 // what is not a package.
 func Bring(remote tree.Remote, given, dir string) (*Brought, error) {
 	path := given
-	if scheme, rest, isURL := strings.Cut(given, "://"); isURL {
+	if scheme, _, isURL := strings.Cut(given, "://"); isURL {
 		if scheme == "file" {
-			path = strings.TrimPrefix(rest, "localhost")
-			if !strings.HasPrefix(path, "/") {
-				return nil, errorf(orbital.CodeInvalidRequest,
-					"%s: a file URL names a path on this machine: file:///path", given)
+			var err error
+			if path, err = localPath(given); err != nil {
+				return nil, err
 			}
 		} else {
 			fetched, err := os.CreateTemp(dir, "*.opkg")
