@@ -233,11 +233,11 @@ func cacheControl(key string) *string {
 }
 
 func (s *Store) Read(key string, to io.Writer) (bool, error) {
-	got, _, err := s.Get(key, nil, to)
+	got, _, err := s.ReadVersioned(key, nil, to)
 	return got != repository.Missing, err
 }
 
-func (s *Store) Get(key string, known *repository.Tag, to io.Writer) (repository.Got, repository.Tag, error) {
+func (s *Store) ReadVersioned(key string, known *repository.Tag, to io.Writer) (repository.Got, repository.Tag, error) {
 	input := &s3.GetObjectInput{Bucket: &s.bucket, Key: s.key(key)}
 	if known != nil {
 		input.IfNoneMatch = aws.String(string(*known))
@@ -256,12 +256,15 @@ func (s *Store) Get(key string, known *repository.Tag, to io.Writer) (repository
 	return repository.Found, repository.Tag(aws.ToString(found.ETag)), nil
 }
 
-func (s *Store) Size(key string) (uint64, bool, error) {
+func (s *Store) Size(key string) (repository.Size, error) {
 	found, err := s.client.HeadObject(context.Background(), &s3.HeadObjectInput{Bucket: &s.bucket, Key: s.key(key)})
 	if err != nil {
-		return 0, false, s.failed(key, err)
+		return repository.Size{}, s.failed(key, err)
 	}
-	return uint64(max(aws.ToInt64(found.ContentLength), 0)), true, nil
+	if found.ContentLength == nil || *found.ContentLength < 0 {
+		return repository.Size{State: repository.SizeUnknown}, nil
+	}
+	return repository.Size{State: repository.SizeKnown, Bytes: uint64(*found.ContentLength)}, nil
 }
 
 func (s *Store) Write(key, from string) error {
@@ -288,13 +291,13 @@ func (s *Store) Write(key, from string) error {
 	return nil
 }
 
-func (s *Store) Put(key, from string, when repository.When) (repository.Tag, bool, error) {
+func (s *Store) WriteIf(key, from string, when repository.When) (repository.Wrote, error) {
 	if err := s.writable(); err != nil {
-		return "", false, err
+		return repository.Conflict, err
 	}
 	file, err := os.Open(from)
 	if err != nil {
-		return "", false, &orbital.Error{Code: orbital.CodeIO, Message: from + ": " + err.Error(), Err: err}
+		return repository.Conflict, &orbital.Error{Code: orbital.CodeIO, Message: from + ": " + err.Error(), Err: err}
 	}
 	defer file.Close()
 	input := &s3.PutObjectInput{Bucket: &s.bucket, Key: s.key(key), Body: file, CacheControl: cacheControl(key)}
@@ -303,18 +306,17 @@ func (s *Store) Put(key, from string, when repository.When) (repository.Tag, boo
 	} else {
 		input.IfMatch = aws.String(string(repository.TagOf(when)))
 	}
-	written, err := s.client.PutObject(context.Background(), input)
-	if err != nil {
+	if _, err := s.client.PutObject(context.Background(), input); err != nil {
 		// The condition did not hold: 412. Or another write of the object
 		// was under way, 409, which comes to the same. Under a condition
 		// that names a version, an object that has gone is 404.
 		switch status(err) {
 		case http.StatusNotFound, http.StatusConflict, http.StatusPreconditionFailed:
-			return "", false, nil
+			return repository.Conflict, nil
 		}
-		return "", false, s.failed(key, err)
+		return repository.Conflict, s.failed(key, err)
 	}
-	return repository.Tag(aws.ToString(written.ETag)), true, nil
+	return repository.Written, nil
 }
 
 func (s *Store) Delete(key string) error {

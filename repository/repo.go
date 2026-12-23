@@ -218,7 +218,8 @@ func unpack(from string, to io.Writer) error {
 
 // Exists reports whether there is a repository in the store.
 func (r *Repository) Exists() (bool, error) {
-	_, found, err := r.source.Size(Marker)
+	size, err := r.source.Size(Marker)
+	found := size.State != SizeMissing
 	return found, err
 }
 
@@ -360,7 +361,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 		return nil, ioAt(dir, err)
 	}
 	defer os.Remove(packed.Name())
-	got, tag, err := r.source.Get(metadataKey(platform), known, packed)
+	got, tag, err := r.source.ReadVersioned(metadataKey(platform), known, packed)
 	if closing := packed.Close(); err == nil && closing != nil {
 		err = ioAt(packed.Name(), closing)
 	}
@@ -718,7 +719,7 @@ func (r *Repository) draft(platform orbital.Platform, make bool) (made *draft, e
 	if err != nil {
 		return nil, ioAt(packed, err)
 	}
-	got, tag, err := r.source.Get(metadataKey(platform), nil, out)
+	got, tag, err := r.source.ReadVersioned(metadataKey(platform), nil, out)
 	if closing := out.Close(); err == nil && closing != nil {
 		err = ioAt(packed, closing)
 	}
@@ -772,10 +773,15 @@ func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, erro
 	}
 	when := Absent
 	if draft.tag != nil {
+		// nothing says whether it is still what was read
+		if !draft.tag.Said() {
+			return false, errorf(orbital.CodeInvalidRepository,
+				"the store of %s does not say which version its metadata is, so it cannot be changed without losing what another may write", r)
+		}
 		when = Is(*draft.tag)
 	}
-	_, written, err := r.store.Put(metadataKey(platform), packed, when)
-	return written, err
+	wrote, err := r.store.WriteIf(metadataKey(platform), packed, when)
+	return wrote == Written, err
 }
 
 func (r *Repository) busy(platform orbital.Platform) error {
@@ -903,8 +909,8 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 			key := packageKey(pkg.id, platform)
 			// one that was listed is not about to be deleted: any other is
 			// written again, which makes it new
-			size, found, err := r.store.Size(key)
-			if err == nil && !(hasID(had, pkg.id) && found && size == pkg.size) {
+			size, err := r.store.Size(key)
+			if err == nil && !(hasID(had, pkg.id) && size == (Size{State: SizeKnown, Bytes: pkg.size})) {
 				err = r.store.Write(key, pkg.path)
 			}
 			if err != nil {

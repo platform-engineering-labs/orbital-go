@@ -60,6 +60,41 @@ func Is(tag Tag) When { return When{is: tag} }
 // what implements a [Store].
 func TagOf(when When) Tag { return when.is }
 
+// Said reports whether the tag says a version. A store that does not say
+// which version an object is gives "".
+func (t Tag) Said() bool { return t != "" }
+
+// Wrote is what writing an object on a condition did.
+type Wrote int
+
+const (
+	// Conflict is that the condition did not hold, and nothing was written.
+	Conflict Wrote = iota
+	// Written is that the condition held, and the object was written.
+	Written
+)
+
+// SizeState is whether an object is there, and whether its size is known.
+type SizeState int
+
+const (
+	// SizeMissing is that there is no object under the key.
+	SizeMissing SizeState = iota
+	// SizeKnown is that the object is there, and Bytes is its size, which
+	// may be none.
+	SizeKnown
+	// SizeUnknown is that the object is there, and the store does not say
+	// how big it is.
+	SizeUnknown
+)
+
+// Size is the size of an object.
+type Size struct {
+	State SizeState
+	// Bytes is the size, where State is SizeKnown.
+	Bytes uint64
+}
+
 // Object is an object as a listing has it.
 type Object struct {
 	Key  string
@@ -73,13 +108,17 @@ type Source interface {
 	// Read writes the object under key to to, and reports whether there is
 	// one.
 	Read(key string, to io.Writer) (bool, error)
-	// Get writes the object under key to to, and says which version it is.
-	// With known, an object that is that version is not read. This is for
-	// an object that changes: metadata.
-	Get(key string, known *Tag, to io.Writer) (Got, Tag, error)
-	// Size returns the size of the object under key, and whether there is
-	// one.
-	Size(key string) (uint64, bool, error)
+	// ReadVersioned writes the object under key to to, and says which
+	// version it is. With known, an object that is that version is not
+	// read. This is for an object that changes: metadata. An archive is
+	// read with Read, which does no more than stream it.
+	//
+	// The tag of what was found is "" where the store does not say which
+	// version it is: see [Tag.Said]. Such an object is read each time, and
+	// is not written on a condition.
+	ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error)
+	// Size says whether there is an object under key, and its size.
+	Size(key string) (Size, error)
 }
 
 // Store is a store that is read and written.
@@ -87,10 +126,10 @@ type Store interface {
 	Source
 	// Write writes the file at from under key, whatever is there.
 	Write(key, from string) error
-	// Put writes the file at from under key if when holds. It returns the
-	// version it now is, and whether it was written. This is for an object
-	// that changes: metadata.
-	Put(key, from string, when When) (Tag, bool, error)
+	// WriteIf writes the file at from under key if when holds, and says
+	// whether it did. This is for an object that changes: metadata. The
+	// version it then is is not said: whoever wants it reads it.
+	WriteIf(key, from string, when When) (Wrote, error)
 	// Delete deletes the object under key. One that is not there is no
 	// error.
 	Delete(key string) error
@@ -164,7 +203,7 @@ func (s *FsStore) Read(key string, to io.Writer) (bool, error) {
 	return true, nil
 }
 
-func (s *FsStore) Get(key string, known *Tag, to io.Writer) (Got, Tag, error) {
+func (s *FsStore) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error) {
 	path, err := s.path(key)
 	if err != nil {
 		return Missing, "", err
@@ -195,21 +234,21 @@ func (s *FsStore) Get(key string, known *Tag, to io.Writer) (Got, Tag, error) {
 	return Found, tag, nil
 }
 
-func (s *FsStore) Size(key string) (uint64, bool, error) {
+func (s *FsStore) Size(key string) (Size, error) {
 	path, err := s.path(key)
 	if err != nil {
-		return 0, false, err
+		return Size{}, err
 	}
 	info, err := os.Stat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return 0, false, nil
+		return Size{}, nil
 	case err != nil:
-		return 0, false, ioAt(path, err)
+		return Size{}, ioAt(path, err)
 	case !info.Mode().IsRegular():
-		return 0, false, nil
+		return Size{}, nil
 	}
-	return uint64(info.Size()), true, nil
+	return Size{State: SizeKnown, Bytes: uint64(info.Size())}, nil
 }
 
 // place puts a copy of the file at from at path, whole or not at all.
@@ -254,58 +293,49 @@ func (s *FsStore) Write(key, from string) error {
 	return place(from, path)
 }
 
-func (s *FsStore) Put(key, from string, when When) (Tag, bool, error) {
+func (s *FsStore) WriteIf(key, from string, when When) (Wrote, error) {
 	path, err := s.path(key)
 	if err != nil {
-		return "", false, err
+		return Conflict, err
 	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", false, ioAt(dir, err)
+		return Conflict, ioAt(dir, err)
 	}
 	// Held until this returns: the lock is what makes the check and the
 	// write one step.
 	at := filepath.Join(dir, lockName)
 	lock, err := os.OpenFile(at, os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
-		return "", false, ioAt(at, err)
+		return Conflict, ioAt(at, err)
 	}
 	defer lock.Close()
 	if err := lockFile(lock); err != nil {
-		return "", false, ioAt(at, err)
+		return Conflict, ioAt(at, err)
 	}
 
 	held, err := os.Open(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		if !when.absent {
-			return "", false, nil
+			return Conflict, nil
 		}
 	case err != nil:
-		return "", false, ioAt(path, err)
+		return Conflict, ioAt(path, err)
 	default:
 		tag, err := tagOf(held)
 		held.Close()
 		if err != nil {
-			return "", false, ioAt(path, err)
+			return Conflict, ioAt(path, err)
 		}
 		if when.absent || tag != when.is {
-			return "", false, nil
+			return Conflict, nil
 		}
 	}
 	if err := place(from, path); err != nil {
-		return "", false, err
+		return Conflict, err
 	}
-	placed, err := os.Open(path)
-	if err != nil {
-		return "", false, ioAt(path, err)
-	}
-	defer placed.Close()
-	tag, err := tagOf(placed)
-	if err != nil {
-		return "", false, ioAt(path, err)
-	}
-	return tag, true, nil
+	return Written, nil
 }
 
 func (s *FsStore) Delete(key string) error {
@@ -399,7 +429,7 @@ func (s *MemoryStore) Read(key string, to io.Writer) (bool, error) {
 	return true, nil
 }
 
-func (s *MemoryStore) Get(key string, known *Tag, to io.Writer) (Got, Tag, error) {
+func (s *MemoryStore) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error) {
 	if err := checkKey(key); err != nil {
 		return Missing, "", err
 	}
@@ -419,14 +449,17 @@ func (s *MemoryStore) Get(key string, known *Tag, to io.Writer) (Got, Tag, error
 	return Found, tag, nil
 }
 
-func (s *MemoryStore) Size(key string) (uint64, bool, error) {
+func (s *MemoryStore) Size(key string) (Size, error) {
 	if err := checkKey(key); err != nil {
-		return 0, false, err
+		return Size{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	object, ok := s.held[key]
-	return uint64(len(object.bytes)), ok, nil
+	if !ok {
+		return Size{}, nil
+	}
+	return Size{State: SizeKnown, Bytes: uint64(len(object.bytes))}, nil
 }
 
 // store writes an object. The lock is held.
@@ -450,21 +483,22 @@ func (s *MemoryStore) Write(key, from string) error {
 	return nil
 }
 
-func (s *MemoryStore) Put(key, from string, when When) (Tag, bool, error) {
+func (s *MemoryStore) WriteIf(key, from string, when When) (Wrote, error) {
 	if err := checkKey(key); err != nil {
-		return "", false, err
+		return Conflict, err
 	}
 	bytes, err := os.ReadFile(from)
 	if err != nil {
-		return "", false, ioAt(from, err)
+		return Conflict, ioAt(from, err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	object, ok := s.held[key]
 	if ok == when.absent || (ok && memoryTag(object.version) != when.is) {
-		return "", false, nil
+		return Conflict, nil
 	}
-	return s.store(key, bytes), true, nil
+	s.store(key, bytes)
+	return Written, nil
 }
 
 func (s *MemoryStore) Delete(key string) error {

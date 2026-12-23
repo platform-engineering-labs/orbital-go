@@ -221,8 +221,8 @@ func TestARepositoryIsInitialisedBeforeItIsUsed(t *testing.T) {
 	if err := repo.Init(); err != nil {
 		t.Fatal(err)
 	}
-	if size, found, _ := bare.Size(repository.Marker); !found || size != 0 {
-		t.Errorf("the marker: %d %v", size, found)
+	if size, _ := bare.Size(repository.Marker); size != (repository.Size{State: repository.SizeKnown, Bytes: 0}) {
+		t.Errorf("the marker: %+v", size)
 	}
 	if _, err := repo.Publish([]string{built}, stable, 0); err != nil {
 		t.Fatal(err)
@@ -266,14 +266,14 @@ type between struct {
 	then func()
 }
 
-func (b *between) Put(key, from string, when repository.When) (repository.Tag, bool, error) {
-	tag, written, err := b.MemoryStore.Put(key, from, when)
-	if err == nil && written && b.then != nil {
+func (b *between) WriteIf(key, from string, when repository.When) (repository.Wrote, error) {
+	written, err := b.MemoryStore.WriteIf(key, from, when)
+	if err == nil && written == repository.Written && b.then != nil {
 		then := b.then
 		b.then = nil
 		then()
 	}
-	return tag, written, err
+	return written, err
 }
 
 func TestABuildThatIsPublishedAgainWhileItIsRemovedKeepsItsArchive(t *testing.T) {
@@ -689,12 +689,12 @@ type raced struct {
 	other func(left int)
 }
 
-func (r *raced) Put(key, from string, when repository.When) (repository.Tag, bool, error) {
+func (r *raced) WriteIf(key, from string, when repository.When) (repository.Wrote, error) {
 	if r.races > 0 {
 		r.races--
 		r.other(r.races)
 	}
-	return r.MemoryStore.Put(key, from, when)
+	return r.MemoryStore.WriteIf(key, from, when)
 }
 
 func TestAPublisherThatLosesARaceDoesItsWorkOver(t *testing.T) {
@@ -735,7 +735,7 @@ func aStore(t *testing.T, store repository.Store) {
 	}
 	get := func(key string, known *repository.Tag) (repository.Got, repository.Tag, string) {
 		var out bytes.Buffer
-		got, tag, err := store.Get(key, known, &out)
+		got, tag, err := store.ReadVersioned(key, known, &out)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -744,7 +744,7 @@ func aStore(t *testing.T, store repository.Store) {
 	if got, _, _ := get("a/one", nil); got != repository.Missing {
 		t.Error("an object that is not there")
 	}
-	if _, found, _ := store.Size("a/one"); found {
+	if size, _ := store.Size("a/one"); size.State != repository.SizeMissing {
 		t.Error("the size of an object that is not there")
 	}
 	store.Delete("a/one")
@@ -767,17 +767,22 @@ func aStore(t *testing.T, store repository.Store) {
 	if got, _, contents := get("a/one", &first); got != repository.Unchanged || contents != "" {
 		t.Errorf("get what is known: %v %q", got, contents)
 	}
-	if size, found, _ := store.Size("a/one"); !found || size != 5 {
+	if size, _ := store.Size("a/one"); size != (repository.Size{State: repository.SizeKnown, Bytes: 5}) {
 		t.Errorf("size: %d", size)
 	}
 
 	// written only if it is absent, or as it was read
 	put := func(key, contents string, when repository.When) (repository.Tag, bool) {
-		tag, written, err := store.Put(key, file(contents), when)
+		wrote, err := store.WriteIf(key, file(contents), when)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return tag, written
+		if wrote != repository.Written {
+			return "", false
+		}
+		// which version it then is is read, and not said by the write
+		_, tag, _ := get(key, nil)
+		return tag, true
 	}
 	if _, written := put("a/one", "second", repository.Absent); written {
 		t.Error("written over")
@@ -819,7 +824,7 @@ func aStore(t *testing.T, store repository.Store) {
 		t.Error("deleted, and there")
 	}
 	for _, key := range []string{"", "/a", "a//b", "a/../b", "a/.", `a\b`} {
-		if _, _, err := store.Size(key); code(err) != "io" {
+		if _, err := store.Size(key); code(err) != "io" {
 			t.Errorf("%q: %v", key, err)
 		}
 	}
@@ -885,4 +890,37 @@ func TestPublishersInADirectoryAtOnceLoseNothing(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "repos", "a.example", "typo")); err == nil {
 		t.Error("it was written to")
 	}
+}
+
+// unversioned is a store that does not say which version an object is.
+type unversioned struct{ *repository.MemoryStore }
+
+func (u unversioned) ReadVersioned(key string, _ *repository.Tag, to io.Writer) (repository.Got, repository.Tag, error) {
+	got, _, err := u.MemoryStore.ReadVersioned(key, nil, to)
+	return got, "", err
+}
+
+func TestMetadataWhoseVersionIsNotSaidIsReadEachTimeAndNotChanged(t *testing.T) {
+	w := newWorld(t)
+	w.publish("linux-arm64", 0, stable, "app@1.0.0")
+	repo := repositoryIn(unversioned{w.store})
+
+	// read, it is fetched each time: nothing says it is as it was
+	kept := filepath.Join(w.dir, "cache", "unversioned.db")
+	if err := os.MkdirAll(filepath.Dir(kept), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		refreshed := must[*repository.PlatformRefresh](t)(repo.Refresh(platformOf("linux-arm64"), kept, w.trust, policy()))
+		if refreshed.State != repository.RefreshChanged {
+			t.Errorf("%v", refreshed.State)
+		}
+	}
+	// and it is not changed, since nothing would say that another had
+	// changed it in between
+	_, err := repo.Publish([]string{w.build("app@2.0.0", "linux-arm64")}, stable, 0)
+	equal(t, "changed", []string{code(err)}, []string{"invalid-repository"})
+	equal(t, "read", w.read("linux-arm64", "stable"), []string{"app@1.0.0 stable"})
+	// a platform that has no metadata yet is written: there is none to lose
+	must[[]repository.Published](t)(repo.Publish([]string{w.build("app@1.0.0", "darwin-arm64")}, stable, 0))
 }

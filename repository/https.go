@@ -158,11 +158,11 @@ func (s *HTTPSource) ask(method, key string, known *Tag) (*http.Response, error)
 }
 
 func (s *HTTPSource) Read(key string, to io.Writer) (bool, error) {
-	got, _, err := s.Get(key, nil, to)
+	got, _, err := s.ReadVersioned(key, nil, to)
 	return got != Missing, err
 }
 
-func (s *HTTPSource) Get(key string, known *Tag, to io.Writer) (Got, Tag, error) {
+func (s *HTTPSource) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error) {
 	response, err := s.ask(http.MethodGet, key, known)
 	if err != nil || response == nil {
 		return Missing, "", err
@@ -180,16 +180,18 @@ func (s *HTTPSource) Get(key string, known *Tag, to io.Writer) (Got, Tag, error)
 	return Found, tag, nil
 }
 
-func (s *HTTPSource) Size(key string) (uint64, bool, error) {
+func (s *HTTPSource) Size(key string) (Size, error) {
 	response, err := s.ask(http.MethodHead, key, nil)
 	if err != nil || response == nil {
-		return 0, false, err
+		return Size{}, err
 	}
 	response.Body.Close()
-	// An object that is there and whose size is not said is taken to be
-	// empty, so that it is at least known to be there.
-	size, _ := strconv.ParseUint(response.Header.Get("Content-Length"), 10, 64)
-	return size, true, nil
+	size, err := strconv.ParseUint(response.Header.Get("Content-Length"), 10, 64)
+	if err != nil {
+		// it is there, and how big it is is not said
+		return Size{State: SizeUnknown}, nil
+	}
+	return Size{State: SizeKnown, Bytes: size}, nil
 }
 
 var _ Source = (*HTTPSource)(nil)

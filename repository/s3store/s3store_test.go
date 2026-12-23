@@ -92,24 +92,29 @@ func TestAStoreInABucket(t *testing.T) {
 	}
 	get := func(key string, known *repository.Tag) (repository.Got, repository.Tag, []byte) {
 		var out bytes.Buffer
-		got, tag, err := store.Get(key, known, &out)
+		got, tag, err := store.ReadVersioned(key, known, &out)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return got, tag, out.Bytes()
 	}
 	put := func(key, contents string, when repository.When) (repository.Tag, bool) {
-		tag, written, err := store.Put(key, file([]byte(contents)), when)
+		wrote, err := store.WriteIf(key, file([]byte(contents)), when)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return tag, written
+		if wrote != repository.Written {
+			return "", false
+		}
+		// which version it then is is read, and not said by the write
+		_, tag, _ := get(key, nil)
+		return tag, true
 	}
 
 	if got, _, _ := get("a/one", nil); got != repository.Missing {
 		t.Error("an object that is not there")
 	}
-	if _, found, _ := store.Size("a/one"); found {
+	if size, _ := store.Size("a/one"); size.State != repository.SizeMissing {
 		t.Error("the size of an object that is not there")
 	}
 	if err := store.Delete("a/one"); err != nil {
@@ -122,7 +127,7 @@ func TestAStoreInABucket(t *testing.T) {
 	if found, _ := store.Read("a/one", &plain); !found || plain.String() != "first" {
 		t.Errorf("read: %q", plain.String())
 	}
-	if size, found, _ := store.Size("a/one"); !found || size != 5 {
+	if size, _ := store.Size("a/one"); size != (repository.Size{State: repository.SizeKnown, Bytes: 5}) {
 		t.Errorf("size: %d", size)
 	}
 	got, first, contents := get("a/one", nil)
@@ -314,8 +319,8 @@ func TestWithoutCredentialsABucketIsReadAsAnybodyMayAndNotWritten(t *testing.T) 
 	path := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(path, []byte("contents"), 0o644)
 	// what the bucket does not let anybody read is, to anybody, not there
-	if _, found, err := store.Size(".ops"); found || err != nil {
-		t.Errorf("size: %v %v", found, err)
+	if size, err := store.Size(".ops"); size.State != repository.SizeMissing || err != nil {
+		t.Errorf("size: %+v %v", size, err)
 	}
 	if found, err := store.Read("a/one", &bytes.Buffer{}); found || err != nil {
 		t.Errorf("read: %v %v", found, err)
@@ -324,7 +329,7 @@ func TestWithoutCredentialsABucketIsReadAsAnybodyMayAndNotWritten(t *testing.T) 
 	if err := store.Write("a/one", path); code(err) != "access-denied" {
 		t.Errorf("write: %v", err)
 	}
-	if _, _, err := store.Put("a/one", path, repository.Absent); code(err) != "access-denied" {
+	if _, err := store.WriteIf("a/one", path, repository.Absent); code(err) != "access-denied" {
 		t.Errorf("put: %v", err)
 	}
 	if err := store.Delete("a/one"); code(err) != "access-denied" {

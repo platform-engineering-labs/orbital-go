@@ -457,11 +457,11 @@ func written(operations []tree.Operation) []string {
 func sizeOf(t *testing.T, o *outside, pkg, on string) uint64 {
 	t.Helper()
 	name, version, _ := strings.Cut(pkg, "@")
-	size, there, err := o.stores["a.example/main"].Size(on + "/" + name + "@" + version + "_" + built + "-" + on + ".opkg")
-	if err != nil || !there {
-		t.Fatalf("%v %v", there, err)
+	size, err := o.stores["a.example/main"].Size(on + "/" + name + "@" + version + "_" + built + "-" + on + ".opkg")
+	if err != nil || size.State != repository.SizeKnown {
+		t.Fatalf("%+v %v", size, err)
 	}
-	return size
+	return size.Bytes
 }
 
 func installedOf(t *testing.T, opened *tree.Tree) []string {

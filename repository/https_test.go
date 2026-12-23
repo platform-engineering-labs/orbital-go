@@ -47,7 +47,7 @@ func serve(t *testing.T, store *repository.MemoryStore, rules rules) string {
 			known = &tag
 		}
 		var body bytes.Buffer
-		got, tag, _ := store.Get(key, known, &body)
+		got, tag, _ := store.ReadVersioned(key, known, &body)
 		if !rules.noTags && got != repository.Missing {
 			w.Header().Set("ETag", `"`+string(tag)+`"`)
 		}
@@ -91,38 +91,38 @@ func TestObjectsAreReadOverHTTPAndOnlyWhenTheyHaveChanged(t *testing.T) {
 	if found, _ := source.Read("a/none", &out); found {
 		t.Error("read what is not there")
 	}
-	if size, found, _ := source.Size(".ops"); !found || size != 0 {
-		t.Errorf("the marker: %d %v", size, found)
+	if size, _ := source.Size(".ops"); size != (repository.Size{State: repository.SizeKnown, Bytes: 0}) {
+		t.Errorf("the marker: %+v", size)
 	}
-	if size, found, _ := source.Size("a/big"); !found || size != 3<<20 {
-		t.Errorf("a large object's size: %d", size)
+	if size, _ := source.Size("a/big"); size != (repository.Size{State: repository.SizeKnown, Bytes: 3 << 20}) {
+		t.Errorf("a large object's size: %+v", size)
 	}
-	if _, found, _ := source.Size("a/none"); found {
+	if size, _ := source.Size("a/none"); size.State != repository.SizeMissing {
 		t.Error("the size of what is not there")
 	}
 
 	out.Reset()
-	got, tag, err := source.Get("linux-arm64/metadata.db.zst", nil, &out)
+	got, tag, err := source.ReadVersioned("linux-arm64/metadata.db.zst", nil, &out)
 	if got != repository.Found || err != nil || out.String() != "first" {
 		t.Fatalf("get: %v %v", got, err)
 	}
 	out.Reset()
-	if got, _, _ := source.Get("linux-arm64/metadata.db.zst", &tag, &out); got != repository.Unchanged || out.Len() != 0 {
+	if got, _, _ := source.ReadVersioned("linux-arm64/metadata.db.zst", &tag, &out); got != repository.Unchanged || out.Len() != 0 {
 		t.Errorf("get what is known: %v", got)
 	}
 	path := filepath.Join(t.TempDir(), "second")
 	os.WriteFile(path, []byte("second"), 0o644)
 	store.Write("linux-arm64/metadata.db.zst", path)
-	if got, newer, _ := source.Get("linux-arm64/metadata.db.zst", &tag, &out); got != repository.Found || newer == tag || out.String() != "second" {
+	if got, newer, _ := source.ReadVersioned("linux-arm64/metadata.db.zst", &tag, &out); got != repository.Found || newer == tag || out.String() != "second" {
 		t.Errorf("get what has changed: %v %q", got, out.String())
 	}
-	if got, _, _ := source.Get("a/none", &tag, &out); got != repository.Missing {
+	if got, _, _ := source.ReadVersioned("a/none", &tag, &out); got != repository.Missing {
 		t.Errorf("get what is not there: %v", got)
 	}
 
 	// a server without tags is read each time
 	untagged := must[*repository.HTTPSource](t)(repository.NewHTTPSource(serve(t, store, rules{noTags: true}), repository.HTTPAuth{}))
-	if got, tag, _ := untagged.Get("linux-arm64/metadata.db.zst", nil, &out); got != repository.Found || tag != "" {
+	if got, tag, _ := untagged.ReadVersioned("linux-arm64/metadata.db.zst", nil, &out); got != repository.Found || tag != "" {
 		t.Errorf("no tag: %v %q", got, tag)
 	}
 }
