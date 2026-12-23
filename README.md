@@ -49,6 +49,13 @@ pel, err := opened.Repository(name)
 listed, err := pel.Contents(engine.All)
 ```
 
+What reaches outside a tree is three things, `tree.TrustLookup`, `tree.Backends` and
+`tree.Fetcher`, and a program may give its own of any one and keep the standard ones of the
+rest: `tree.Provided{TrustLookup: mine, Backends: online, Fetcher: online}`. A store is handed
+keys that were checked once, `repository.ObjectKey`, and a listing takes a
+`repository.Prefix`. A repository is changed through `repository.Operations`, which is the
+repository in a store unless what opens the stores is a `tree.Operator` and says otherwise.
+
 The model, `archive`, `solve` and `repository` are Go alone, and `repository` keeps metadata
 with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
 carries AWS's client. Pkl is used in one place, the package `schema`, which has the Pkl modules and evaluates a file
