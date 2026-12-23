@@ -169,8 +169,11 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	if err != nil {
 		return nil, err
 	}
-	// what the tree is to have is looked at before anything is made, or
-	// destroyed to make room
+	// what the tree is to be and to have is looked at before anything is
+	// made, or destroyed to make room
+	if _, err := tree.NewConfig(config.Platform); err != nil {
+		return nil, err
+	}
 	listed := map[repository.RepositoryName]bool{}
 	for _, entry := range o.ManagedRepositories {
 		if err := entry.Validate(); err != nil {
@@ -182,6 +185,10 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 		listed[entry.Repository()] = true
 	}
 	if o.Force && tree.IsTree(root) {
+		// as whoever the tree that is there is to be changed by
+		if err := o.switchUser(root); err != nil {
+			return nil, err
+		}
 		there, err := tree.Open(context.Background(), root, tree.Writable)
 		if err != nil {
 			return nil, err
@@ -211,6 +218,33 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	return o.orbital(opened), nil
 }
 
+// switchUser switches user, where that was asked for and the tree at root is
+// another user's: root on a user's tree becomes that user, and a user on a
+// tree that root owns runs the program again under sudo, which does not
+// return.
+func (o Open) switchUser(root string) error {
+	if !o.SwitchUser || !tree.IsTree(root) {
+		return nil
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		return ioAt(root, err)
+	}
+	owner := info.Sys().(*syscall.Stat_t).Uid
+	switch {
+	case os.Geteuid() == 0:
+		if _, err := tree.BecomeOwner(root); err != nil {
+			return err
+		}
+	case owner == 0:
+		if o.Logger != nil {
+			o.Logger.Info("the tree is root's: running again under sudo", "tree", root)
+		}
+		return o.runAgain(root)
+	}
+	return nil
+}
+
 // Open opens the tree.
 //
 // Where the tree is opened to be changed and switching user was asked for,
@@ -231,22 +265,9 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 	if o.Writable {
 		access = tree.Writable
 	}
-	if o.Writable && o.SwitchUser && tree.IsTree(root) {
-		info, err := os.Stat(root)
-		if err != nil {
-			return nil, ioAt(root, err)
-		}
-		owner := info.Sys().(*syscall.Stat_t).Uid
-		switch {
-		case os.Geteuid() == 0:
-			if _, err := tree.BecomeOwner(root); err != nil {
-				return nil, err
-			}
-		case owner == 0:
-			if o.Logger != nil {
-				o.Logger.Info("the tree is root's: running again under sudo", "tree", root)
-			}
-			return nil, o.runAgain(root)
+	if o.Writable {
+		if err := o.switchUser(root); err != nil {
+			return nil, err
 		}
 	}
 	opened, err := tree.Open(ctx, root, access)

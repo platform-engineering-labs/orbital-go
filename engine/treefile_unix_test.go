@@ -1189,3 +1189,20 @@ func TestWhatIsKeptInTheCacheIsReadByEverybody(t *testing.T) {
 		t.Errorf("%v, %d files", err, seen)
 	}
 }
+
+func TestATreeThatIsThereIsNotDestroyedForOneThatCannotBeMade(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	config := linuxTree(t)
+	mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(root)}.Init(config)).Close()
+
+	// a configuration that was changed to what no tree is for
+	every := config
+	every.Platform = orbital.Platform{OS: orbital.OSAll, Arch: orbital.ArchAll}
+	if _, err := (engine.Open{Which: engine.At(root), Force: true}).Init(every); codeOf(err) != "invalid-platform" {
+		t.Fatalf("%v", err)
+	}
+	// what was there is there still
+	if !tree.IsTree(root) {
+		t.Error("the tree was destroyed")
+	}
+}
