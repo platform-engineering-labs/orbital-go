@@ -9,6 +9,7 @@
 package solve
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -116,6 +117,33 @@ func (p *Pool) priority(name orbital.PackageName, version orbital.Version) uint3
 		return versions[index].priority
 	}
 	return math.MaxUint32
+}
+
+// Names returns the names the pool has packages of, in order.
+func (p *Pool) Names() []orbital.PackageName {
+	names := make([]orbital.PackageName, 0, len(p.packages))
+	for name := range p.packages {
+		names = append(names, name)
+	}
+	slices.SortFunc(names, func(a, b orbital.PackageName) int {
+		return cmp.Or(cmp.Compare(a.Publisher.String(), b.Publisher.String()), cmp.Compare(a.Name.String(), b.Name.String()))
+	})
+	return names
+}
+
+// Candidates returns the packages the pool has of a name, the best first as
+// the policy [Updated] has it: one of a repository that comes first, and of
+// those of one repository a newer version.
+func (p *Pool) Candidates(name orbital.PackageName) []*orbital.Header {
+	found := slices.Clone(p.packages[name])
+	slices.SortStableFunc(found, func(a, b offered) int {
+		return cmp.Or(cmp.Compare(a.priority, b.priority), b.header.Version.Compare(a.header.Version))
+	})
+	headers := make([]*orbital.Header, len(found))
+	for index, one := range found {
+		headers[index] = one.header
+	}
+	return headers
 }
 
 // Get returns the header the pool has for id, or nil.

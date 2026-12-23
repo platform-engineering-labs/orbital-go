@@ -637,3 +637,91 @@ func TestATransactionThatDidNotFinishIsTakenUpAgain(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func versionsOf(headers []*orbital.Header) []string {
+	versions := []string{}
+	for _, header := range headers {
+		versions = append(versions, short(header.Version))
+	}
+	return versions
+}
+
+func TestHowANameStandsIsRead(t *testing.T) {
+	o, opened := world(t, tree.SecurityDefault)
+
+	// nothing is installed: there is what there is to install
+	lib := mustGet[*engine.PackageStatus](t)(engine.Status(opened, nameOf(t, "lib")))
+	if lib.Installed != nil || lib.Update != nil {
+		t.Errorf("%+v", lib)
+	}
+	expect(t, "candidates", versionsOf(lib.Candidates), "1.0.0")
+	var names []string
+	for _, one := range mustGet[[]engine.PackageStatus](t)(engine.Available(opened)) {
+		names = append(names, one.Name.String())
+	}
+	expect(t, "names", names, "a.example/app", "a.example/lib", "a.example/tool")
+	if id, _ := mustGet[*orbital.Header](t)(engine.Info(opened, nameOf(t, "tool"))).ID(); id != idOf(t, "tool@1.0.0") {
+		t.Errorf("%v", id)
+	}
+	if _, err := engine.Status(opened, nameOf(t, "nothing")); codeOf(err) != "no-such-package" {
+		t.Errorf("%v", err)
+	}
+	if _, err := engine.Info(opened, nameOf(t, "nothing")); codeOf(err) != "no-such-package" {
+		t.Errorf("%v", err)
+	}
+	if _, err := engine.Contents(opened, nameOf(t, "lib")); codeOf(err) != "not-installed" {
+		t.Errorf("%v", err)
+	}
+
+	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "app")}))
+	mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, proposal, refreshNow))
+	o.publish("a.example", "lib@2.0.0", "linux-arm64")
+	mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+
+	// what is installed, the candidates from the newest, and the update
+	lib = mustGet[*engine.PackageStatus](t)(engine.Status(opened, nameOf(t, "lib")))
+	if id, _ := lib.Installed.Header.ID(); id != idOf(t, "lib@1.0.0") || lib.Installed.Requested || lib.Installed.Frozen {
+		t.Errorf("%+v", lib.Installed)
+	}
+	expect(t, "candidates", versionsOf(lib.Candidates), "2.0.0", "1.0.0")
+	if lib.Update == nil || *lib.Update != idOf(t, "lib@2.0.0") {
+		t.Errorf("%v", lib.Update)
+	}
+	app := mustGet[*engine.PackageStatus](t)(engine.Status(opened, nameOf(t, "app")))
+	if !app.Installed.Requested || app.Update != nil {
+		t.Errorf("%+v", app)
+	}
+	if id, _ := mustGet[*orbital.Header](t)(engine.Info(opened, nameOf(t, "lib"))).ID(); id != idOf(t, "lib@1.0.0") {
+		t.Errorf("%v", id)
+	}
+	var paths []string
+	for _, action := range mustGet[*orbital.Manifest](t)(engine.Contents(opened, nameOf(t, "app"))).Contents() {
+		if path, ok := orbital.PathOf(action); ok {
+			paths = append(paths, path.String())
+		}
+	}
+	expect(t, "paths", paths, "bin/app")
+
+	// a frozen package stays as it is, and has no update
+	state := mustGet[*tree.State](t)(opened.State())
+	if _, err := state.SetFrozen(nameOf(t, "lib"), true); err != nil {
+		t.Fatal(err)
+	}
+	state.Close()
+	lib = mustGet[*engine.PackageStatus](t)(engine.Status(opened, nameOf(t, "lib")))
+	if !lib.Installed.Frozen || lib.Update != nil {
+		t.Errorf("%+v", lib)
+	}
+
+	// and all of it is read from a tree that was opened to read
+	root := opened.Root()
+	opened.Close()
+	read := mustGet[*tree.Tree](t)(tree.Open(t.Context(), root, tree.ReadOnly))
+	defer read.Close()
+	if all := mustGet[[]engine.PackageStatus](t)(engine.Available(read)); len(all) != 3 {
+		t.Errorf("%d names", len(all))
+	}
+	if _, err := engine.Propose(read, []solve.Job{installJob(t, "tool")}); err != nil {
+		t.Error(err)
+	}
+}
