@@ -59,6 +59,8 @@ type Tree struct {
 	root   string
 	config Config
 	access Access
+	// progress is what listens to what is done to the tree, or nil.
+	progress Progress
 	// lock is held for as long as the tree is open to be changed.
 	lock *os.File
 }

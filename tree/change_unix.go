@@ -141,10 +141,13 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 	if err != nil {
 		return err
 	}
-	for index, operation := range transaction.Operations {
+	of := len(transaction.Operations)
+	for index := range transaction.Operations {
+		operation := &transaction.Operations[index]
 		if operation.Done {
 			continue
 		}
+		t.Report(Event{Kind: EventDoing, Operation: operation, Place: index + 1, Of: of})
 		name := operation.Package.Name
 		apart := []orbital.PackageName{name}
 		installed, err := state.Get(name)
@@ -163,6 +166,7 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 			if err := state.Complete(id, index, nil); err != nil {
 				return err
 			}
+			t.Report(Event{Kind: EventDone, Operation: operation, Place: index + 1, Of: of})
 			continue
 		}
 		manifest, contents, err := packages.Package(operation.Package)
@@ -190,6 +194,7 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 		if err := state.Complete(id, index, manifest); err != nil {
 			return err
 		}
+		t.Report(Event{Kind: EventDone, Operation: operation, Place: index + 1, Of: of})
 	}
 	return state.Finish(id)
 }

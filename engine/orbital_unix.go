@@ -76,6 +76,10 @@ type Open struct {
 	// Chooser is who chooses when a name without a publisher is more than
 	// one package, or nil.
 	Chooser Chooser
+	// Progress is what listens to what is done to the tree: a refresh,
+	// getting packages, and a transaction. It only hears, and cannot stop
+	// any of it. Nil is nothing.
+	Progress tree.Progress
 	// Clock is what the time is, where it is not the machine's.
 	Clock func() time.Time
 }
@@ -128,6 +132,7 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 	if clock == nil {
 		clock = time.Now
 	}
+	opened.SetProgress(o.Progress)
 	return &Orbital{tree: opened, remote: o.Remote, chooser: o.Chooser, clock: clock}
 }
 

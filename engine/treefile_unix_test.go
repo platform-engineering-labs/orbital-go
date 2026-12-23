@@ -3,6 +3,7 @@
 package engine_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -146,4 +147,82 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	expect(t, "proposed", written(proposal.Operations), "-tool@1.0.0", "-app@1.0.0", "-lib@1.0.0")
 	mustGet[*tree.TransactionID](t)(opened.Apply(proposal))
 	expect(t, "installed", installedOf(t, opened.Tree()))
+}
+
+// heard is what was said of what was done, each event as a line.
+type heard struct{ lines []string }
+
+func (h *heard) Event(event tree.Event) {
+	shortID := func(id orbital.ID) string { return id.Name.Name.String() + "@" + short(id.Version) }
+	line := string(event.Kind)
+	switch event.Kind {
+	case tree.EventRefreshing:
+		line += " " + event.Repository
+	case tree.EventRefreshed:
+		how := "ok"
+		if event.Refreshed.Err != nil {
+			how = codeOf(event.Refreshed.Err)
+		}
+		line += " " + event.Refreshed.Repository + " " + how
+	case tree.EventCached, tree.EventVerified:
+		line += " " + shortID(event.ID)
+	case tree.EventFetching:
+		how := "some"
+		switch event.Fetched {
+		case 0:
+			how = "none"
+		case event.Size:
+			how = "all"
+		}
+		line += " " + shortID(event.ID) + " " + how
+	case tree.EventDoing, tree.EventDone:
+		line += fmt.Sprintf(" %s %d/%d", written([]tree.Operation{*event.Operation})[0], event.Place, event.Of)
+	}
+	h.lines = append(h.lines, line)
+}
+
+func (h *heard) take() []string {
+	lines := h.lines
+	h.lines = nil
+	return lines
+}
+
+func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	listening := &heard{}
+	file := treefileOf(t, "", "app")
+	opening := engine.Open{
+		Which: engine.At(root), Remote: publisherOnly(t), Progress: listening,
+		Clock: func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(opening.WithTreefile(t.Context(), file))
+	defer opened.Close()
+	expect(t, "heard", listening.take())
+
+	// a refresh, the packages fetched, and the transaction
+	mustGet[*tree.TransactionID](t)(opened.ApplyTreefile(file))
+	expect(t, "heard", listening.take(),
+		"refreshing a.example/main", "refreshed a.example/main ok",
+		"fetching lib@1.0.0 none", "fetching lib@1.0.0 all", "verified lib@1.0.0",
+		"fetching app@1.0.0 none", "fetching app@1.0.0 all", "verified app@1.0.0",
+		"doing +lib@1.0.0 1/2", "done +lib@1.0.0 1/2", "doing +app@1.0.0! 2/2", "done +app@1.0.0! 2/2")
+
+	// what is removed, and then what is in the cache already
+	lib := requestOf(t, "lib")
+	mustGet[*tree.TransactionID](t)(opened.Remove(true, lib))
+	expect(t, "heard", listening.take(),
+		"doing -app@1.0.0! 1/2", "done -app@1.0.0! 1/2", "doing -lib@1.0.0 2/2", "done -lib@1.0.0 2/2")
+	mustGet[*tree.TransactionID](t)(opened.Install(lib))
+	expect(t, "heard", listening.take(), "cached lib@1.0.0", "doing +lib@1.0.0! 1/1", "done +lib@1.0.0! 1/1")
+
+	// a repository that cannot be refreshed is said too
+	other := entryOf(t, "b.example")
+	other.Priority = 1
+	if err := opened.AddRepository(other); err != nil {
+		t.Fatal(err)
+	}
+	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	expect(t, "heard", listening.take(),
+		"refreshing a.example/main", "refreshed a.example/main ok",
+		"refreshing b.example/main", "refreshed b.example/main trust-lookup")
 }

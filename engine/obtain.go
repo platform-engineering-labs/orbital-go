@@ -6,6 +6,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -171,6 +172,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 			continue
 		}
 		if against.check(path, id) == nil {
+			t.Report(tree.Event{Kind: tree.EventCached, ID: id})
 			return &Obtained{ID: id, Path: path}, nil
 		}
 		if err := discard(path); err != nil {
@@ -195,7 +197,9 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 			if err != nil {
 				return nil, err
 			}
-			path, err := repository.New(source, publisher, entry.Address.Name).Fetch(*listed, dir)
+			counted := &counted{Source: source, tree: t, id: id, size: listed.Size}
+			t.Report(tree.Event{Kind: tree.EventFetching, ID: id, Size: listed.Size})
+			path, err := repository.New(counted, publisher, entry.Address.Name).Fetch(*listed, dir)
 			if err != nil {
 				return nil, err
 			}
@@ -205,6 +209,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 				}
 				return nil, err
 			}
+			t.Report(tree.Event{Kind: tree.EventVerified, ID: id})
 			return &Obtained{ID: id, Path: path, Fetched: true}, nil
 		}
 	}
@@ -223,4 +228,37 @@ func listedIn(kept string, id orbital.ID) (*repository.Entry, error) {
 	}
 	defer metadata.Close()
 	return metadata.Get(id)
+}
+
+// saidEvery is how many bytes come between one saying of how a fetch stands
+// and the next.
+const saidEvery = 64 * 1024
+
+// counted is a repository's store, with what is read of a package said as
+// it comes.
+type counted struct {
+	repository.Source
+	tree *tree.Tree
+	id   orbital.ID
+	size uint64
+}
+
+func (c *counted) Read(key string, to io.Writer) (bool, error) {
+	return c.Source.Read(key, &counting{to: to, of: c})
+}
+
+type counting struct {
+	to            io.Writer
+	of            *counted
+	fetched, said uint64
+}
+
+func (c *counting) Write(bytes []byte) (int, error) {
+	written, err := c.to.Write(bytes)
+	c.fetched += uint64(written)
+	if c.fetched-c.said >= saidEvery || (c.fetched == c.of.size && c.said != c.fetched) {
+		c.said = c.fetched
+		c.of.tree.Report(tree.Event{Kind: tree.EventFetching, ID: c.of.id, Fetched: c.fetched, Size: c.of.size})
+	}
+	return written, err
 }

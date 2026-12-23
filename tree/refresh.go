@@ -266,6 +266,7 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 		}
 		publisher := entry.Address.Publisher
 		one := Refreshed{Repository: entry.Repository()}
+		t.Report(Event{Kind: EventRefreshing, Repository: one.Repository})
 		trust := trusts[publisher]
 		if trust == nil {
 			trust, one.Err = t.trustOf(state, remote, publisher, now)
@@ -274,6 +275,7 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 			one.Platforms, trust, one.Err = t.refreshOne(state, remote, entry, trust, policy)
 			trusts[publisher] = trust
 		}
+		t.Report(Event{Kind: EventRefreshed, Repository: one.Repository, Refreshed: &one})
 		all = append(all, one)
 	}
 	return all, nil
