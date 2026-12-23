@@ -440,7 +440,19 @@ func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
 			}
 		}
 	}
-	mustGet[[]repository.Changed](t)(main.Yank(id))
+	// what changes it is done to the platforms that are said, and one that
+	// does not have the package has nothing to yank
+	intel := mustGet[orbital.Platform](t)(orbital.ParsePlatform("linux-x8664"))
+	if _, err := main.On(intel).Yank(id); codeOf(err) != "no-such-package" {
+		t.Errorf("%v", err)
+	}
+	if yanked := mustGet[[]repository.Changed](t)(main.On(linux).Yank(id)); len(yanked) != 1 {
+		t.Errorf("%+v", yanked)
+	}
+	// the trust the tree has of the publisher is read through it
+	if held := mustGet[*tree.Snapshot](t)(opened.Snapshot(entryOf(t, "a.example").Address.Publisher)); held == nil {
+		t.Error("there is no snapshot")
+	}
 	if all := contents(main, engine.All); len(all) != 4 {
 		t.Errorf("%q", all)
 	}

@@ -100,6 +100,16 @@ func NewManifest(header *Header, actions []Action) (*Manifest, error) {
 // manifest.
 func (m *Manifest) Header() *Header { return m.header.clone() }
 
+// ID returns the id of the build this is the manifest of. A manifest is made
+// of a header that has one.
+func (m *Manifest) ID() ID {
+	id, err := m.header.ID()
+	if err != nil {
+		panic("a manifest is made of a header with a build time: " + err.Error())
+	}
+	return id
+}
+
 // Actions returns every action, in the order they are written. They are
 // copies: changing one does not change the manifest.
 func (m *Manifest) Actions() []Action {

@@ -169,7 +169,7 @@ func TestBuildTimeVectors(t *testing.T) {
 }
 
 func TestPlatformVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/platforms.json", 40, kindName, func(t *testing.T, c kindCase) {
+	vectortest.Run(t, "testdata/vectors/platforms.json", 42, kindName, func(t *testing.T, c kindCase) {
 		var value fmt.Stringer
 		var err error
 		switch c.Kind {

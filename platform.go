@@ -2,6 +2,7 @@ package orbital
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -139,8 +140,16 @@ func (p Platform) RunsOn(host Platform) bool {
 	return (p.OS == OSAll || p.OS == host.OS) && (p.Arch == ArchAll || p.Arch == host.Arch)
 }
 
-// Accepts returns the platforms whose packages run on this host, most
-// specific first: os-arch, os-all, all-all.
-func (p Platform) Accepts() [3]Platform {
-	return [3]Platform{p, {p.OS, ArchAll}, {OSAll, ArchAll}}
+// Accepts returns the platforms whose packages run where this one's do, most
+// specific first and each once: os-arch, os-all, all-all for a machine's
+// platform, os-all, all-all for one of every architecture, and all-all alone
+// for that.
+func (p Platform) Accepts() []Platform {
+	accepted := []Platform{p}
+	for _, wider := range []Platform{{p.OS, ArchAll}, {OSAll, ArchAll}} {
+		if !slices.Contains(accepted, wider) {
+			accepted = append(accepted, wider)
+		}
+	}
+	return accepted
 }

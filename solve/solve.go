@@ -131,7 +131,7 @@ func (p *Pool) Prefer(header *orbital.Header) (bool, error) {
 	return true, nil
 }
 
-func sliceOf(platforms [3]orbital.Platform) []orbital.Platform { return platforms[:] }
+func sliceOf(platforms []orbital.Platform) []orbital.Platform { return platforms }
 
 // priority returns the priority the pool has for a package, and the last of
 // all for one it does not have.

@@ -143,6 +143,27 @@ type TrustedRepository struct {
 	remote tree.Remote
 	entry  tree.TrustEntry
 	now    time.Time
+	// platforms is the platforms what changes it is done to, where they
+	// were said: nil is every platform.
+	platforms []orbital.Platform
+}
+
+// On returns the same repository, with what changes it done to platforms
+// only, and not to every platform that has what the change is about:
+// yanking, the channels of a package, pruning and repairing.
+func (r *TrustedRepository) On(platforms ...orbital.Platform) *TrustedRepository {
+	on := *r
+	on.platforms = append([]orbital.Platform{}, platforms...)
+	return &on
+}
+
+// Pruning returns the same repository, pruned to count versions and not to
+// as many as its entry says, when it is published to and when it is pruned.
+// 0 is to prune nothing.
+func (r *TrustedRepository) Pruning(count uint32) *TrustedRepository {
+	pruning := *r
+	pruning.entry.Prune = count
+	return &pruning
 }
 
 // trustedRepository returns the repository name of the tree's trust list. It
@@ -281,7 +302,7 @@ func (r *TrustedRepository) changed(what string, id orbital.ID, change func(repo
 // Yank yanks a package from it, for every platform that has it.
 func (r *TrustedRepository) Yank(id orbital.ID) ([]repository.Changed, error) {
 	return r.changed("yanked a package", id, func(opened repository.Operations) ([]repository.Changed, error) {
-		return opened.Yank(id, nil)
+		return opened.Yank(id, r.platforms)
 	})
 }
 
@@ -289,7 +310,7 @@ func (r *TrustedRepository) Yank(id orbital.ID) ([]repository.Changed, error) {
 // has it.
 func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
 	return r.changed("put a package in a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
-		return opened.AddToChannel(id, channel, nil)
+		return opened.AddToChannel(id, channel, r.platforms)
 	})
 }
 
@@ -297,7 +318,7 @@ func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Chann
 // that has it. One that is taken from its last channel is removed.
 func (r *TrustedRepository) RemoveFromChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
 	return r.changed("took a package from a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
-		return opened.RemoveFromChannel(id, channel, nil)
+		return opened.RemoveFromChannel(id, channel, r.platforms)
 	})
 }
 
@@ -307,7 +328,7 @@ func (r *TrustedRepository) Prune() ([]repository.Changed, error) {
 	if err != nil {
 		return nil, err
 	}
-	return opened.Prune(r.entry.Prune, nil)
+	return opened.Prune(r.entry.Prune, r.platforms)
 }
 
 // Check compares a platform's archives with its metadata, and changes
@@ -327,7 +348,7 @@ func (r *TrustedRepository) Repair() ([]repository.Changed, error) {
 	if err != nil {
 		return nil, err
 	}
-	return opened.Repair(nil)
+	return opened.Repair(r.platforms)
 }
 
 // GC deletes the archives of a platform that nothing lists and that were

@@ -604,6 +604,17 @@ func (o *Orbital) Abandon(id tree.TransactionID) error { return o.tree.Abandon(i
 // Installed returns what is installed, in the order of the names.
 func (o *Orbital) Installed() ([]solve.Installed, error) { return installedIn(o.tree) }
 
+// Snapshot returns the trust snapshot the tree has for a publisher, or nil,
+// and whether it has run out: see [tree.Tree.Snapshot]. Nothing is looked up.
+func (o *Orbital) Snapshot(publisher opki.Domain) (*tree.Snapshot, error) {
+	return o.tree.Snapshot(publisher, o.clock())
+}
+
+// SetConfig writes the tree's configuration again, as config: see
+// [tree.Tree.SetConfig]. The platform is what a tree is for, and is not
+// changed.
+func (o *Orbital) SetConfig(config tree.Config) error { return o.tree.SetConfig(config) }
+
 // Available returns how every name stands.
 func (o *Orbital) Available() ([]PackageStatus, error) { return Available(o.tree) }
 

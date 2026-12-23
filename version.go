@@ -185,6 +185,16 @@ func (v Version) Compare(other Version) int {
 	return v.BuildTime.Compare(other.BuildTime)
 }
 
+// Release returns the release this is a build of: the same, without the
+// build time.
+func (v Version) Release() Version {
+	v.BuildTime = BuildTime{}
+	return v
+}
+
+// IsBuild reports whether this says which build it is: it has a build time.
+func (v Version) IsBuild() bool { return !v.BuildTime.IsZero() }
+
 // SameRelease reports whether two versions are the same release.
 func (v Version) SameRelease(other Version) bool { return v.CompareRelease(other) == 0 }
 
@@ -264,6 +274,32 @@ func BuildTimeFromUnix(seconds int64) (BuildTime, bool) {
 	}
 	return NewBuildTime(int(year), int(month), int(day), int(inDay/3_600), int(inDay%3_600/60), int(inDay%60))
 }
+
+// Year returns the year, from 0 to 9999.
+func (t BuildTime) Year() int { return int(t.year) }
+
+// Month returns the month, from 1.
+func (t BuildTime) Month() int { return int(t.month) }
+
+// Day returns the day of the month, from 1.
+func (t BuildTime) Day() int { return int(t.day) }
+
+// Hour returns the hour.
+func (t BuildTime) Hour() int { return int(t.hour) }
+
+// Minute returns the minute.
+func (t BuildTime) Minute() int { return int(t.minute) }
+
+// Second returns the second.
+func (t BuildTime) Second() int { return int(t.second) }
+
+// Time returns the build time as a moment, in UTC.
+func (t BuildTime) Time() time.Time {
+	return time.Date(t.Year(), time.Month(t.month), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.UTC)
+}
+
+// Unix returns the count of seconds since 1970-01-01T00:00:00Z.
+func (t BuildTime) Unix() int64 { return t.Time().Unix() }
 
 // BuildTimeOf returns the build time for a moment, dropping any fraction of a
 // second. It reports false outside the years 0 to 9999.

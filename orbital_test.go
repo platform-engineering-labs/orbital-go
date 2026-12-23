@@ -222,3 +222,30 @@ func Example() {
 	// EQ false
 	// true false
 }
+
+func TestAVersionIsReadInParts(t *testing.T) {
+	built, ok := orbital.NewBuildTime(2026, 12, 21, 9, 30, 0)
+	if !ok {
+		t.Fatal("not a build time")
+	}
+	release := orbital.Version{Major: 1, Minor: 2, Patch: 3, PreRelease: "rc.1"}
+	build := release
+	build.BuildTime = built
+	if release.IsBuild() || !build.IsBuild() || build.Release() != release {
+		t.Errorf("%v %v", release, build)
+	}
+	// a build time is read in parts, and is the same time as a count of
+	// seconds and as a moment
+	if built.Year() != 2026 || built.Month() != 12 || built.Day() != 21 || built.Hour() != 9 || built.Minute() != 30 || built.Second() != 0 {
+		t.Errorf("%v", built)
+	}
+	for _, seconds := range []int64{0, 951_782_400, 1_798_018_200, 253_402_300_799, -62_167_219_200} {
+		at, ok := orbital.BuildTimeFromUnix(seconds)
+		if !ok || at.Unix() != seconds {
+			t.Errorf("%d: %v %d", seconds, at, at.Unix())
+		}
+	}
+	if again, ok := orbital.BuildTimeOf(built.Time()); !ok || again != built {
+		t.Errorf("%v", again)
+	}
+}

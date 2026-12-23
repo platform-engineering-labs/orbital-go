@@ -42,5 +42,7 @@
 {"name":"runs-no-such-host","kind":"runs","text":"darwin-all","host":"darwin-x8664","expect":{"result":"invalid-platform"}},
 {"name":"accepts-linux-arm64","kind":"accepts","text":"linux-arm64","expect":{"result":"ok","text":"linux-arm64 linux-all all-all"}},
 {"name":"accepts-darwin-arm64","kind":"accepts","text":"darwin-arm64","expect":{"result":"ok","text":"darwin-arm64 darwin-all all-all"}},
+{"name":"accepts-every-architecture","kind":"accepts","text":"linux-all","expect":{"result":"ok","text":"linux-all all-all"}},
+{"name":"accepts-everything","kind":"accepts","text":"all-all","expect":{"result":"ok","text":"all-all"}},
 {"name":"accepts-no-such-host","kind":"accepts","text":"darwin-x8664","expect":{"result":"invalid-platform"}}
 ]
