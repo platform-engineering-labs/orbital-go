@@ -622,9 +622,20 @@ func (m *Metadata) forget(id orbital.ID) error {
 
 // all returns every package, checked, in order: by name, as text, and then
 // from the oldest version to the newest.
-func (m *Metadata) all() ([]Entry, error) {
+func (m *Metadata) all() ([]Entry, error) { return m.read(nil) }
+
+// read returns the packages the file has, in order, or with only, the one of
+// that name and version: read by the index there is of them, and no other
+// row looked at.
+func (m *Metadata) read(only *orbital.ID) ([]Entry, error) {
+	which, ofWhich, wanted := "", "", []any{}
+	if only != nil {
+		which = " WHERE name = ?1 AND version = ?2"
+		ofWhich = " WHERE package IN (SELECT id FROM package WHERE name = ?1 AND version = ?2)"
+		wanted = []any{only.Name.Name.String(), only.Version.String()}
+	}
 	channels := map[int64][]Channel{}
-	rows, err := m.db.Query("SELECT package, channel FROM channel")
+	rows, err := m.db.Query("SELECT package, channel FROM channel"+ofWhich, wanted...)
 	if err != nil {
 		return nil, dbError(err)
 	}
@@ -647,7 +658,7 @@ func (m *Metadata) all() ([]Entry, error) {
 		return nil, dbError(err)
 	}
 
-	rows, err = m.db.Query("SELECT id, name, version, header, signatures, size FROM package")
+	rows, err = m.db.Query("SELECT id, name, version, header, signatures, size FROM package"+which, wanted...)
 	if err != nil {
 		return nil, dbError(err)
 	}
@@ -742,17 +753,11 @@ func (m *Metadata) Get(id orbital.ID) (*Entry, error) {
 	if id.Name.Publisher != m.publisher {
 		return nil, nil
 	}
-	all, err := m.all()
-	if err != nil {
+	found, err := m.read(&id)
+	if err != nil || len(found) == 0 {
 		return nil, err
 	}
-	for index := range all {
-		header := all[index].Header
-		if header.Name == id.Name.Name && header.Version.Compare(id.Version) == 0 {
-			return &all[index], nil
-		}
-	}
-	return nil, nil
+	return &found[0], nil
 }
 
 // Yanked returns the packages that were yanked, in order: by name, as text,

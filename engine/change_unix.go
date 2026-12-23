@@ -226,7 +226,7 @@ func (c *Catalog) with(brought []Brought) error {
 func cached(t *tree.Tree, id orbital.ID) string {
 	dir := t.ArchiveDir(id.Name.Publisher)
 	for _, platform := range t.Config().Platform.Accepts() {
-		path := filepath.Join(dir, id.Name.Name.String()+"@"+id.Version.String()+"-"+platform.String()+".opkg")
+		path := filepath.Join(dir, id.ArchiveName(platform))
 		if isFile(path) {
 			return path
 		}

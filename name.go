@@ -158,3 +158,17 @@ func ParseID(text string) (ID, error) {
 }
 
 func (id ID) String() string { return id.Name.String() + "@" + id.Version.String() }
+
+// ArchiveName returns the name of the build's archive for platform:
+// formae@1.2.3_20261221T093000Z-darwin-arm64.opkg. It is what the archive is
+// called wherever it is kept: in a repository, in a tree's cache and where
+// it is built.
+func (id ID) ArchiveName(platform Platform) string {
+	return ArchiveName(id.Name.Name, id.Version, platform)
+}
+
+// ArchiveName returns the name of the archive of a version of a package for
+// a platform. This is the one place it is spelled.
+func ArchiveName(name Name, version Version, platform Platform) string {
+	return name.String() + "@" + version.String() + "-" + platform.String() + ".opkg"
+}

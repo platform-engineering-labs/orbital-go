@@ -2,7 +2,6 @@ package repository
 
 import (
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -65,7 +64,7 @@ func MetadataKey(platform orbital.Platform) ObjectKey {
 
 // ArchiveKey returns the key of a package's archive, for a platform.
 func ArchiveKey(id orbital.ID, platform orbital.Platform) ObjectKey {
-	return ObjectKey{fmt.Sprintf("%s/%s@%s-%s-%s.opkg", platform, id.Name.Name, id.Version, platform.OS, platform.Arch)}
+	return ObjectKey{platform.String() + "/" + id.ArchiveName(platform)}
 }
 
 // Prefix is what a listing is asked for: how the keys it gives begin. It is

@@ -161,7 +161,7 @@ func (t *Tree) kept() (map[string]bool, error) {
 			// is kept.
 			id := operation.Package
 			for _, platform := range accepts {
-				file := id.Name.Name.String() + "@" + id.Version.String() + "-" + platform.String() + ".opkg"
+				file := id.ArchiveName(platform)
 				kept[archiveKey(id.Name.Publisher, file)] = true
 			}
 		}

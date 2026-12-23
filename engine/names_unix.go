@@ -107,15 +107,33 @@ func noSuchRequest(request orbital.Reference) error {
 // as [Resolve], but looked for among what is installed alone, and
 // [orbital.CodeNotInstalled] where nothing of the name is.
 func ResolveInstalled(t *tree.Tree, request orbital.Reference, chooser Chooser) (orbital.PackageName, error) {
+	return (&held{tree: t}).resolve(request, chooser)
+}
+
+// held is what is installed in a tree, read the first time a name has to be
+// looked for among it and not again: so that a change that names several
+// packages reads the tree once.
+type held struct {
+	tree      *tree.Tree
+	read      bool
+	installed []solve.Installed
+}
+
+// resolve returns the installed package a name names: see [ResolveInstalled].
+func (h *held) resolve(request orbital.Reference, chooser Chooser) (orbital.PackageName, error) {
+	// one that says its publisher needs nothing read
 	if !request.Publisher.IsZero() {
 		return orbital.PackageName{Publisher: request.Publisher, Name: request.Name}, nil
 	}
-	installed, err := installedIn(t)
-	if err != nil {
-		return orbital.PackageName{}, err
+	if !h.read {
+		installed, err := installedIn(h.tree)
+		if err != nil {
+			return orbital.PackageName{}, err
+		}
+		h.installed, h.read = installed, true
 	}
 	var found []orbital.PackageName
-	for _, one := range installed {
+	for _, one := range h.installed {
 		if one.Header.Name == request.Name {
 			found = append(found, one.Header.PackageName())
 		}
@@ -161,8 +179,9 @@ func InstallJobsIn(catalog *Catalog, requests []orbital.Request, chooser Chooser
 // RemoveJobs returns the jobs that remove the packages names name, in order.
 func RemoveJobs(t *tree.Tree, names []orbital.Reference, dependents Dependents, chooser Chooser) ([]solve.Job, error) {
 	var jobs []solve.Job
+	installed := &held{tree: t}
 	for _, named := range names {
-		name, err := ResolveInstalled(t, named, chooser)
+		name, err := installed.resolve(named, chooser)
 		if err != nil {
 			return nil, err
 		}
@@ -178,8 +197,9 @@ func UpdateJobs(t *tree.Tree, names []orbital.Reference, chooser Chooser) ([]sol
 		return []solve.Job{solve.Upgrade()}, nil
 	}
 	var jobs []solve.Job
+	installed := &held{tree: t}
 	for _, named := range names {
-		name, err := ResolveInstalled(t, named, chooser)
+		name, err := installed.resolve(named, chooser)
 		if err != nil {
 			return nil, err
 		}

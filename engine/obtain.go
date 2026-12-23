@@ -213,7 +213,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 	publisher := id.Name.Publisher
 	dir := t.ArchiveDir(publisher)
 	for _, platform := range accepts {
-		path := filepath.Join(dir, id.Name.Name.String()+"@"+id.Version.String()+"-"+platform.String()+".opkg")
+		path := filepath.Join(dir, id.ArchiveName(platform))
 		if !isFile(path) {
 			continue
 		}

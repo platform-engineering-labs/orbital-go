@@ -342,7 +342,13 @@ func (s *FsStore) Delete(named ObjectKey) error {
 func (s *FsStore) List(under Prefix) ([]Object, error) {
 	prefix := under.String()
 	objects := []Object{}
-	err := filepath.WalkDir(s.root, func(path string, entry fs.DirEntry, err error) error {
+	// only the directory the prefix is in is walked, and not the whole of
+	// the store
+	within := ""
+	if cut := strings.LastIndex(prefix, "/"); cut >= 0 {
+		within = prefix[:cut]
+	}
+	err := filepath.WalkDir(filepath.Join(s.root, filepath.FromSlash(within)), func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return nil

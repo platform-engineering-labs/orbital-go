@@ -662,19 +662,24 @@ func (o *Orbital) frozen(frozen bool, requests []orbital.Reference) ([]bool, err
 		return nil, err
 	}
 	var changed []bool
-	for _, request := range requests {
-		name, err := ResolveInstalled(o.tree, request, o.chooser)
-		if err != nil {
-			return nil, err
-		}
-		err = o.state(func(state *tree.State) error {
+	// what is installed is read once, and the state opened once
+	installed := &held{tree: o.tree}
+	err := o.state(func(state *tree.State) error {
+		for _, request := range requests {
+			name, err := installed.resolve(request, o.chooser)
+			if err != nil {
+				return err
+			}
 			was, err := state.SetFrozen(name, frozen)
+			if err != nil {
+				return err
+			}
 			changed = append(changed, was)
-			return err
-		})
-		if err != nil {
-			return nil, err
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return changed, nil
 }

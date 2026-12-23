@@ -60,7 +60,7 @@ const (
 // FileName returns the name of a package's archive:
 // formae@1.2.3_20261221T093000Z-darwin-arm64.opkg.
 func FileName(header *orbital.Header) string {
-	return fmt.Sprintf("%s@%s-%s-%s.opkg", header.Name, header.Version, header.OS, header.Arch)
+	return orbital.ArchiveName(header.Name, header.Version, header.Platform())
 }
 
 func fail(code orbital.Code, format string, args ...any) error {
