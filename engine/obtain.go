@@ -126,6 +126,22 @@ func isFile(path string) bool {
 // an archive's contents does, for what was fetched; and as the remote and
 // reading a repository do.
 func Obtain(t *tree.Tree, remote tree.Remote, ids []orbital.ID, now time.Time) ([]Obtained, error) {
+	return ObtainWith(t, remote, ids, nil, now)
+}
+
+// ObtainWith is [Obtain], with packages that were given as files: files says
+// where the archive of each is.
+//
+// One of these is not looked for in the cache or in a repository. Its
+// archive is verified as one that was fetched is, and then copied into the
+// tree's cache, where it is kept as any package's is. One that does not
+// verify is an error, and the file that was given is left as it is.
+//
+// Its publisher need have no repository in the trust list: the trust is
+// looked up, and kept, as for any publisher.
+func ObtainWith(
+	t *tree.Tree, remote tree.Remote, ids []orbital.ID, files map[orbital.ID]string, now time.Time,
+) ([]Obtained, error) {
 	if t.Access() != tree.Writable {
 		return nil, errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.Root())
 	}
@@ -152,6 +168,14 @@ func Obtain(t *tree.Tree, remote tree.Remote, ids []orbital.ID, now time.Time) (
 			}
 			against = &verifying{tree: t, remote: remote, trust: trust, policy: policy}
 			trusts[publisher] = against
+		}
+		if given, isFile := files[id]; isFile {
+			got, err := keep(t, given, id, against)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, *got)
+			continue
 		}
 		got, err := obtainOne(t, remote, entries, accepts[:], id, against)
 		if err != nil {
@@ -261,4 +285,49 @@ func (c *counting) Write(bytes []byte) (int, error) {
 		c.of.tree.Report(tree.Event{Kind: tree.EventFetching, ID: c.of.id, Fetched: c.fetched, Size: c.of.size})
 	}
 	return written, err
+}
+
+// keep verifies the archive of a package that was given as a file, and
+// copies it into the tree's cache.
+func keep(t *tree.Tree, given string, id orbital.ID, against *verifying) (*Obtained, error) {
+	if err := against.check(given, id); err != nil {
+		return nil, err
+	}
+	from, err := os.Open(given)
+	if err != nil {
+		return nil, ioAt(given, err)
+	}
+	defer from.Close()
+	info, err := from.Stat()
+	if err != nil {
+		return nil, ioAt(given, err)
+	}
+	opened, err := archive.Open(from, info.Size())
+	if err != nil {
+		return nil, err
+	}
+	dir := t.ArchiveDir(id.Name.Publisher)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, ioAt(dir, err)
+	}
+	path := filepath.Join(dir, archive.FileName(opened.Manifest().Header()))
+	staged, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return nil, ioAt(dir, err)
+	}
+	defer os.Remove(staged.Name())
+	if _, err = from.Seek(0, io.SeekStart); err == nil {
+		_, err = io.Copy(staged, from)
+	}
+	if closing := staged.Close(); err == nil {
+		err = closing
+	}
+	if err == nil {
+		err = os.Rename(staged.Name(), path)
+	}
+	if err != nil {
+		return nil, ioAt(path, err)
+	}
+	t.Report(tree.Event{Kind: tree.EventVerified, ID: id})
+	return &Obtained{ID: id, Path: path}, nil
 }

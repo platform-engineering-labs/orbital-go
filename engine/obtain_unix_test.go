@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -59,6 +60,21 @@ type outside struct {
 	chains []string
 	// reached is the repositories whose stores were asked for, in order.
 	reached []string
+	// at is the files there are at URLs.
+	at map[string]string
+}
+
+func (o *outside) Fetch(url string, to io.Writer) error {
+	path, there := o.at[url]
+	if !there {
+		return &orbital.Error{Code: orbital.CodeNoSuchPackage, Message: "there is no package at " + url}
+	}
+	bytes, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	_, err = to.Write(bytes)
+	return err
 }
 
 func newOutside(t testing.TB) *outside {

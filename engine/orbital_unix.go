@@ -381,10 +381,49 @@ type Orbital struct {
 	remote  tree.Remote
 	chooser Chooser
 	clock   func() time.Time
+	// fetched is where packages that were given by a URL are fetched to, or
+	// "". It goes when this is closed.
+	fetched string
 }
 
 // Close closes the tree.
-func (o *Orbital) Close() error { return o.tree.Close() }
+func (o *Orbital) Close() error {
+	if o.fetched != "" {
+		os.RemoveAll(o.fetched)
+		o.fetched = ""
+	}
+	return o.tree.Close()
+}
+
+// Bring brings the package that given is, where what was asked for is a
+// file and not a name: see [IsFile] and [Bring]. One at a URL is fetched,
+// and kept until this is closed.
+func (o *Orbital) Bring(given string) (*Brought, error) {
+	if o.fetched == "" {
+		dir, err := os.MkdirTemp("", "orbital-*")
+		if err != nil {
+			return nil, ioAt(os.TempDir(), err)
+		}
+		o.fetched = dir
+	}
+	return Bring(o.remote, given, o.fetched)
+}
+
+// ProposeInstallWith proposes installing what requests ask for and the
+// packages that were given as files: see [ProposeWith].
+func (o *Orbital) ProposeInstallWith(brought []Brought, requests ...orbital.Request) (*Proposal, error) {
+	jobs, err := InstallJobs(o.tree, requests, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return ProposeWith(o.tree, jobs, brought)
+}
+
+// InstallWith installs what requests ask for and the packages that were
+// given as files: proposed, and applied.
+func (o *Orbital) InstallWith(brought []Brought, requests ...orbital.Request) (*tree.TransactionID, error) {
+	return o.do(o.ProposeInstallWith(brought, requests...))
+}
 
 // Tree returns the tree.
 func (o *Orbital) Tree() *tree.Tree { return o.tree }

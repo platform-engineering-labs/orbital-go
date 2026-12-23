@@ -3,6 +3,7 @@ package tree_test
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -42,6 +43,11 @@ type outside struct {
 	// chains is the publishers a signer's certificates were looked up of, in
 	// order.
 	chains []string
+}
+
+// Fetch has nothing: no package is given by a URL here.
+func (o *outside) Fetch(url string, _ io.Writer) error {
+	return &orbital.Error{Code: orbital.CodeNoSuchPackage, Message: "there is no package at " + url}
 }
 
 func newOutside(t testing.TB) *outside {

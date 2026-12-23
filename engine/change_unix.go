@@ -44,6 +44,9 @@ type Proposal struct {
 	// when its name is one of these, and as not when it is not.
 	Asked   []orbital.PackageName
 	Exactly bool
+	// Files is the packages it installs that were given as files, and where
+	// the archive of each is. They are not fetched.
+	Files map[orbital.ID]string
 }
 
 // IsEmpty reports whether there is nothing to install or remove.
@@ -99,10 +102,24 @@ func installedIn(t *tree.Tree) ([]solve.Installed, error) {
 // the trust list is the priority of its packages.
 //
 // Nothing is refreshed: the pool is of what the last refresh brought.
-func Pool(t *tree.Tree) (*solve.Pool, error) {
+func Pool(t *tree.Tree) (*solve.Pool, error) { return poolWith(t, nil) }
+
+// poolWith is [Pool], with the packages that were given as files ahead of
+// every repository's.
+func poolWith(t *tree.Tree, brought []Brought) (*solve.Pool, error) {
 	pool, err := solve.NewPool(t.Config().Platform)
 	if err != nil {
 		return nil, err
+	}
+	for _, given := range brought {
+		added, err := pool.Add(given.Header, 0)
+		if err != nil {
+			return nil, err
+		}
+		if !added {
+			return nil, errorf(orbital.CodeInvalidPlatform,
+				"invalid platform %q: the package that was given does not run on what the tree is for", given.Header.Platform())
+		}
 	}
 	entries, err := used(t)
 	if err != nil {
@@ -238,10 +255,31 @@ func neededFirst(headers []*orbital.Header) []*orbital.Header {
 // It fails as [solve.Solve] does, and with [orbital.CodeNoSuchPackage] for a
 // package to install that is neither in the cache nor in a repository's
 // metadata.
-func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) {
-	pool, err := Pool(t)
+func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) { return ProposeWith(t, jobs, nil) }
+
+// ProposeWith is [Propose], with packages that were given as files.
+//
+//   - Each joins what there is to install, ahead of every repository's
+//     packages, so that what it needs is found as for any package.
+//   - Each is asked for: after jobs there is an install job for that very
+//     build of each, in the order given.
+//   - None is fetched. The proposal says where the archive of each is, and
+//     applying it verifies each like any package and keeps it in the tree's
+//     cache.
+//
+// It fails as [Propose] does, and with [orbital.CodeInvalidPlatform] for a
+// file whose package does not run on what the tree is for.
+func ProposeWith(t *tree.Tree, jobs []solve.Job, brought []Brought) (*Proposal, error) {
+	pool, err := poolWith(t, brought)
 	if err != nil {
 		return nil, err
+	}
+	jobs = slices.Clone(jobs)
+	for _, given := range brought {
+		version := given.ID.Version
+		jobs = append(jobs, solve.Install(orbital.Requirement{
+			Name: given.ID.Name, Method: orbital.Depends, Operator: orbital.EXQ, Version: &version,
+		}))
 	}
 	installed, err := installedIn(t)
 	if err != nil {
@@ -253,7 +291,7 @@ func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) {
 	if err != nil {
 		return nil, err
 	}
-	return proposalOf(t, pool, installed, solution, jobs, nil, false)
+	return proposalOf(t, pool, installed, solution, jobs, nil, false, brought)
 }
 
 // afterwards returns the packages a tree has once a solution is done: what
@@ -375,7 +413,7 @@ func ProposeExactly(t *tree.Tree, requirements []orbital.Requirement) (*Proposal
 	for _, name := range going {
 		jobs = append(jobs, solve.Job{Kind: solve.JobRemove, Name: name})
 	}
-	return proposalOf(t, pool, installed, solution, jobs, requirements, true)
+	return proposalOf(t, pool, installed, solution, jobs, requirements, true, nil)
 }
 
 // proposalOf returns the proposal of a solution. With exactly, it is of
@@ -383,7 +421,7 @@ func ProposeExactly(t *tree.Tree, requirements []orbital.Requirement) (*Proposal
 // one of requirements.
 func proposalOf(
 	t *tree.Tree, pool *solve.Pool, installed []solve.Installed, solution *solve.Solution,
-	jobs []solve.Job, requirements []orbital.Requirement, exactly bool,
+	jobs []solve.Job, requirements []orbital.Requirement, exactly bool, brought []Brought,
 ) (*Proposal, error) {
 	wasAsked := map[orbital.PackageName]bool{}
 	for _, one := range installed {
@@ -436,6 +474,16 @@ func proposalOf(
 	if err != nil {
 		return nil, err
 	}
+	// one that was given as a file is not fetched
+	for _, given := range brought {
+		if slices.Contains(ids, given.ID) {
+			if proposal.Files == nil {
+				proposal.Files = map[orbital.ID]string{}
+			}
+			proposal.Files[given.ID] = given.Path
+		}
+	}
+	ids = slices.DeleteFunc(ids, func(id orbital.ID) bool { _, given := proposal.Files[id]; return given })
 	if proposal.Fetch, err = toFetch(t, entries, ids); err != nil {
 		return nil, err
 	}
@@ -609,7 +657,7 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 // transaction.
 func transact(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (tree.TransactionID, error) {
 	id := tree.NewTransactionIDNow()
-	got, err := Obtain(t, remote, installs(proposal.Operations), now)
+	got, err := ObtainWith(t, remote, installs(proposal.Operations), proposal.Files, now)
 	if err != nil {
 		return id, err
 	}

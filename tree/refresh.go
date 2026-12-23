@@ -2,6 +2,7 @@ package tree
 
 import (
 	"errors"
+	"io"
 	"math"
 	"time"
 
@@ -33,6 +34,9 @@ type Remote interface {
 	// Source returns the store that the repository of a trust list entry is
 	// in, to read.
 	Source(entry TrustEntry) (repository.Source, error)
+	// Fetch writes the file at a URL to to: a package that was given by
+	// where it is, and is in no repository.
+	Fetch(url string, to io.Writer) error
 }
 
 // hasChain reports whether a trust has the certificates from a key that

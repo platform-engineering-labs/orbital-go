@@ -226,3 +226,117 @@ func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
 		"refreshing a.example/main", "refreshed a.example/main ok",
 		"refreshing b.example/main", "refreshed b.example/main trust-lookup")
 }
+
+func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
+	remote := publisherOnly(t)
+	// a publisher with no repository in the tree's trust list
+	remote.publisher("c.example")
+	ours, theirs := remote.keys["a.example"], remote.keys["c.example"]
+	extra := remote.build("a.example", "extra@1.0.0", "all-all", ours, "lib")
+	other := remote.build("c.example", "other@1.0.0", "linux-arm64", theirs)
+	mac := remote.build("a.example", "mac@1.0.0", "darwin-arm64", ours)
+	// one that says it is a.example's, and that a.example did not sign
+	forged := remote.build("a.example", "forged@1.0.0", "all-all", theirs)
+	const url = "https://dl.example/builds/other.opkg"
+	remote.at = map[string]string{url: other}
+
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		Repositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:        func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+
+	// what is a file, and what is a name
+	for given, want := range map[string]bool{
+		"./extra.opkg": true, url: true, "file:///tmp/x": true, "a.example/extra": false, "extra@1.0.0": false,
+	} {
+		if engine.IsFile(given) != want {
+			t.Errorf("IsFile(%q) is %v", given, !want)
+		}
+	}
+	bring := func(given string) *engine.Brought {
+		t.Helper()
+		return mustGet[*engine.Brought](t)(opened.Bring(given))
+	}
+
+	// a file joins what there is, and what it needs comes from the
+	// repository
+	given := bring(extra)
+	if given.ID.Name.String() != "a.example/extra" {
+		t.Errorf("%s", given.ID)
+	}
+	proposal := mustGet[*engine.Proposal](t)(opened.ProposeInstallWith([]engine.Brought{*given}, requestOf(t, "tool")))
+	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+extra@1.0.0!", "+tool@1.0.0!")
+	// what was given is not fetched
+	var fetched []string
+	for _, one := range proposal.Fetch {
+		fetched = append(fetched, one.ID.Name.Name.String())
+	}
+	expect(t, "fetched", fetched, "lib", "tool")
+	mustGet[*tree.TransactionID](t)(opened.Apply(proposal))
+	if readIn(opened.Tree(), "bin/extra") != "extra 1.0.0" {
+		t.Error("extra was not installed")
+	}
+	// it is kept in the cache as any package is, so it can be put back
+	removed := mustGet[*tree.TransactionID](t)(opened.Remove(false, requestOf(t, "extra")))
+	if err := os.Remove(extra); err != nil {
+		t.Fatal(err)
+	}
+	back := mustGet[*engine.Proposal](t)(opened.ProposeReversal(*removed))
+	if len(back.Fetch) != 0 {
+		t.Errorf("%v", back.Fetch)
+	}
+	mustGet[*tree.TransactionID](t)(opened.Apply(back))
+	if readIn(opened.Tree(), "bin/extra") == "" {
+		t.Error("extra was not put back")
+	}
+
+	// one at a URL, of a publisher that has no repository in the trust
+	// list: it is fetched, and verified against that publisher's trust
+	given = bring(url)
+	if given.Path == other {
+		t.Error("what is at a URL was not fetched")
+	}
+	mustGet[*tree.TransactionID](t)(opened.InstallWith([]engine.Brought{*given}))
+	if readIn(opened.Tree(), "bin/other") != "other 1.0.0" {
+		t.Error("other was not installed")
+	}
+
+	// a file URL is the file where it is
+	given = bring("file://" + mac)
+	if given.Path != mac {
+		t.Errorf("%s", given.Path)
+	}
+	// and what does not run on what the tree is for is refused
+	if _, err := opened.InstallWith([]engine.Brought{*given}); codeOf(err) != "invalid-platform" {
+		t.Errorf("%v", err)
+	}
+
+	// what its publisher did not sign is not installed, and the file is
+	// left as it is
+	given = bring(forged)
+	if _, err := opened.InstallWith([]engine.Brought{*given}); codeOf(err) != "no-valid-signature" {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Stat(forged); err != nil || readIn(opened.Tree(), "bin/forged") != "" {
+		t.Errorf("%v", err)
+	}
+
+	// what is not there, and what is not a package
+	if _, err := opened.Bring("missing.opkg"); codeOf(err) != "io" {
+		t.Errorf("%v", err)
+	}
+	if _, err := opened.Bring("https://dl.example/none.opkg"); codeOf(err) != "no-such-package" {
+		t.Errorf("%v", err)
+	}
+	junk := filepath.Join(t.TempDir(), "junk.opkg")
+	if err := os.WriteFile(junk, []byte("not a package"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.Bring(junk); codeOf(err) != "invalid-archive" {
+		t.Errorf("%v", err)
+	}
+}
