@@ -86,8 +86,8 @@ type Unverified struct {
 	Why error
 }
 
-// Refreshed is what a refresh gave.
-type Refreshed struct {
+// PlatformRefresh is what a refresh gave.
+type PlatformRefresh struct {
 	State Refresh
 	// Unverified is the packages the repository lists whose headers did not
 	// verify, in order. They are not in the metadata that is kept. It is
@@ -296,7 +296,7 @@ func replace(path string, write func(*os.File) error) error {
 // publisher, opki's trust-expired or trust-too-old if the trust is not
 // fresh, and [orbital.CodeInvalidMetadata] if what is fetched is not this
 // repository's metadata, when what is kept stays as it was.
-func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki.DomainTrust, policy opki.VerifyPolicy) (*Refreshed, error) {
+func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki.DomainTrust, policy opki.VerifyPolicy) (*PlatformRefresh, error) {
 	return r.RefreshCovering(platform, kept, trust, policy, nil)
 }
 
@@ -317,7 +317,7 @@ func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki
 // [orbital.CodeNotOfRepository] if the trust cover returns is of another
 // publisher.
 func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, trust *opki.DomainTrust,
-	policy opki.VerifyPolicy, cover func(signers []opki.KeyID) (*opki.DomainTrust, error)) (*Refreshed, error) {
+	policy opki.VerifyPolicy, cover func(signers []opki.KeyID) (*opki.DomainTrust, error)) (*PlatformRefresh, error) {
 	if trust.Domain != r.publisher {
 		return nil, errorf(orbital.CodeNotOfRepository,
 			"the trust is of %s, and the repository is of %s", trust.Domain, r.publisher)
@@ -369,7 +369,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 	}
 	switch got {
 	case Unchanged:
-		return &Refreshed{State: RefreshUnchanged}, nil
+		return &PlatformRefresh{State: RefreshUnchanged}, nil
 	case Missing:
 		if err := r.require(); err != nil {
 			return nil, err
@@ -379,7 +379,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 				return nil, ioAt(path, err)
 			}
 		}
-		return &Refreshed{State: RefreshAbsent}, nil
+		return &PlatformRefresh{State: RefreshAbsent}, nil
 	}
 
 	fetched, err := os.CreateTemp(dir, ".tmp-*")
@@ -494,7 +494,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 	if err != nil {
 		return nil, err
 	}
-	return &Refreshed{State: RefreshChanged, Unverified: unverified}, nil
+	return &PlatformRefresh{State: RefreshChanged, Unverified: unverified}, nil
 }
 
 // sameEntry reports whether two entries have the same header and

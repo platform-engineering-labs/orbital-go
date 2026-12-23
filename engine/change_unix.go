@@ -29,28 +29,74 @@ type Fetch struct {
 // be done. It is in no database and has no id; applying it makes a
 // transaction.
 type Proposal struct {
-	Jobs   []solve.Job
-	Policy solve.Policy
-	// Reverses is the transaction it reverses, or nil.
-	Reverses *tree.TransactionID
-	// Operations is what would be done, in order.
-	Operations []tree.Operation
-	// Fetch is the packages that would be fetched, in the order they are
-	// installed.
-	Fetch []Fetch
-	// Asked is the names that are asked for, where Exactly: the proposal is
+	jobs       []solve.Job
+	policy     solve.Policy
+	reverses   *tree.TransactionID
+	operations []tree.Operation
+	fetch      []Fetch
+	// asked is the names that are asked for, where exactly: the proposal is
 	// of everything a tree is to have, as one made from a Treefile is. Once
 	// it is applied, a package that is installed is recorded as asked for
 	// when its name is one of these, and as not when it is not.
-	Asked   []orbital.PackageName
-	Exactly bool
-	// Files is the packages it installs that were given as files, and where
+	asked   []orbital.PackageName
+	exactly bool
+	marks   []Marked
+	// files is the packages it installs that were given as files, and where
 	// the archive of each is. They are not fetched.
-	Files map[orbital.ID]string
+	files map[orbital.ID]string
 }
 
-// IsEmpty reports whether there is nothing to install or remove.
-func (p *Proposal) IsEmpty() bool { return len(p.Operations) == 0 }
+// Marked is a package that is installed and stays, and is recorded anew as
+// asked for or as not.
+type Marked struct {
+	Name orbital.PackageName
+	// Requested is whether it is recorded as asked for from here on.
+	Requested bool
+}
+
+// Jobs returns what was asked for, as jobs.
+func (p *Proposal) Jobs() []solve.Job { return p.jobs }
+
+// Policy returns which candidate of a name was best.
+func (p *Proposal) Policy() solve.Policy { return p.policy }
+
+// Reverses returns the transaction it reverses, or nil.
+func (p *Proposal) Reverses() *tree.TransactionID { return p.reverses }
+
+// Operations returns what would be done to packages, in order.
+func (p *Proposal) Operations() []tree.Operation { return p.operations }
+
+// Fetch returns the packages that would be fetched, in the order they are
+// installed.
+func (p *Proposal) Fetch() []Fetch { return p.fetch }
+
+// Marks returns the packages that are installed and stay, and would be
+// recorded anew as asked for or as not, in the order of their names. Only a
+// proposal of everything a tree is to have, as one made from a Treefile is,
+// has any.
+func (p *Proposal) Marks() []Marked { return p.marks }
+
+// IsEmpty reports whether no package would be installed or removed. Such a
+// proposal may still change which packages are recorded as asked for: see
+// [Proposal.IsNoop].
+func (p *Proposal) IsEmpty() bool { return len(p.operations) == 0 }
+
+// IsNoop reports whether applying it would change nothing at all: no package
+// would be installed or removed, and none recorded anew.
+func (p *Proposal) IsNoop() bool { return len(p.operations) == 0 && len(p.marks) == 0 }
+
+// Applied is what applying a proposal did.
+type Applied struct {
+	// Transaction is the transaction that was made, or nil where no package
+	// was installed or removed.
+	Transaction *tree.TransactionID
+	// Marked is the packages that are installed and stayed, and were
+	// recorded anew as asked for or as not, in the order of their names.
+	Marked []Marked
+}
+
+// IsNoop reports whether nothing at all was changed.
+func (a *Applied) IsNoop() bool { return a.Transaction == nil && len(a.Marked) == 0 }
 
 // copies opens the copies of metadata the tree has of a repository, in the
 // order of the platforms the tree takes, and gives each to use.
@@ -435,7 +481,7 @@ func proposalOf(
 		}
 		incoming = append(incoming, header)
 	}
-	proposal := &Proposal{Jobs: jobs, Policy: solve.KeepInstalled, Exactly: exactly}
+	proposal := &Proposal{jobs: jobs, policy: solve.KeepInstalled, exactly: exactly}
 	var ids []orbital.ID
 	for _, header := range neededFirst(incoming) {
 		id, err := header.ID()
@@ -448,7 +494,7 @@ func proposalOf(
 				return job.Kind == solve.JobInstall && solve.Meets(header, job.Requirement)
 			})
 		}
-		proposal.Operations = append(proposal.Operations, tree.InstallOf(id, requested))
+		proposal.operations = append(proposal.operations, tree.InstallOf(id, requested))
 		ids = append(ids, id)
 	}
 	var outgoing []*orbital.Header
@@ -468,7 +514,7 @@ func proposalOf(
 		if err != nil {
 			return nil, err
 		}
-		proposal.Operations = append(proposal.Operations, tree.RemoveOf(id))
+		proposal.operations = append(proposal.operations, tree.RemoveOf(id))
 	}
 	entries, err := used(t)
 	if err != nil {
@@ -477,14 +523,14 @@ func proposalOf(
 	// one that was given as a file is not fetched
 	for _, given := range brought {
 		if slices.Contains(ids, given.ID) {
-			if proposal.Files == nil {
-				proposal.Files = map[orbital.ID]string{}
+			if proposal.files == nil {
+				proposal.files = map[orbital.ID]string{}
 			}
-			proposal.Files[given.ID] = given.Path
+			proposal.files[given.ID] = given.Path
 		}
 	}
-	ids = slices.DeleteFunc(ids, func(id orbital.ID) bool { _, given := proposal.Files[id]; return given })
-	if proposal.Fetch, err = toFetch(t, entries, ids); err != nil {
+	ids = slices.DeleteFunc(ids, func(id orbital.ID) bool { _, given := proposal.files[id]; return given })
+	if proposal.fetch, err = toFetch(t, entries, ids); err != nil {
 		return nil, err
 	}
 	if exactly {
@@ -494,10 +540,21 @@ func proposalOf(
 		}
 		for _, header := range after {
 			if meetsOne(header, requirements) {
-				proposal.Asked = append(proposal.Asked, header.PackageName())
+				proposal.asked = append(proposal.asked, header.PackageName())
 			}
 		}
-		slices.SortFunc(proposal.Asked, compareNames)
+		slices.SortFunc(proposal.asked, compareNames)
+		// what is installed and stays, and would be recorded anew
+		for _, one := range installed {
+			name := one.Header.PackageName()
+			touched := slices.ContainsFunc(proposal.operations, func(operation tree.Operation) bool {
+				return operation.Package.Name == name
+			})
+			if requested := slices.Contains(proposal.asked, name); !touched && one.Requested != requested {
+				proposal.marks = append(proposal.marks, Marked{Name: name, Requested: requested})
+			}
+		}
+		slices.SortFunc(proposal.marks, func(a, b Marked) int { return compareNames(a.Name, b.Name) })
 	}
 	return proposal, nil
 }
@@ -576,8 +633,8 @@ func ProposeReversal(t *tree.Tree, id tree.TransactionID) (*Proposal, error) {
 		return nil, err
 	}
 	return &Proposal{
-		Jobs: reversal.Jobs, Policy: solve.KeepInstalled, Reverses: &id,
-		Operations: reversal.Operations, Fetch: fetch,
+		jobs: reversal.Jobs, policy: solve.KeepInstalled, reverses: &id,
+		operations: reversal.Operations, fetch: fetch,
 	}, nil
 }
 
@@ -617,12 +674,13 @@ func writable(t *tree.Tree) error {
 // the transaction left open: it is taken up again with [Retry], or closed
 // with [tree.Tree.Abandon]. The id of the open transaction is what
 // [tree.State.Unfinished] gives.
-func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (*tree.TransactionID, error) {
+func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (*Applied, error) {
 	if err := writable(t); err != nil {
 		return nil, err
 	}
-	if proposal.IsEmpty() && !proposal.Exactly {
-		return nil, nil
+	applied := &Applied{}
+	if proposal.IsEmpty() && !proposal.exactly {
+		return applied, nil
 	}
 	state, err := t.State()
 	if err != nil {
@@ -637,59 +695,62 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 		return nil, errorf(orbital.CodeUnfinishedTransaction,
 			"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
 	}
-	var done *tree.TransactionID
 	if !proposal.IsEmpty() {
 		id, err := transact(t, remote, proposal, now)
 		if err != nil {
 			return nil, err
 		}
-		done = &id
+		applied.Transaction = &id
 	}
-	if proposal.Exactly {
-		if err := recordAsked(t, proposal.Asked); err != nil {
+	if proposal.exactly {
+		if applied.Marked, err = recordAsked(t, proposal.asked); err != nil {
 			return nil, err
 		}
 	}
-	return done, nil
+	return applied, nil
 }
 
 // transact gets the packages a proposal installs, and begins and does its
 // transaction.
 func transact(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (tree.TransactionID, error) {
 	id := tree.NewTransactionIDNow()
-	got, err := ObtainWith(t, remote, installs(proposal.Operations), proposal.Files, now)
+	got, err := ObtainWith(t, remote, installs(proposal.operations), proposal.files, now)
 	if err != nil {
 		return id, err
 	}
 	archives := NewArchives(got)
 	defer archives.Close()
-	if err := t.Begin(id, proposal.Jobs, proposal.Policy, proposal.Reverses, proposal.Operations, archives); err != nil {
+	if err := t.Begin(id, proposal.jobs, proposal.policy, proposal.reverses, proposal.operations, archives); err != nil {
 		return id, err
 	}
 	return id, t.Resume(id, archives)
 }
 
 // recordAsked records each installed package as asked for when its name is
-// one of asked, and as not when it is not.
-func recordAsked(t *tree.Tree, asked []orbital.PackageName) error {
+// one of asked, and as not when it is not, and returns the ones it recorded
+// anew, in the order of their names.
+func recordAsked(t *tree.Tree, asked []orbital.PackageName) ([]Marked, error) {
 	state, err := t.State()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer state.Close()
 	installed, err := state.Installed()
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var marked []Marked
 	for _, one := range installed {
 		name := one.Header.PackageName()
 		if requested := slices.Contains(asked, name); one.Requested != requested {
 			if _, err := state.SetRequested(name, requested); err != nil {
-				return err
+				return nil, err
 			}
+			marked = append(marked, Marked{Name: name, Requested: requested})
 		}
 	}
-	return nil
+	slices.SortFunc(marked, func(a, b Marked) int { return compareNames(a.Name, b.Name) })
+	return marked, nil
 }
 
 // Retry takes up the open transaction id again: it gets the packages that

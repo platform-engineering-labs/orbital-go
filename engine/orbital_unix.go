@@ -512,7 +512,7 @@ func (o *Orbital) ProposeTreefile(file *Treefile) (*Proposal, error) {
 //
 // A repository that cannot be refreshed does not stop it: what the tree has
 // of it is used, and a package that cannot be had is the error.
-func (o *Orbital) ApplyTreefile(file *Treefile) (*tree.TransactionID, error) {
+func (o *Orbital) ApplyTreefile(file *Treefile) (*Applied, error) {
 	if _, err := o.Refresh(); err != nil {
 		return nil, err
 	}
@@ -521,11 +521,11 @@ func (o *Orbital) ApplyTreefile(file *Treefile) (*tree.TransactionID, error) {
 
 // Apply applies a proposal, and returns the transaction it made, or nil
 // where there was nothing to do.
-func (o *Orbital) Apply(proposal *Proposal) (*tree.TransactionID, error) {
+func (o *Orbital) Apply(proposal *Proposal) (*Applied, error) {
 	return Apply(o.tree, o.remote, proposal, o.clock())
 }
 
-func (o *Orbital) do(proposal *Proposal, err error) (*tree.TransactionID, error) {
+func (o *Orbital) do(proposal *Proposal, err error) (*Applied, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -533,18 +533,18 @@ func (o *Orbital) do(proposal *Proposal, err error) (*tree.TransactionID, error)
 }
 
 // Install installs what requests ask for: proposed, and applied.
-func (o *Orbital) Install(targets ...InstallTarget) (*tree.TransactionID, error) {
+func (o *Orbital) Install(targets ...InstallTarget) (*Applied, error) {
 	return o.do(o.ProposeInstall(targets...))
 }
 
 // Remove removes the packages names name: proposed, and applied.
-func (o *Orbital) Remove(dependents Dependents, names ...orbital.Reference) (*tree.TransactionID, error) {
+func (o *Orbital) Remove(dependents Dependents, names ...orbital.Reference) (*Applied, error) {
 	return o.do(o.ProposeRemove(dependents, names...))
 }
 
 // Update updates the packages names name, or with none, every installed
 // package: proposed, and applied.
-func (o *Orbital) Update(names ...orbital.Reference) (*tree.TransactionID, error) {
+func (o *Orbital) Update(names ...orbital.Reference) (*Applied, error) {
 	return o.do(o.ProposeUpdate(names...))
 }
 
@@ -622,7 +622,7 @@ func (o *Orbital) Contents(request orbital.Reference) (*orbital.Manifest, error)
 }
 
 // Refresh refreshes the tree.
-func (o *Orbital) Refresh() ([]tree.Refreshed, error) { return o.tree.Refresh(o.remote, o.clock()) }
+func (o *Orbital) Refresh() (*tree.RefreshReport, error) { return o.tree.Refresh(o.remote, o.clock()) }
 
 // Freeze freezes the installed packages names name, so that each stays as it
 // is, and returns whether each was changed by this.

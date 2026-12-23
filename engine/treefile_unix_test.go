@@ -56,7 +56,7 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	}
 	apply := func(opened *engine.Orbital, file *engine.Treefile) *tree.TransactionID {
 		t.Helper()
-		return mustGet[*tree.TransactionID](t)(opened.ApplyTreefile(file))
+		return mustGet[*engine.Applied](t)(opened.ApplyTreefile(file)).Transaction
 	}
 
 	// there is no tree, and one is made with what the file says
@@ -87,16 +87,16 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 		t.Errorf("reversible is %d", reversible)
 	}
 	proposal := mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
-	expect(t, "proposed", written(proposal.Operations), "+tool@1.0.0!", "-app@1.0.0")
+	expect(t, "proposed", written(proposal.Operations()), "+tool@1.0.0!", "-app@1.0.0")
 	wantJobs := []solve.Job{installJob(t, "tool"), installJob(t, "lib"), {Kind: solve.JobRemove, Name: nameOf(t, "app")}}
-	if !slices.EqualFunc(proposal.Jobs, wantJobs, func(a, b solve.Job) bool {
+	if !slices.EqualFunc(proposal.Jobs(), wantJobs, func(a, b solve.Job) bool {
 		return a.Kind == b.Kind && a.Name == b.Name && a.Dependents == b.Dependents &&
 			a.Requirement.Name == b.Requirement.Name && a.Requirement.Operator == b.Requirement.Operator
 	}) {
-		t.Errorf("jobs %+v", proposal.Jobs)
+		t.Errorf("jobs %+v", proposal.Jobs())
 	}
 	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
-	second := mustGet[*tree.TransactionID](t)(opened.Apply(proposal))
+	second := mustGet[*engine.Applied](t)(opened.Apply(proposal)).Transaction
 	expect(t, "installed", installedOf(t, opened.Tree()), "lib@1.0.0!", "tool@1.0.0!")
 	if readIn(opened.Tree(), "bin/app") != "" {
 		t.Error("app is still in the tree")
@@ -127,8 +127,8 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	apply(opened, treefileOf(t, "reversible = 2\n", "tool", "lib"))
 	file = treefileOf(t, "reversible = 2\n", "tool", "app")
 	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
-	expect(t, "proposed", written(proposal.Operations), "+app@1.0.0!")
-	mustGet[*tree.TransactionID](t)(opened.Apply(proposal))
+	expect(t, "proposed", written(proposal.Operations()), "+app@1.0.0!")
+	mustGet[*engine.Applied](t)(opened.Apply(proposal))
 	// lib stays, since app needs it, and is no longer asked for
 	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0", "tool@1.0.0!")
 	opened.Close()
@@ -149,8 +149,8 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 		t.Errorf("reversible is %d", reversible)
 	}
 	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(nothing))
-	expect(t, "proposed", written(proposal.Operations), "-tool@1.0.0", "-app@1.0.0", "-lib@1.0.0")
-	mustGet[*tree.TransactionID](t)(opened.Apply(proposal))
+	expect(t, "proposed", written(proposal.Operations()), "-tool@1.0.0", "-app@1.0.0", "-lib@1.0.0")
+	mustGet[*engine.Applied](t)(opened.Apply(proposal))
 	expect(t, "installed", installedOf(t, opened.Tree()))
 }
 
@@ -205,7 +205,7 @@ func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
 	expect(t, "heard", listening.take())
 
 	// a refresh, the packages fetched, and the transaction
-	mustGet[*tree.TransactionID](t)(opened.ApplyTreefile(file))
+	mustGet[*engine.Applied](t)(opened.ApplyTreefile(file))
 	expect(t, "heard", listening.take(),
 		"refreshing a.example/main", "refreshed a.example/main ok",
 		"fetching lib@1.0.0 none", "fetching lib@1.0.0 all", "verified lib@1.0.0",
@@ -214,10 +214,10 @@ func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
 
 	// what is removed, and then what is in the cache already
 	lib := refOf(t, "lib")
-	mustGet[*tree.TransactionID](t)(opened.Remove(engine.RemoveDependents, lib))
+	mustGet[*engine.Applied](t)(opened.Remove(engine.RemoveDependents, lib))
 	expect(t, "heard", listening.take(),
 		"doing -app@1.0.0! 1/2", "done -app@1.0.0! 1/2", "doing -lib@1.0.0 2/2", "done -lib@1.0.0 2/2")
-	mustGet[*tree.TransactionID](t)(opened.Install(engine.Package(requestOf(t, "lib"))))
+	mustGet[*engine.Applied](t)(opened.Install(engine.Package(requestOf(t, "lib"))))
 	expect(t, "heard", listening.take(), "cached lib@1.0.0", "doing +lib@1.0.0! 1/1", "done +lib@1.0.0! 1/1")
 
 	// a repository that cannot be refreshed is said too
@@ -226,7 +226,7 @@ func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
 	if err := opened.AddRepository(other); err != nil {
 		t.Fatal(err)
 	}
-	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
 	expect(t, "heard", listening.take(),
 		"refreshing a.example/main", "refreshed a.example/main ok",
 		"refreshing b.example/main", "refreshed b.example/main trust-lookup")
@@ -252,7 +252,7 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 	}
 	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	defer opened.Close()
-	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
 
 	// what is a file, what is at a URL, and what is a name
 	target := func(text string) engine.InstallTarget {
@@ -279,34 +279,34 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 	// a file is installed with a package that is asked for by name, in one:
 	// it joins what there is, and what it needs comes from the repository
 	proposal := mustGet[*engine.Proposal](t)(opened.ProposeInstall(engine.File(extra), engine.Package(requestOf(t, "tool"))))
-	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+extra@1.0.0!", "+tool@1.0.0!")
+	expect(t, "proposed", written(proposal.Operations()), "+lib@1.0.0", "+extra@1.0.0!", "+tool@1.0.0!")
 	// what was given is not fetched
 	var fetched []string
-	for _, one := range proposal.Fetch {
+	for _, one := range proposal.Fetch() {
 		fetched = append(fetched, one.ID.Name.Name.String())
 	}
 	expect(t, "fetched", fetched, "lib", "tool")
-	mustGet[*tree.TransactionID](t)(opened.Apply(proposal))
+	mustGet[*engine.Applied](t)(opened.Apply(proposal))
 	if readIn(opened.Tree(), "bin/extra") != "extra 1.0.0" {
 		t.Error("extra was not installed")
 	}
 	// it is kept in the cache as any package is, so it can be put back
-	removed := mustGet[*tree.TransactionID](t)(opened.Remove(engine.KeepDependents, refOf(t, "extra")))
+	removed := mustGet[*engine.Applied](t)(opened.Remove(engine.KeepDependents, refOf(t, "extra"))).Transaction
 	if err := os.Remove(extra); err != nil {
 		t.Fatal(err)
 	}
 	back := mustGet[*engine.Proposal](t)(opened.ProposeReversal(*removed))
-	if len(back.Fetch) != 0 {
-		t.Errorf("%v", back.Fetch)
+	if len(back.Fetch()) != 0 {
+		t.Errorf("%v", back.Fetch())
 	}
-	mustGet[*tree.TransactionID](t)(opened.Apply(back))
+	mustGet[*engine.Applied](t)(opened.Apply(back))
 	if readIn(opened.Tree(), "bin/extra") == "" {
 		t.Error("extra was not put back")
 	}
 
 	// one at a URL, of a publisher that has no repository in the trust
 	// list: it is fetched, and verified against that publisher's trust
-	mustGet[*tree.TransactionID](t)(opened.Install(target(url)))
+	mustGet[*engine.Applied](t)(opened.Install(target(url)))
 	if readIn(opened.Tree(), "bin/other") != "other 1.0.0" {
 		t.Error("other was not installed")
 	}
@@ -374,7 +374,7 @@ func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
 	}
 	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	defer opened.Close()
-	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
 
 	// a repository is named by its publisher and its name, and not by its
 	// name alone
@@ -532,8 +532,8 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 		Logger: slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
 	opened := mustGet[*engine.Orbital](t)(open.Init(linuxTree(t)))
-	mustGet[[]tree.Refreshed](t)(opened.Refresh())
-	mustGet[*tree.TransactionID](t)(opened.Install(engine.Package(requestOf(t, "app"))))
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
+	mustGet[*engine.Applied](t)(opened.Install(engine.Package(requestOf(t, "app"))))
 	// something in the tree that no package put there
 	mine := filepath.Join(root, "bin", "mine")
 	if err := os.WriteFile(mine, []byte("mine"), 0o644); err != nil {
@@ -564,8 +564,8 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	}
 
 	// destroyed: what packages put there goes, and what did not stays
-	mustGet[[]tree.Refreshed](t)(opened.Refresh())
-	mustGet[*tree.TransactionID](t)(opened.Install(engine.Package(requestOf(t, "tool"))))
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
+	mustGet[*engine.Applied](t)(opened.Install(engine.Package(requestOf(t, "tool"))))
 	if err := opened.Destroy(); err != nil {
 		t.Fatal(err)
 	}
@@ -716,7 +716,7 @@ func TestATrustListThatIsRefusedChangesNothing(t *testing.T) {
 	making := open
 	making.ManagedRepositories = []tree.TrustEntry{entryOf(t, "a.example")}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
-	mustGet[[]tree.Refreshed](t)(made.Refresh())
+	mustGet[*tree.RefreshReport](t)(made.Refresh())
 	publisher := opki.MustParseDomain("a.example")
 	snapshot := func(opened *engine.Orbital) bool {
 		t.Helper()
@@ -763,7 +763,7 @@ func TestATreefileThatAProgramMadeIsLookedAtBeforeItIsUsed(t *testing.T) {
 	open := engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
 	good := treefileOf(t, "", "app")
 	opened := mustGet[*engine.Orbital](t)(open.WithTreefile(t.Context(), good))
-	mustGet[*tree.TransactionID](t)(opened.ApplyTreefile(good))
+	mustGet[*engine.Applied](t)(opened.ApplyTreefile(good))
 	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
 
 	// one that lists a package without its publisher: it is not left out,
@@ -854,8 +854,8 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 		Clock:               func() time.Time { return refreshNow },
 	}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
-	mustGet[[]tree.Refreshed](t)(made.Refresh())
-	mustGet[*tree.TransactionID](t)(made.Install(engine.Package(requestOf(t, "app"))))
+	mustGet[*tree.RefreshReport](t)(made.Refresh())
+	mustGet[*engine.Applied](t)(made.Install(engine.Package(requestOf(t, "app"))))
 	made.Close()
 
 	// and then opened with none: what only reads the tree needs none
@@ -878,5 +878,93 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 	linux := mustGet[orbital.Platform](t)(orbital.ParsePlatform("linux-arm64"))
 	if _, err := had.Check(linux); codeOf(err) != "invalid-request" {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestAProposalSaysWhatWouldChangeAndApplyingItWhatDid(t *testing.T) {
+	file := treefileOf(t, "", "app")
+	opening := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		Clock: func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(opening.WithTreefile(t.Context(), file))
+	defer opened.Close()
+	mustGet[*tree.RefreshReport](t)(opened.Refresh())
+
+	// packages are installed, and none that stays is recorded anew
+	proposal := mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
+	if proposal.IsEmpty() || proposal.IsNoop() || len(proposal.Marks()) != 0 {
+		t.Errorf("%+v", proposal.Marks())
+	}
+	applied := mustGet[*engine.Applied](t)(opened.Apply(proposal))
+	if applied.Transaction == nil || len(applied.Marked) != 0 || applied.IsNoop() {
+		t.Errorf("%+v", applied)
+	}
+
+	// the same again changes nothing at all
+	again := mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
+	if !again.IsEmpty() || !again.IsNoop() {
+		t.Error("the same again would change something")
+	}
+	if applied := mustGet[*engine.Applied](t)(opened.Apply(again)); !applied.IsNoop() {
+		t.Errorf("%+v", applied)
+	}
+
+	// a file that lists what was only needed: no package is installed or
+	// removed, and yet something would change, which is said
+	both := treefileOf(t, "", "app", "lib")
+	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(both))
+	marks := proposal.Marks()
+	if !proposal.IsEmpty() || proposal.IsNoop() || len(marks) != 1 ||
+		marks[0].Name.String() != "a.example/lib" || !marks[0].Requested {
+		t.Errorf("%+v", marks)
+	}
+	applied = mustGet[*engine.Applied](t)(opened.Apply(proposal))
+	if applied.Transaction != nil || !slices.Equal(applied.Marked, marks) || applied.IsNoop() {
+		t.Errorf("%+v", applied)
+	}
+	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0!")
+	if all := mustGet[[]tree.TransactionStatus](t)(opened.Transactions()); len(all) != 1 {
+		t.Errorf("%v", all)
+	}
+
+	// one that is asked for by name says no such thing
+	named := mustGet[*engine.Proposal](t)(opened.ProposeInstall(engine.Package(requestOf(t, "tool"))))
+	if len(named.Marks()) != 0 || named.IsNoop() {
+		t.Errorf("%+v", named.Marks())
+	}
+	if there := mustGet[*engine.Proposal](t)(opened.ProposeInstall(engine.Package(requestOf(t, "app")))); !there.IsNoop() {
+		t.Error("installing what is installed would change something")
+	}
+}
+
+func TestARefreshSaysWhetherItWasWhole(t *testing.T) {
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	report := mustGet[*tree.RefreshReport](t)(opened.Refresh())
+	if !report.IsComplete() || len(report.Failures()) != 0 || len(report.Unverified()) != 0 || len(report.Repositories) != 1 {
+		t.Errorf("%+v", report)
+	}
+
+	// a repository that cannot be refreshed does not stop the other, and
+	// the refresh says that it was not whole, and why
+	unreachable := entryOf(t, "b.example")
+	unreachable.Priority = 1
+	if err := opened.AddRepository(unreachable); err != nil {
+		t.Fatal(err)
+	}
+	report = mustGet[*tree.RefreshReport](t)(opened.Refresh())
+	failures := report.Failures()
+	if report.IsComplete() || len(failures) != 1 || failures[0].Repository.String() != "b.example/main" ||
+		codeOf(failures[0].Err) != "trust-lookup" {
+		t.Errorf("%+v", failures)
+	}
+	if len(report.Repositories) != 2 || report.Repositories[0].Err != nil {
+		t.Errorf("%+v", report.Repositories)
 	}
 }

@@ -511,13 +511,13 @@ func TestAChangeIsProposedAndThenApplied(t *testing.T) {
 	// what a package needs comes before it, and is not asked for
 	jobs := []solve.Job{installJob(t, "app")}
 	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
-	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+app@1.0.0!")
+	expect(t, "proposed", written(proposal.Operations()), "+lib@1.0.0", "+app@1.0.0!")
 	wantFetch := []engine.Fetch{
 		{ID: idOf(t, "lib@1.0.0"), Size: sizeOf(t, o, "lib@1.0.0", "linux-arm64")},
 		{ID: idOf(t, "app@1.0.0"), Size: sizeOf(t, o, "app@1.0.0", "linux-arm64")},
 	}
-	if !slices.Equal(proposal.Fetch, wantFetch) || proposal.Reverses != nil {
-		t.Errorf("fetch %+v, reverses %v", proposal.Fetch, proposal.Reverses)
+	if !slices.Equal(proposal.Fetch(), wantFetch) || proposal.Reverses() != nil {
+		t.Errorf("fetch %+v, reverses %v", proposal.Fetch(), proposal.Reverses())
 	}
 	// proposing changes nothing
 	expect(t, "installed", installedOf(t, opened))
@@ -525,7 +525,7 @@ func TestAChangeIsProposedAndThenApplied(t *testing.T) {
 		t.Errorf("%v", all)
 	}
 
-	applied := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, proposal, refreshNow))
+	applied := mustGet[*engine.Applied](t)(engine.Apply(opened, o, proposal, refreshNow)).Transaction
 	expect(t, "installed", installedOf(t, opened), "app@1.0.0!", "lib@1.0.0")
 	if readIn(opened, "bin/app") != "app 1.0.0" || readIn(opened, "bin/lib") != "lib 1.0.0" {
 		t.Error("the files are not what the packages have")
@@ -537,11 +537,11 @@ func TestAChangeIsProposedAndThenApplied(t *testing.T) {
 
 	// asked for again, there is nothing to do, and nothing is recorded
 	nothing := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
-	if !nothing.IsEmpty() || len(nothing.Fetch) != 0 {
+	if !nothing.IsEmpty() || len(nothing.Fetch()) != 0 {
 		t.Errorf("%+v", nothing)
 	}
-	if id, err := engine.Apply(opened, o, nothing, refreshNow); id != nil || err != nil {
-		t.Errorf("%v %v", id, err)
+	if applied, err := engine.Apply(opened, o, nothing, refreshNow); err != nil || !applied.IsNoop() {
+		t.Errorf("%+v %v", applied, err)
 	}
 	if all := transactionsOf(t, opened); len(all) != 1 {
 		t.Errorf("%v", all)
@@ -553,11 +553,11 @@ func TestAChangeIsProposedAndThenApplied(t *testing.T) {
 	}
 	both := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), true)}))
 	// whether what is removed was asked for is filled in when it begins
-	expect(t, "removal", written(both.Operations), "-app@1.0.0", "-lib@1.0.0")
-	if len(both.Fetch) != 0 {
-		t.Errorf("%+v", both.Fetch)
+	expect(t, "removal", written(both.Operations()), "-app@1.0.0", "-lib@1.0.0")
+	if len(both.Fetch()) != 0 {
+		t.Errorf("%+v", both.Fetch())
 	}
-	mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, both, refreshNow))
+	mustGet[*engine.Applied](t)(engine.Apply(opened, o, both, refreshNow))
 	expect(t, "installed", installedOf(t, opened))
 	if readIn(opened, "bin/app") != "" {
 		t.Error("a file of a package that was removed is there")
@@ -567,7 +567,7 @@ func TestAChangeIsProposedAndThenApplied(t *testing.T) {
 func TestAPackageIsUpdatedAndTheUpdateReversed(t *testing.T) {
 	o, opened := world(t, tree.SecurityDefault)
 	first := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "app")}))
-	firstID := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, first, refreshNow))
+	firstID := mustGet[*engine.Applied](t)(engine.Apply(opened, o, first, refreshNow)).Transaction
 	everything := []solve.Job{solve.Upgrade()}
 
 	// nothing is newer: updating everything does nothing
@@ -579,19 +579,19 @@ func TestAPackageIsUpdatedAndTheUpdateReversed(t *testing.T) {
 	if proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, everything)); !proposal.IsEmpty() {
 		t.Errorf("%+v", proposal)
 	}
-	mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow))
 
 	// installing something else leaves what is installed as it is
 	other := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "tool")}))
-	expect(t, "other", written(other.Operations), "+tool@1.0.0!")
+	expect(t, "other", written(other.Operations()), "+tool@1.0.0!")
 
 	// an update puts the newer in the place of the older, as it was
 	for _, jobs := range [][]solve.Job{{solve.Update(nameOf(t, "lib"))}, everything} {
 		proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
-		expect(t, "update", written(proposal.Operations), "+lib@2.0.0", "-lib@1.0.0")
+		expect(t, "update", written(proposal.Operations()), "+lib@2.0.0", "-lib@1.0.0")
 	}
 	update := mustGet[*engine.Proposal](t)(engine.Propose(opened, everything))
-	updated := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, update, refreshNow))
+	updated := mustGet[*engine.Applied](t)(engine.Apply(opened, o, update, refreshNow)).Transaction
 	expect(t, "installed", installedOf(t, opened), "app@1.0.0!", "lib@2.0.0")
 	if readIn(opened, "bin/lib") != "lib 2.0.0" {
 		t.Error("the file is not the newer package's")
@@ -608,11 +608,11 @@ func TestAPackageIsUpdatedAndTheUpdateReversed(t *testing.T) {
 	delete(o.stores, "a.example/main")
 	o.reached = nil
 	back := mustGet[*engine.Proposal](t)(engine.ProposeReversal(opened, *updated))
-	expect(t, "back", written(back.Operations), "+lib@1.0.0", "-lib@2.0.0")
-	if back.Reverses == nil || *back.Reverses != *updated || len(back.Fetch) != 0 {
+	expect(t, "back", written(back.Operations()), "+lib@1.0.0", "-lib@2.0.0")
+	if back.Reverses() == nil || *back.Reverses() != *updated || len(back.Fetch()) != 0 {
 		t.Errorf("%+v", back)
 	}
-	reversed := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, back, refreshNow))
+	reversed := mustGet[*engine.Applied](t)(engine.Apply(opened, o, back, refreshNow)).Transaction
 	if len(o.reached) != 0 {
 		t.Errorf("reached %q", o.reached)
 	}
@@ -626,7 +626,7 @@ func TestAPackageIsUpdatedAndTheUpdateReversed(t *testing.T) {
 
 	// and now the one before it can be: it takes out what it installed
 	all := mustGet[*engine.Proposal](t)(engine.ProposeReversal(opened, *firstID))
-	expect(t, "all", written(all.Operations), "-app@1.0.0", "-lib@1.0.0")
+	expect(t, "all", written(all.Operations()), "-app@1.0.0", "-lib@1.0.0")
 }
 
 func TestWhatCannotBeGotStopsAChangeBeforeItBegins(t *testing.T) {
@@ -649,7 +649,7 @@ func TestATransactionThatDidNotFinishIsTakenUpAgain(t *testing.T) {
 	got := mustGet[[]engine.Obtained](t)(engine.Obtain(opened, o, ids, refreshNow))
 	transaction := mustGet[tree.TransactionID](t)(tree.ParseTransactionID("3NnzQ7g1lKPBDW6SDpUWZGSOIGd"))
 	archives := engine.NewArchives(got)
-	err := opened.Begin(transaction, proposal.Jobs, proposal.Policy, nil, proposal.Operations, archives)
+	err := opened.Begin(transaction, proposal.Jobs(), proposal.Policy(), nil, proposal.Operations(), archives)
 	archives.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -720,9 +720,9 @@ func TestHowANameStandsIsRead(t *testing.T) {
 	}
 
 	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "app")}))
-	mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, proposal, refreshNow))
+	mustGet[*engine.Applied](t)(engine.Apply(opened, o, proposal, refreshNow))
 	o.publish("a.example", "lib@2.0.0", "linux-arm64")
-	mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow))
 
 	// what is installed, the candidates from the newest, and the update
 	lib = mustGet[*engine.PackageStatus](t)(engine.Status(opened, nameOf(t, "lib")))
@@ -815,7 +815,7 @@ func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
 		t.Fatal(err)
 	}
 	state.Close()
-	mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow))
 
 	// one package has the name: nobody is asked
 	nobody := &picks{}
@@ -864,7 +864,7 @@ func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
 		t.Errorf("offered %v", theirs.offered)
 	}
 	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
-	mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, proposal, refreshNow))
+	mustGet[*engine.Applied](t)(engine.Apply(opened, o, proposal, refreshNow))
 	if readIn(opened, "bin/lib") != "lib 1.0.0" {
 		t.Error("the file is not the package's")
 	}
@@ -954,7 +954,7 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 
 	online := engine.NewOnline(dns)
 	now := time.Now()
-	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(online, now))
+	refreshed := mustGet[*tree.RefreshReport](t)(opened.Refresh(online, now)).Repositories
 	if len(refreshed) != 2 || refreshed[0].Err != nil || codeOf(refreshed[1].Err) != "trust-lookup" {
 		t.Fatalf("%+v", refreshed)
 	}
@@ -972,7 +972,7 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 	// a second refresh looks nothing up: the snapshot has not run out. But
 	// for the publisher that has nothing, which is tried again.
 	asked := len(dns.asked)
-	mustGet[[]tree.Refreshed](t)(opened.Refresh(online, now))
+	mustGet[*tree.RefreshReport](t)(opened.Refresh(online, now))
 	for _, name := range dns.asked[asked:] {
 		if !strings.Contains(name, "b.example") {
 			t.Errorf("looked up %s again", name)
@@ -980,7 +980,7 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 	}
 
 	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "lib")}))
-	mustGet[*tree.TransactionID](t)(engine.Apply(opened, online, proposal, now))
+	mustGet[*engine.Applied](t)(engine.Apply(opened, online, proposal, now))
 	if readIn(opened, "bin/lib") != "lib 1.0.0" {
 		t.Error("the file is not the package's")
 	}
@@ -1047,18 +1047,18 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 	expect(t, "listed", listedIn(t, made), "a.example/main")
 
 	// refreshed, and changed by what is asked for by name
-	if refreshed := mustGet[[]tree.Refreshed](t)(made.Refresh()); refreshed[0].Err != nil {
+	if refreshed := mustGet[*tree.RefreshReport](t)(made.Refresh()).Repositories; refreshed[0].Err != nil {
 		t.Fatal(refreshed[0].Err)
 	}
 	app, lib, tool := refOf(t, "app"), refOf(t, "lib"), refOf(t, "tool")
 	wanted := engine.Package(requestOf(t, "app"))
 	proposal := mustGet[*engine.Proposal](t)(made.ProposeInstall(wanted))
-	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+app@1.0.0!")
-	installed := mustGet[*tree.TransactionID](t)(made.Install(wanted))
+	expect(t, "proposed", written(proposal.Operations()), "+lib@1.0.0", "+app@1.0.0!")
+	installed := mustGet[*engine.Applied](t)(made.Install(wanted)).Transaction
 	if installed == nil || readIn(made.Tree(), "bin/app") != "app 1.0.0" {
 		t.Fatal("the package was not installed")
 	}
-	if again := mustGet[*tree.TransactionID](t)(made.Install(wanted)); again != nil {
+	if again := mustGet[*engine.Applied](t)(made.Install(wanted)).Transaction; again != nil {
 		t.Errorf("%v", again)
 	}
 	if all := mustGet[[]tree.TransactionStatus](t)(made.Transactions()); len(all) != 1 {
@@ -1094,7 +1094,7 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 			t.Errorf("%v", changed)
 		}
 	}
-	if id := mustGet[*tree.TransactionID](t)(made.Update()); id != nil {
+	if id := mustGet[*engine.Applied](t)(made.Update()).Transaction; id != nil {
 		t.Errorf("%v", id)
 	}
 	if changed := mustGet[[]bool](t)(made.Thaw(lib)); !slices.Equal(changed, []bool{true}) {
@@ -1105,12 +1105,12 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 	}
 
 	// removed with what needs it, and that reversed
-	removed := mustGet[*tree.TransactionID](t)(made.Remove(engine.RemoveDependents, lib))
+	removed := mustGet[*engine.Applied](t)(made.Remove(engine.RemoveDependents, lib)).Transaction
 	if all := mustGet[[]solve.Installed](t)(made.Installed()); len(all) != 0 {
 		t.Errorf("%d installed", len(all))
 	}
 	back := mustGet[*engine.Proposal](t)(made.ProposeReversal(*removed))
-	mustGet[*tree.TransactionID](t)(made.Apply(back))
+	mustGet[*engine.Applied](t)(made.Apply(back))
 	if all := mustGet[[]solve.Installed](t)(made.Installed()); len(all) != 2 {
 		t.Errorf("%d installed", len(all))
 	}

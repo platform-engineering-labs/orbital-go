@@ -197,14 +197,14 @@ func TestARepositoryIsRefreshedAndFetchedFromOverHTTP(t *testing.T) {
 	}
 	linux := platformOf("linux-arm64")
 	kept := filepath.Join(w.dir, "over-http", "linux-arm64.db")
-	refreshed := must[*repository.Refreshed](t)(reader.Refresh(linux, kept, w.trust, policy()))
+	refreshed := must[*repository.PlatformRefresh](t)(reader.Refresh(linux, kept, w.trust, policy()))
 	if refreshed.State != repository.RefreshChanged || len(refreshed.Unverified) != 0 {
 		t.Errorf("refreshed: %+v", refreshed)
 	}
-	if again := must[*repository.Refreshed](t)(reader.Refresh(linux, kept, w.trust, policy())); again.State != repository.RefreshUnchanged {
+	if again := must[*repository.PlatformRefresh](t)(reader.Refresh(linux, kept, w.trust, policy())); again.State != repository.RefreshUnchanged {
 		t.Errorf("refreshed again: %v", again.State)
 	}
-	absent := must[*repository.Refreshed](t)(reader.Refresh(platformOf("darwin-arm64"), kept+".darwin", w.trust, policy()))
+	absent := must[*repository.PlatformRefresh](t)(reader.Refresh(platformOf("darwin-arm64"), kept+".darwin", w.trust, policy()))
 	if absent.State != repository.RefreshAbsent {
 		t.Errorf("a platform with nothing: %v", absent.State)
 	}

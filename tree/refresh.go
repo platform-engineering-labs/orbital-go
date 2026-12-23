@@ -141,11 +141,12 @@ func (t *Tree) cover(state *State, remote Remote, trust *opki.DomainTrust, signe
 // PlatformRefreshed is what refreshing a repository gave for one platform.
 type PlatformRefreshed struct {
 	Platform orbital.Platform
-	*repository.Refreshed
+	*repository.PlatformRefresh
 }
 
-// Refreshed is what refreshing one repository of the trust list gave.
-type Refreshed struct {
+// RepositoryRefresh is what refreshing one repository of the trust list
+// gave.
+type RepositoryRefresh struct {
 	// Repository is which repository.
 	Repository repository.RepositoryName
 	// Platforms is what it gave for each platform the tree takes packages
@@ -286,7 +287,7 @@ func (t *Tree) refreshOne(state *State, remote Remote, entry TrustEntry, trust *
 // snapshot of the publisher, with [orbital.CodeTrustLookup] where the trust
 // could not be looked up, and as [Remote] and
 // [repository.Repository.Refresh] do.
-func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
+func (t *Tree) Refresh(remote Remote, now time.Time) (*RefreshReport, error) {
 	if err := t.writable(); err != nil {
 		return nil, err
 	}
@@ -301,13 +302,13 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 	}
 	policy := t.VerifyPolicy(now)
 	trusts := map[opki.Domain]*opki.DomainTrust{}
-	var all []Refreshed
+	var all []RepositoryRefresh
 	for _, entry := range entries {
 		if !entry.Enabled {
 			continue
 		}
 		publisher := entry.Address.Publisher
-		one := Refreshed{Repository: entry.Repository()}
+		one := RepositoryRefresh{Repository: entry.Repository()}
 		t.Report(Event{Kind: EventRefreshing, Repository: one.Repository})
 		trust := trusts[publisher]
 		if trust == nil {
@@ -322,9 +323,9 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 		}
 		for _, platform := range one.Platforms {
 			t.Logger().Debug("refreshed a repository", "repository", one.Repository,
-				"platform", platform.Platform.String(), "state", platform.Refreshed.State,
-				"left out", len(platform.Refreshed.Unverified))
-			for _, unverified := range platform.Refreshed.Unverified {
+				"platform", platform.Platform.String(), "state", platform.State,
+				"left out", len(platform.Unverified))
+			for _, unverified := range platform.Unverified {
 				t.Logger().Warn("a repository lists a package that does not verify",
 					"repository", one.Repository, "package", unverified.ID.String(), "why", unverified.Why.Error())
 			}
@@ -332,5 +333,56 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 		t.Report(Event{Kind: EventRefreshed, Repository: one.Repository, Refreshed: &one})
 		all = append(all, one)
 	}
-	return all, nil
+	return &RefreshReport{Repositories: all}, nil
 }
+
+// RefreshReport is what refreshing a tree gave: what each repository of the
+// trust list that is used gave, in the order they come. A repository that
+// could not be refreshed does not stop the others, so a refresh that returns
+// may not be whole: [RefreshReport.IsComplete] says whether it is.
+type RefreshReport struct {
+	// Repositories is what each repository gave, in the order they come.
+	Repositories []RepositoryRefresh
+}
+
+// Failure is a repository that could not be refreshed, and why.
+type Failure struct {
+	Repository repository.RepositoryName
+	Err        error
+}
+
+// Failures returns the repositories that could not be refreshed, each with
+// why, in the order they come.
+func (r *RefreshReport) Failures() []Failure {
+	var failures []Failure
+	for _, one := range r.Repositories {
+		if one.Err != nil {
+			failures = append(failures, Failure{Repository: one.Repository, Err: one.Err})
+		}
+	}
+	return failures
+}
+
+// LeftOut is a package that a repository lists and that did not verify.
+type LeftOut struct {
+	Repository repository.RepositoryName
+	repository.Unverified
+}
+
+// Unverified returns the packages that repositories list and that did not
+// verify, each with the repository that lists it. They are left out of what
+// the tree has to install.
+func (r *RefreshReport) Unverified() []LeftOut {
+	var left []LeftOut
+	for _, one := range r.Repositories {
+		for _, platform := range one.Platforms {
+			for _, unverified := range platform.Unverified {
+				left = append(left, LeftOut{Repository: one.Repository, Unverified: unverified})
+			}
+		}
+	}
+	return left
+}
+
+// IsComplete reports whether every repository was refreshed.
+func (r *RefreshReport) IsComplete() bool { return len(r.Failures()) == 0 }

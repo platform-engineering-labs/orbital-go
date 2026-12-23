@@ -179,7 +179,7 @@ func refreshTree(t *testing.T, security tree.Security, publishers ...string) *tr
 
 // said is what a refresh gave, a line for a repository: its name, and then
 // how each platform's metadata stands, or the code of its error.
-func said(t *testing.T, refreshed []tree.Refreshed) []string {
+func said(t *testing.T, refreshed []tree.RepositoryRefresh) []string {
 	t.Helper()
 	lines := []string{}
 	for _, one := range refreshed {
@@ -241,7 +241,7 @@ func TestARefreshBringsTheTrustAndTheMetadata(t *testing.T) {
 		t.Fatalf("%v %v", snapshot, err)
 	}
 
-	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	refreshed := mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow)).Repositories
 	expectLines(t, "first", said(t, refreshed),
 		"a.example/main: linux-arm64 changed, linux-all absent, all-all changed")
 	expectLines(t, "lookups", o.lookups, "a.example")
@@ -256,7 +256,7 @@ func TestARefreshBringsTheTrustAndTheMetadata(t *testing.T) {
 	}
 
 	// nothing changed, and the snapshot has not run out: nothing is looked up
-	refreshed = mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow.Add(30*time.Minute)))
+	refreshed = mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow.Add(30*time.Minute))).Repositories
 	expectLines(t, "second", said(t, refreshed),
 		"a.example/main: linux-arm64 unchanged, linux-all absent, all-all unchanged")
 	expectLines(t, "lookups", o.lookups, "a.example")
@@ -270,7 +270,7 @@ func TestARefreshBringsTheTrustAndTheMetadata(t *testing.T) {
 	found.FetchedAt, found.ExpiresAt = later, later.Add(time.Hour)
 	o.trusts["a.example"] = &found
 	o.publish("a.example", "lib@2.0.0", "linux-arm64")
-	refreshed = mustGet[[]tree.Refreshed](t)(opened.Refresh(o, later))
+	refreshed = mustGet[*tree.RefreshReport](t)(opened.Refresh(o, later)).Repositories
 	expectLines(t, "third", said(t, refreshed),
 		"a.example/main: linux-arm64 changed, linux-all absent, all-all unchanged")
 	expectLines(t, "lookups", o.lookups, "a.example", "a.example")
@@ -304,7 +304,7 @@ func TestARepositoryThatCannotBeRefreshedDoesNotStopTheOthers(t *testing.T) {
 	}
 	state.Close()
 
-	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	refreshed := mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow)).Repositories
 	expectLines(t, "said", said(t, refreshed),
 		"a.example/main: linux-arm64 changed, linux-all absent, all-all absent",
 		"b.example/main: trust-lookup",
@@ -333,7 +333,7 @@ func TestWhatAKeyThePublisherDoesNotHaveSignedIsLeftOut(t *testing.T) {
 	o.keys["a.example"] = theirs
 	opened := refreshTree(t, tree.SecurityDefault, "a.example")
 
-	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	refreshed := mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow)).Repositories
 	if refreshed[0].Err != nil {
 		t.Fatal(refreshed[0].Err)
 	}
@@ -358,7 +358,7 @@ func TestOfflineNothingIsLookedUp(t *testing.T) {
 	opened := refreshTree(t, tree.SecurityOffline, "a.example")
 
 	// without a snapshot there is nothing to verify against
-	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	refreshed := mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow)).Repositories
 	expectLines(t, "without", said(t, refreshed), "a.example/main: no-trust")
 
 	// with one, it is used however old it is
@@ -373,7 +373,7 @@ func TestOfflineNothingIsLookedUp(t *testing.T) {
 	if snapshot := mustGet[*tree.Snapshot](t)(opened.Snapshot(publisher, refreshNow)); !snapshot.Stale {
 		t.Error("the snapshot has run out, and is not said to have")
 	}
-	refreshed = mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	refreshed = mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow)).Repositories
 	expectLines(t, "with", said(t, refreshed),
 		"a.example/main: linux-arm64 changed, linux-all absent, all-all absent")
 	expectLines(t, "linux", keptIn(t, opened, "a.example", "linux-arm64"), "lib@1.0.0")

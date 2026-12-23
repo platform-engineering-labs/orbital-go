@@ -29,7 +29,7 @@ func TestInterop(t *testing.T) {
 		trust := must[*opki.DomainTrust](t)(opki.ParseDomainTrust(must[[]byte](t)(os.ReadFile(filepath.Join(dir, "trust.json")))))
 		repo := repositoryIn(repository.NewFsStore(filepath.Join(dir, "repo", "a.example", "main")))
 		kept := filepath.Join(t.TempDir(), "linux-arm64.db")
-		refreshed := must[*repository.Refreshed](t)(repo.Refresh(platformOf("linux-arm64"), kept, trust, policy()))
+		refreshed := must[*repository.PlatformRefresh](t)(repo.Refresh(platformOf("linux-arm64"), kept, trust, policy()))
 		if len(refreshed.Unverified) != 0 {
 			t.Errorf("%s: unverified: %+v", side, refreshed.Unverified)
 		}

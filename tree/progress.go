@@ -47,7 +47,7 @@ type Event struct {
 	// Repository is which repository.
 	Repository repository.RepositoryName
 	// Refreshed is what refreshing a repository gave.
-	Refreshed *Refreshed
+	Refreshed *RepositoryRefresh
 	// ID is the package.
 	ID orbital.ID
 	// Fetched is how many bytes have come, and Size the size of the

@@ -174,7 +174,7 @@ func (w *world) keys() []string { return keysOf(w.t, w.store) }
 func (w *world) read(on string, from ...repository.Channel) []string {
 	w.t.Helper()
 	kept := filepath.Join(w.dir, "cache", on+".db")
-	refreshed := must[*repository.Refreshed](w.t)(w.repo().Refresh(platformOf(on), kept, w.trust, policy()))
+	refreshed := must[*repository.PlatformRefresh](w.t)(w.repo().Refresh(platformOf(on), kept, w.trust, policy()))
 	if len(refreshed.Unverified) != 0 {
 		w.t.Fatalf("unverified: %v", refreshed.Unverified)
 	}
@@ -865,11 +865,11 @@ func TestPublishersInADirectoryAtOnceLoseNothing(t *testing.T) {
 	wait.Wait()
 	kept := filepath.Join(dir, "kept.db")
 	linux := platformOf("linux-arm64")
-	refreshed := must[*repository.Refreshed](t)(repositoryIn(store).Refresh(linux, kept, trust, policy()))
+	refreshed := must[*repository.PlatformRefresh](t)(repositoryIn(store).Refresh(linux, kept, trust, policy()))
 	if refreshed.State != repository.RefreshChanged || len(refreshed.Unverified) != 0 {
 		t.Errorf("refreshed: %v", refreshed)
 	}
-	again := must[*repository.Refreshed](t)(repositoryIn(store).Refresh(linux, kept, trust, policy()))
+	again := must[*repository.PlatformRefresh](t)(repositoryIn(store).Refresh(linux, kept, trust, policy()))
 	if again.State != repository.RefreshUnchanged {
 		t.Errorf("refreshed again: %v", again.State)
 	}
