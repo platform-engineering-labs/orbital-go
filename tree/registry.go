@@ -348,22 +348,74 @@ func (r *Registry) Add(name orbital.Name, path string) error {
 	return nil
 }
 
-// Forget takes a tree out of the registry, and leaves its files. If it is
-// the current tree, no tree is current afterwards. It fails with
-// [orbital.CodeNoSuchTree] if the registry has no tree of the name.
+// MayForget reports whether the tree of a name may be forgotten: the
+// current tree may not while it is the only one the registry has, so that
+// there is a current tree for as long as there was one.
+//
+// It fails with [orbital.CodeNoSuchTree] if the registry has no tree of the
+// name, and with [orbital.CodeInvalidRequest] for the current tree where
+// there is no other.
+func (r *Registry) MayForget(name orbital.Name) error {
+	tree, err := r.Get(name)
+	if err != nil {
+		return err
+	}
+	current, err := r.Current()
+	if err != nil {
+		return err
+	}
+	if current == nil || *current != tree {
+		return nil
+	}
+	var trees int
+	if err := r.db.QueryRow("SELECT count(*) FROM tree").Scan(&trees); err != nil {
+		return dbError(err)
+	}
+	if trees == 1 {
+		return errorf(orbital.CodeInvalidRequest,
+			"%s: it is the current tree, and the only one: there is no other to make current", name)
+	}
+	return nil
+}
+
+// Forget takes a tree out of the registry, and leaves its files. Where it is
+// the current tree, the first of the rest, in the order of their names, that
+// is at its path is made current, and where none is, no tree is current
+// afterwards.
+//
+// It fails as [Registry.MayForget] does: the current tree is not forgotten
+// while it is the only one.
 func (r *Registry) Forget(name orbital.Name) (Registered, error) {
+	if err := r.MayForget(name); err != nil {
+		return Registered{}, err
+	}
 	tree, err := r.Get(name)
 	if err != nil {
 		return Registered{}, err
 	}
-	if current, err := r.Current(); err == nil && current != nil && *current == tree {
-		link := filepath.Join(r.dir, Current)
-		if err := os.Remove(link); err != nil {
-			return Registered{}, ioAt(link, err)
-		}
+	current, err := r.Current()
+	if err != nil {
+		return Registered{}, err
 	}
+	wasCurrent := current != nil && *current == tree
 	if _, err := r.db.Exec("DELETE FROM tree WHERE name = ?", name.String()); err != nil {
 		return Registered{}, dbError(err)
+	}
+	if !wasCurrent {
+		return tree, nil
+	}
+	rest, err := r.List()
+	if err != nil {
+		return Registered{}, err
+	}
+	for _, next := range rest {
+		if !next.Missing {
+			return tree, r.Switch(next.Name)
+		}
+	}
+	link := filepath.Join(r.dir, Current)
+	if err := os.Remove(link); err != nil {
+		return Registered{}, ioAt(link, err)
 	}
 	return tree, nil
 }

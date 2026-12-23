@@ -571,7 +571,7 @@
     }
   },
   {
-    "name": "forgetting-the-current-tree-leaves-none-current",
+    "name": "the-current-tree-is-not-forgotten-while-it-is-the-only-one",
     "steps": [
       {
         "op": "mktree",
@@ -599,10 +599,243 @@
         "ok",
         "ok",
         "ok",
+        "invalid-request",
+        "ok one"
+      ],
+      "trees": [
+        {
+          "name": "one",
+          "path": "a",
+          "current": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "the-only-tree-is-forgotten-while-it-is-not-current",
+    "steps": [
+      {
+        "op": "mktree",
+        "path": "a"
+      },
+      {
+        "op": "add",
+        "path": "a",
+        "name": "one"
+      },
+      {
+        "op": "forget",
+        "name": "one"
+      },
+      {
+        "op": "resolve"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
         "ok",
         "no-tree"
       ],
       "trees": []
+    }
+  },
+  {
+    "name": "forgetting-the-current-tree-makes-the-first-of-the-rest-current",
+    "steps": [
+      {
+        "op": "mktree",
+        "path": "a"
+      },
+      {
+        "op": "mktree",
+        "path": "b"
+      },
+      {
+        "op": "mktree",
+        "path": "c"
+      },
+      {
+        "op": "add",
+        "path": "a",
+        "name": "one"
+      },
+      {
+        "op": "add",
+        "path": "b",
+        "name": "two"
+      },
+      {
+        "op": "add",
+        "path": "c",
+        "name": "three"
+      },
+      {
+        "op": "switch",
+        "name": "two"
+      },
+      {
+        "op": "forget",
+        "name": "two"
+      },
+      {
+        "op": "resolve"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok one"
+      ],
+      "trees": [
+        {
+          "name": "one",
+          "path": "a",
+          "current": true
+        },
+        {
+          "name": "three",
+          "path": "c"
+        }
+      ]
+    }
+  },
+  {
+    "name": "the-first-of-the-rest-that-is-there-is-made-current",
+    "steps": [
+      {
+        "op": "mktree",
+        "path": "a"
+      },
+      {
+        "op": "mktree",
+        "path": "b"
+      },
+      {
+        "op": "mktree",
+        "path": "c"
+      },
+      {
+        "op": "add",
+        "path": "a",
+        "name": "one"
+      },
+      {
+        "op": "add",
+        "path": "b",
+        "name": "two"
+      },
+      {
+        "op": "add",
+        "path": "c",
+        "name": "three"
+      },
+      {
+        "op": "switch",
+        "name": "two"
+      },
+      {
+        "op": "rmtree",
+        "path": "a"
+      },
+      {
+        "op": "forget",
+        "name": "two"
+      },
+      {
+        "op": "resolve"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok three"
+      ],
+      "trees": [
+        {
+          "name": "one",
+          "path": "a",
+          "missing": true
+        },
+        {
+          "name": "three",
+          "path": "c",
+          "current": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "with-none-of-the-rest-there-no-tree-is-current",
+    "steps": [
+      {
+        "op": "mktree",
+        "path": "a"
+      },
+      {
+        "op": "mktree",
+        "path": "b"
+      },
+      {
+        "op": "add",
+        "path": "a",
+        "name": "one"
+      },
+      {
+        "op": "add",
+        "path": "b",
+        "name": "two"
+      },
+      {
+        "op": "switch",
+        "name": "two"
+      },
+      {
+        "op": "rmtree",
+        "path": "a"
+      },
+      {
+        "op": "forget",
+        "name": "two"
+      },
+      {
+        "op": "resolve"
+      }
+    ],
+    "expect": {
+      "steps": [
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "ok",
+        "no-tree"
+      ],
+      "trees": [
+        {
+          "name": "one",
+          "path": "a",
+          "missing": true
+        }
+      ]
     }
   },
   {

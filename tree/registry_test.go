@@ -132,7 +132,7 @@ func (s registryStep) run(t *testing.T, root, user string) (string, error) {
 }
 
 func TestRegistryVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/registry.json", 18,
+	vectortest.Run(t, "../testdata/vectors/registry.json", 22,
 		func(c registryCase) string { return c.Name },
 		func(t *testing.T, c registryCase) {
 			// the directory as it is, since a tree is found through symlinks

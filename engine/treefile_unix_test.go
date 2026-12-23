@@ -558,6 +558,72 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 
+	// a tree that the registry has is forgotten there when it is destroyed
+	kept := filepath.Join(t.TempDir(), "registry")
+	name := mustGet[orbital.Name](t)(orbital.ParseName("mine"))
+	second := filepath.Join(t.TempDir(), "second")
+	mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(second), Remote: remote}.Init(linuxTree(t))).Close()
+	registered := open
+	registered.Registry, registered.Writable = kept, true
+	registry := mustGet[*tree.Registry](t)(tree.OpenOrCreateRegistry(kept))
+	defer registry.Close()
+	listed := func() string {
+		t.Helper()
+		line := fmt.Sprint(len(mustGet[[]tree.Listed](t)(registry.List())))
+		if current := mustGet[*tree.Registered](t)(registry.Current()); current != nil {
+			line += " " + current.Name.String()
+		}
+		return line
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// the current tree that is the only one is not destroyed, and nothing
+	// of it is deleted
+	made := mustGet[*engine.Orbital](t)(registered.Init(linuxTree(t)))
+	must(registry.Add(name, root))
+	must(registry.Switch(name))
+	current := engine.Open{Which: engine.Current(), Remote: remote, Registry: kept}
+	if at, err := current.Root(); err != nil || filepath.Base(at) != "tree" {
+		t.Errorf("%s %v", at, err)
+	}
+	if err := made.Destroy(); codeOf(err) != "invalid-request" || !open.Ready() || listed() != "1 mine" {
+		t.Errorf("%v, %s", err, listed())
+	}
+	made.Close()
+
+	// with another, it is destroyed and forgotten, and the first of the
+	// rest is the current tree
+	must(registry.Add(mustGet[orbital.Name](t)(orbital.ParseName("other")), second))
+	for _, everything := range []bool{false, true} {
+		opened := mustGet[*engine.Orbital](t)(registered.Open(t.Context()))
+		destroy := opened.Destroy
+		if everything {
+			destroy = opened.Nuke
+		}
+		must(destroy())
+		if open.Ready() || listed() != "1 other" {
+			t.Errorf("%s", listed())
+		}
+		// and one that is not the current tree is destroyed as it is
+		mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
+		must(registry.Add(name, root))
+		must(mustGet[*engine.Orbital](t)(registered.Open(t.Context())).Destroy())
+		if listed() != "1 other" {
+			t.Errorf("%s", listed())
+		}
+		mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
+		must(registry.Add(name, root))
+		must(registry.Switch(name))
+	}
+	unregistered := open
+	unregistered.Writable = true
+	must(mustGet[*engine.Orbital](t)(unregistered.Open(t.Context())).Nuke())
+
 	// one that was opened to read is not destroyed
 	mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
 	reader := mustGet[*engine.Orbital](t)(open.Open(t.Context()))

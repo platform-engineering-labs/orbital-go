@@ -78,6 +78,10 @@ type Open struct {
 	// Chooser is who chooses when a name without a publisher is more than
 	// one package, or nil.
 	Chooser Chooser
+	// Registry is where the registry of trees is, where it is not the
+	// user's: it says which tree is current, and a tree that is destroyed is
+	// forgotten there.
+	Registry string
 	// Force is to make a tree where there is one already: the one that is
 	// there is destroyed first, as [tree.Tree.Destroy] does it.
 	Force bool
@@ -96,7 +100,7 @@ type Open struct {
 func (o Open) Root() (string, error) {
 	switch o.Which.kind {
 	case 1:
-		dir, err := tree.UserDir()
+		dir, err := registryDir(o.Registry)
 		if err != nil {
 			return "", err
 		}
@@ -141,7 +145,7 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 	}
 	opened.SetProgress(o.Progress)
 	opened.SetLogger(o.Logger)
-	return &Orbital{tree: opened, remote: o.Remote, chooser: o.Chooser, clock: clock}
+	return &Orbital{tree: opened, remote: o.Remote, chooser: o.Chooser, clock: clock, registry: o.Registry}
 }
 
 // Init makes the tree, with config, and opens it to be changed. The
@@ -408,6 +412,8 @@ type Orbital struct {
 	remote  tree.Remote
 	chooser Chooser
 	clock   func() time.Time
+	// registry is where the registry of trees is, or "" for the user's.
+	registry string
 	// fetched is where packages that were given by a URL are fetched to, or
 	// "". It goes when this is closed.
 	fetched string
@@ -691,24 +697,59 @@ func (o *Orbital) RemoveRepository(publisher opki.Domain, name orbital.Name) (re
 	return removed, err
 }
 
-// Destroy destroys the tree: see [tree.Tree.Destroy]. It is closed.
-func (o *Orbital) Destroy() error {
-	if o.fetched != "" {
-		os.RemoveAll(o.fetched)
-		o.fetched = ""
+// registryDir returns where the registry of trees is: where it was said to
+// be, or the user's.
+func registryDir(said string) (string, error) {
+	if said != "" {
+		return said, nil
 	}
-	return o.tree.Destroy()
+	return tree.UserDir()
 }
 
-// Nuke destroys the tree and everything in its directory: see
-// [tree.Tree.Nuke]. It is closed.
-func (o *Orbital) Nuke() error {
+// destroyed forgets the tree in the registry, where the registry has it,
+// and then destroys it with destroy. It is forgotten while it is there, so
+// that which tree is current is known and another can be made current.
+func (o *Orbital) destroyed(destroy func() error) error {
+	dir, err := registryDir(o.registry)
+	if err != nil {
+		return err
+	}
+	registry, err := tree.OpenRegistry(dir)
+	if err != nil {
+		return err
+	}
+	if registry != nil {
+		defer registry.Close()
+		found, err := registry.Find(o.tree.Root())
+		if err != nil {
+			return err
+		}
+		if found != nil {
+			// said before anything is deleted
+			if _, err := registry.Forget(found.Name); err != nil {
+				return err
+			}
+			o.tree.Logger().Info("forgot a tree", "name", found.Name.String())
+		}
+	}
 	if o.fetched != "" {
 		os.RemoveAll(o.fetched)
 		o.fetched = ""
 	}
-	return o.tree.Nuke()
+	return destroy()
 }
+
+// Destroy destroys the tree: see [tree.Tree.Destroy]. A tree that the
+// registry has is first forgotten there, as [tree.Registry.Forget] does it:
+// where it is the current tree, the first of the rest is made current, and
+// the current tree that is the only one is not destroyed, which is
+// [orbital.CodeInvalidRequest], with nothing deleted. It is closed.
+func (o *Orbital) Destroy() error { return o.destroyed(o.tree.Destroy) }
+
+// Nuke destroys the tree and everything in its directory: see
+// [tree.Tree.Nuke]. It is forgotten in the registry as [Orbital.Destroy]
+// forgets it. It is closed.
+func (o *Orbital) Nuke() error { return o.destroyed(o.tree.Nuke) }
 
 // Fetch fetches the package each of requests asks for into dir, for
 // platform, or with nil for what the tree is for: see [FetchPackages]. A name
