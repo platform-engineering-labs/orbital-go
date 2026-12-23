@@ -247,15 +247,8 @@ func (t *Tree) reversal(id, reversed TransactionID, packages Packages) (*Reversa
 	if err != nil {
 		return nil, err
 	}
-	// The solver is asked with nothing to choose from but what is put back,
-	// so that it says whether the rest allow it, and why not.
-	pool, err := solve.NewPool(t.config.Platform)
-	if err != nil {
-		return nil, err
-	}
-	wanted := map[Change]map[orbital.ID]bool{ChangeInstall: {}, ChangeRemove: {}}
+	var headers []*orbital.Header
 	for _, operation := range reversal.Operations {
-		wanted[operation.Change][operation.Package] = true
 		if operation.Change != ChangeInstall {
 			continue
 		}
@@ -266,19 +259,52 @@ func (t *Tree) reversal(id, reversed TransactionID, packages Packages) (*Reversa
 		if err := checkPackage(manifest, id, operation.Package); err != nil {
 			return nil, err
 		}
-		if _, err := pool.Add(manifest.Header(), 0); err != nil {
-			return nil, err
+		headers = append(headers, manifest.Header())
+	}
+	if err := t.allows(state, reversed, reversal, headers); err != nil {
+		return nil, err
+	}
+	return reversal, nil
+}
+
+// AllowsReversal reports whether the packages that are installed allow
+// reversal, which reverses reversed, and nothing more than it. headers are
+// those of the packages it puts back. It fails as [Tree.Reverse] does where
+// they do not.
+func (t *Tree) AllowsReversal(reversed TransactionID, reversal *Reversal, headers []*orbital.Header) error {
+	state, err := t.State()
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+	return t.allows(state, reversed, reversal, headers)
+}
+
+// allows asks the solver with nothing to choose from but what is put back,
+// so that it says whether the rest allow it, and why not.
+func (t *Tree) allows(state *State, reversed TransactionID, reversal *Reversal, headers []*orbital.Header) error {
+	pool, err := solve.NewPool(t.config.Platform)
+	if err != nil {
+		return err
+	}
+	for _, header := range headers {
+		if _, err := pool.Add(header, 0); err != nil {
+			return err
 		}
+	}
+	wanted := map[Change]map[orbital.ID]bool{ChangeInstall: {}, ChangeRemove: {}}
+	for _, operation := range reversal.Operations {
+		wanted[operation.Change][operation.Package] = true
 	}
 	installed, err := state.Installed()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	options := solve.DefaultOptions()
 	options.Policy = solve.KeepInstalled
 	solution, err := solve.Solve(pool, installed, reversal.Jobs, options)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	same := func(ids []orbital.ID, want map[orbital.ID]bool) bool {
 		got := map[orbital.ID]bool{}
@@ -296,7 +322,7 @@ func (t *Tree) reversal(id, reversed TransactionID, packages Packages) (*Reversa
 		return true
 	}
 	if !same(solution.Install, wanted[ChangeInstall]) || !same(solution.Remove, wanted[ChangeRemove]) {
-		return nil, notReversible(reversed, "the packages that are installed now do not allow it alone")
+		return notReversible(reversed, "the packages that are installed now do not allow it alone")
 	}
-	return reversal, nil
+	return nil
 }

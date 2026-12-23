@@ -58,7 +58,8 @@ jobs:
       - name: Tests
         run: |
           set -euo pipefail
-          go test -race -v ./... > test.log || { tail -n 80 test.log; exit 1; }
+          # what failed is said, wherever it is in what was printed
+          go test -race -v ./... > test.log || { grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL' test.log | tail -n 300; exit 1; }
           # a test that was renamed would pass without having run
           for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors TestATreeIsOpenedWithItsConfigurationRead; do
             if ! grep -q -- "^--- PASS: ${test}" test.log; then

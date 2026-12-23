@@ -96,17 +96,18 @@ func (o *outside) publisher(publisher string) {
 	}
 }
 
-func (o *outside) publish(publisher, short, on string) {
+func (o *outside) publish(publisher, short, on string, needs ...string) {
 	o.t.Helper()
-	path := o.build(publisher, short, on, o.keys[publisher])
+	path := o.build(publisher, short, on, o.keys[publisher], needs...)
 	stable := mustGet[repository.Channel](o.t)(repository.ParseChannel("stable"))
 	if _, err := o.repo(publisher).Publish([]string{path}, []repository.Channel{stable}, 0); err != nil {
 		o.t.Fatal(err)
 	}
 }
 
-// build builds the package publisher/short for on, signed with key.
-func (o *outside) build(publisher, short, on string, key *opki.PrivateKey) string {
+// build builds the package publisher/short for on, signed with key. It needs
+// the packages needs of its publisher, in any version.
+func (o *outside) build(publisher, short, on string, key *opki.PrivateKey, needs ...string) string {
 	t := o.t
 	t.Helper()
 	name, version, _ := strings.Cut(short, "@")
@@ -115,6 +116,12 @@ func (o *outside) build(publisher, short, on string, key *opki.PrivateKey) strin
 	header := &orbital.Header{
 		Name: id.Name.Name, Version: id.Version, Publisher: id.Name.Publisher,
 		OS: platform.OS, Arch: platform.Arch,
+	}
+	for _, needed := range needs {
+		header.Requirements = append(header.Requirements, orbital.Requirement{
+			Name:   mustGet[orbital.PackageName](t)(orbital.ParsePackageName(publisher + "/" + needed)),
+			Method: orbital.Depends, Operator: orbital.Any,
+		})
 	}
 	builder := archive.NewBuilder(header)
 	root := mustGet[orbital.Owner](t)(orbital.ParseOwner("root"))
@@ -191,6 +198,7 @@ func world(t *testing.T, security tree.Security) (*outside, *tree.Tree) {
 	o.publisher("a.example")
 	o.publish("a.example", "lib@1.0.0", "linux-arm64")
 	o.publish("a.example", "tool@1.0.0", "all-all")
+	o.publish("a.example", "app@1.0.0", "linux-arm64", "lib")
 	opened := refreshTree(t, tree.SecurityDefault, "a.example")
 	if _, err := opened.Refresh(o, refreshNow); err != nil {
 		t.Fatal(err)
@@ -319,7 +327,10 @@ func TestWhatARepositorySwappedIsRefused(t *testing.T) {
 	if err := o.stores["a.example/main"].Write(key, forged); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := engine.Obtain(opened, o, []orbital.ID{idOf(t, "lib@1.0.0")}, refreshNow); codeOf(err) != "invalid-archive" {
+	// It has the header that was listed, so it is told apart by its size, or
+	// where that happens to be the same, by its signature.
+	_, err := engine.Obtain(opened, o, []orbital.ID{idOf(t, "lib@1.0.0")}, refreshNow)
+	if code := codeOf(err); code != "invalid-archive" && code != "no-valid-signature" {
 		t.Errorf("%v", err)
 	}
 	left, _ := os.ReadDir(filepath.Join(opened.CacheDir(), "packages", "a.example"))
@@ -363,5 +374,266 @@ func TestATreeThatWasOpenedToReadGetsNothing(t *testing.T) {
 	}
 	if len(o.reached) != 0 {
 		t.Errorf("reached %q", o.reached)
+	}
+}
+
+func nameOf(t *testing.T, short string) orbital.PackageName {
+	t.Helper()
+	return mustGet[orbital.PackageName](t)(orbital.ParsePackageName("a.example/" + short))
+}
+
+func installJob(t *testing.T, short string) solve.Job {
+	return solve.Install(orbital.Requirement{Name: nameOf(t, short), Method: orbital.Depends, Operator: orbital.Any})
+}
+
+func short(version orbital.Version) string {
+	return strings.TrimSuffix(version.String(), "_"+built)
+}
+
+// written is what is proposed, each operation written short: +lib@1.0.0,
+// with ! after one that is recorded as asked for, and -lib@1.0.0.
+func written(operations []tree.Operation) []string {
+	lines := []string{}
+	for _, operation := range operations {
+		line := "-"
+		if operation.Change == tree.ChangeInstall {
+			line = "+"
+		}
+		line += operation.Package.Name.Name.String() + "@" + short(operation.Package.Version)
+		if operation.Requested {
+			line += "!"
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func sizeOf(t *testing.T, o *outside, pkg, on string) uint64 {
+	t.Helper()
+	name, version, _ := strings.Cut(pkg, "@")
+	size, there, err := o.stores["a.example/main"].Size(on + "/" + name + "@" + version + "_" + built + "-" + on + ".opkg")
+	if err != nil || !there {
+		t.Fatalf("%v %v", there, err)
+	}
+	return size
+}
+
+func installedOf(t *testing.T, opened *tree.Tree) []string {
+	t.Helper()
+	state := mustGet[*tree.State](t)(opened.State())
+	defer state.Close()
+	lines := []string{}
+	for _, one := range mustGet[[]solve.Installed](t)(state.Installed()) {
+		line := one.Header.Name.String() + "@" + short(one.Header.Version)
+		if one.Requested {
+			line += "!"
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func transactionsOf(t *testing.T, opened *tree.Tree) []tree.TransactionStatus {
+	t.Helper()
+	state := mustGet[*tree.State](t)(opened.State())
+	defer state.Close()
+	return mustGet[[]tree.TransactionStatus](t)(state.Transactions())
+}
+
+func transactionOf(t *testing.T, opened *tree.Tree, id tree.TransactionID) *tree.Transaction {
+	t.Helper()
+	state := mustGet[*tree.State](t)(opened.State())
+	defer state.Close()
+	return mustGet[*tree.Transaction](t)(state.Transaction(id))
+}
+
+func readIn(opened *tree.Tree, name string) string {
+	text, _ := os.ReadFile(filepath.Join(opened.Root(), name))
+	return string(text)
+}
+
+func expect(t *testing.T, what string, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) && len(got)+len(want) > 0 {
+		t.Errorf("%s:\n got %q\nwant %q", what, got, want)
+	}
+}
+
+func TestAChangeIsProposedAndThenApplied(t *testing.T) {
+	o, opened := world(t, tree.SecurityDefault)
+
+	// what a package needs comes before it, and is not asked for
+	jobs := []solve.Job{installJob(t, "app")}
+	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
+	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+app@1.0.0!")
+	wantFetch := []engine.Fetch{
+		{ID: idOf(t, "lib@1.0.0"), Size: sizeOf(t, o, "lib@1.0.0", "linux-arm64")},
+		{ID: idOf(t, "app@1.0.0"), Size: sizeOf(t, o, "app@1.0.0", "linux-arm64")},
+	}
+	if !slices.Equal(proposal.Fetch, wantFetch) || proposal.Reverses != nil {
+		t.Errorf("fetch %+v, reverses %v", proposal.Fetch, proposal.Reverses)
+	}
+	// proposing changes nothing
+	expect(t, "installed", installedOf(t, opened))
+	if all := transactionsOf(t, opened); len(all) != 0 {
+		t.Errorf("%v", all)
+	}
+
+	applied := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, proposal, refreshNow))
+	expect(t, "installed", installedOf(t, opened), "app@1.0.0!", "lib@1.0.0")
+	if readIn(opened, "bin/app") != "app 1.0.0" || readIn(opened, "bin/lib") != "lib 1.0.0" {
+		t.Error("the files are not what the packages have")
+	}
+	transaction := transactionOf(t, opened, *applied)
+	if transaction.Status != tree.StatusDone || len(transaction.Jobs) != 1 {
+		t.Errorf("%+v", transaction)
+	}
+
+	// asked for again, there is nothing to do, and nothing is recorded
+	nothing := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
+	if !nothing.IsEmpty() || len(nothing.Fetch) != 0 {
+		t.Errorf("%+v", nothing)
+	}
+	if id, err := engine.Apply(opened, o, nothing, refreshNow); id != nil || err != nil {
+		t.Errorf("%v %v", id, err)
+	}
+	if all := transactionsOf(t, opened); len(all) != 1 {
+		t.Errorf("%v", all)
+	}
+
+	// what another needs is not removed alone, and with it goes first
+	if _, err := engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), false)}); codeOf(err) != "unsolvable" {
+		t.Errorf("%v", err)
+	}
+	both := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), true)}))
+	// whether what is removed was asked for is filled in when it begins
+	expect(t, "removal", written(both.Operations), "-app@1.0.0", "-lib@1.0.0")
+	if len(both.Fetch) != 0 {
+		t.Errorf("%+v", both.Fetch)
+	}
+	mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, both, refreshNow))
+	expect(t, "installed", installedOf(t, opened))
+	if readIn(opened, "bin/app") != "" {
+		t.Error("a file of a package that was removed is there")
+	}
+}
+
+func TestAPackageIsUpdatedAndTheUpdateReversed(t *testing.T) {
+	o, opened := world(t, tree.SecurityDefault)
+	first := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "app")}))
+	firstID := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, first, refreshNow))
+	everything := []solve.Job{solve.Upgrade()}
+
+	// nothing is newer: updating everything does nothing
+	if proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, everything)); !proposal.IsEmpty() {
+		t.Errorf("%+v", proposal)
+	}
+	o.publish("a.example", "lib@2.0.0", "linux-arm64")
+	// what the tree has not been told of by a refresh is not there
+	if proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, everything)); !proposal.IsEmpty() {
+		t.Errorf("%+v", proposal)
+	}
+	mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+
+	// installing something else leaves what is installed as it is
+	other := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "tool")}))
+	expect(t, "other", written(other.Operations), "+tool@1.0.0!")
+
+	// an update puts the newer in the place of the older, as it was
+	for _, jobs := range [][]solve.Job{{solve.Update(nameOf(t, "lib"))}, everything} {
+		proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
+		expect(t, "update", written(proposal.Operations), "+lib@2.0.0", "-lib@1.0.0")
+	}
+	update := mustGet[*engine.Proposal](t)(engine.Propose(opened, everything))
+	updated := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, update, refreshNow))
+	expect(t, "installed", installedOf(t, opened), "app@1.0.0!", "lib@2.0.0")
+	if readIn(opened, "bin/lib") != "lib 2.0.0" {
+		t.Error("the file is not the newer package's")
+	}
+
+	// the one before it changed a package that was changed since, and is
+	// not reversed until this one is
+	if _, err := engine.ProposeReversal(opened, *firstID); codeOf(err) != "not-reversible" {
+		t.Errorf("%v", err)
+	}
+
+	// reversing it puts back the build there was, from the cache: the
+	// repository is not asked, and need not have it any more
+	delete(o.stores, "a.example/main")
+	o.reached = nil
+	back := mustGet[*engine.Proposal](t)(engine.ProposeReversal(opened, *updated))
+	expect(t, "back", written(back.Operations), "+lib@1.0.0", "-lib@2.0.0")
+	if back.Reverses == nil || *back.Reverses != *updated || len(back.Fetch) != 0 {
+		t.Errorf("%+v", back)
+	}
+	reversed := mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, back, refreshNow))
+	if len(o.reached) != 0 {
+		t.Errorf("reached %q", o.reached)
+	}
+	expect(t, "installed", installedOf(t, opened), "app@1.0.0!", "lib@1.0.0")
+	if readIn(opened, "bin/lib") != "lib 1.0.0" {
+		t.Error("the file is not the older package's")
+	}
+	if reverses := transactionOf(t, opened, *reversed).Reverses; reverses == nil || *reverses != *updated {
+		t.Errorf("%v", reverses)
+	}
+
+	// and now the one before it can be: it takes out what it installed
+	all := mustGet[*engine.Proposal](t)(engine.ProposeReversal(opened, *firstID))
+	expect(t, "all", written(all.Operations), "-app@1.0.0", "-lib@1.0.0")
+}
+
+func TestWhatCannotBeGotStopsAChangeBeforeItBegins(t *testing.T) {
+	o, opened := world(t, tree.SecurityDefault)
+	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "app")}))
+	delete(o.stores, "a.example/main")
+	if _, err := engine.Apply(opened, o, proposal, refreshNow); codeOf(err) != "no-such-repository" {
+		t.Errorf("%v", err)
+	}
+	if all := transactionsOf(t, opened); len(all) != 0 || readIn(opened, "bin/lib") != "" {
+		t.Errorf("%v", all)
+	}
+}
+
+func TestATransactionThatDidNotFinishIsTakenUpAgain(t *testing.T) {
+	o, opened := world(t, tree.SecurityDefault)
+	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "app")}))
+	// begun, and not done
+	ids := []orbital.ID{idOf(t, "lib@1.0.0"), idOf(t, "app@1.0.0")}
+	got := mustGet[[]engine.Obtained](t)(engine.Obtain(opened, o, ids, refreshNow))
+	transaction := mustGet[tree.TransactionID](t)(tree.ParseTransactionID("3NnzQ7g1lKPBDW6SDpUWZGSOIGd"))
+	archives := engine.NewArchives(got)
+	err := opened.Begin(transaction, proposal.Jobs, proposal.Policy, nil, proposal.Operations, archives)
+	archives.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// nothing else is applied meanwhile
+	if _, err := engine.Apply(opened, o, proposal, refreshNow); codeOf(err) != "unfinished-transaction" {
+		t.Errorf("%v", err)
+	}
+
+	// an archive that is gone from the cache is fetched again
+	if err := os.Remove(got[0].Path); err != nil {
+		t.Fatal(err)
+	}
+	o.reached = nil
+	if err := engine.Retry(opened, o, transaction, refreshNow); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "reached", o.reached, "a.example/main")
+	expect(t, "installed", installedOf(t, opened), "app@1.0.0!", "lib@1.0.0")
+	if readIn(opened, "bin/app") != "app 1.0.0" {
+		t.Error("the file is not the package's")
+	}
+
+	// and one that is done is not taken up
+	if err := engine.Retry(opened, o, transaction, refreshNow); codeOf(err) != "invalid-transaction" {
+		t.Errorf("%v", err)
+	}
+	unknown := mustGet[tree.TransactionID](t)(tree.ParseTransactionID("3NnzQ7hukquUC5KuGBoKjcxB2D9"))
+	if err := engine.Retry(opened, o, unknown, refreshNow); codeOf(err) != "no-such-transaction" {
+		t.Errorf("%v", err)
 	}
 }
