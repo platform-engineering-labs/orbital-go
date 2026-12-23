@@ -3,6 +3,7 @@ package tree
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"math"
 	"time"
 
@@ -34,6 +35,10 @@ type Remote interface {
 	// Source returns the store that the repository of a trust list entry is
 	// in, to read.
 	Source(entry TrustEntry) (repository.Source, error)
+	// Store returns the store that the repository of a trust list entry is
+	// published to, to change: where the entry says it publishes, or where
+	// it is.
+	Store(entry TrustEntry) (repository.Store, error)
 	// Fetch writes the file at a URL to to: a package that was given by
 	// where it is, and is in no repository.
 	Fetch(url string, to io.Writer) error
@@ -48,6 +53,56 @@ func hasChain(trust *opki.DomainTrust, signer opki.KeyID) bool {
 	}
 	issuer := trust.Cert(leaf.IssuerKeyID())
 	return issuer != nil && trust.Cert(issuer.IssuerKeyID()) != nil
+}
+
+// Covering returns a trust that has the certificates of more of signers
+// than trust has, looked up, or nil where there is nothing to add: trust has
+// them all, or the publisher has none for those it lacks. Nothing is kept.
+func Covering(remote Remote, trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
+	return covering(nil, remote, trust, signers)
+}
+
+func covering(logger *slog.Logger, remote Remote, trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	more, added := trust.Clone(), false
+	for _, signer := range signers {
+		if hasChain(more, signer) {
+			continue
+		}
+		chain, err := remote.Chain(trust.Domain, signer)
+		if err != nil {
+			// the publisher has no such key: what it signed does not verify
+			if errors.Is(err, opki.CodeCertificateNotFound) || orbital.CodeOf(err) == string(opki.CodeCertificateNotFound) {
+				logger.Debug("the publisher has no certificate for a key", "publisher", trust.Domain.String(), "key", signer.String())
+				continue
+			}
+			return nil, lookupFailed(trust.Domain, err.Error())
+		}
+		if err := more.Merge(chain); err != nil {
+			return nil, lookupFailed(trust.Domain, err.Error())
+		}
+		logger.Debug("looked up the certificates of a key", "publisher", trust.Domain.String(), "key", signer.String())
+		added = true
+	}
+	if !added {
+		return nil, nil
+	}
+	return more, nil
+}
+
+// LookedUp returns a publisher's trust, looked up now and not kept: all of
+// what held has looked up again, or with nil the roots alone.
+func LookedUp(remote Remote, publisher opki.Domain, held *opki.DomainTrust) (*opki.DomainTrust, error) {
+	fetched, err := remote.Trust(publisher, held)
+	if err != nil {
+		return nil, lookupFailed(publisher, err.Error())
+	}
+	if fetched.Domain != publisher {
+		return nil, lookupFailed(publisher, "what was found is the trust of "+fetched.Domain.String())
+	}
+	return fetched, nil
 }
 
 func lookupFailed(publisher opki.Domain, why string) error {
@@ -73,26 +128,9 @@ func (t *Tree) cover(state *State, remote Remote, trust *opki.DomainTrust, signe
 	if t.config.Security == SecurityOffline {
 		return nil, nil
 	}
-	more, added := trust.Clone(), false
-	for _, signer := range signers {
-		if hasChain(more, signer) {
-			continue
-		}
-		chain, err := remote.Chain(trust.Domain, signer)
-		if err != nil {
-			// the publisher has no such key: what it signed does not verify
-			if errors.Is(err, opki.CodeCertificateNotFound) || orbital.CodeOf(err) == string(opki.CodeCertificateNotFound) {
-				continue
-			}
-			return nil, lookupFailed(trust.Domain, err.Error())
-		}
-		if err := more.Merge(chain); err != nil {
-			return nil, lookupFailed(trust.Domain, err.Error())
-		}
-		added = true
-	}
-	if !added {
-		return nil, nil
+	more, err := covering(t.Logger(), remote, trust, signers)
+	if err != nil || more == nil {
+		return nil, err
 	}
 	if err := state.SetTrust(more); err != nil {
 		return nil, err
@@ -278,6 +316,18 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 		if one.Err == nil {
 			one.Platforms, trust, one.Err = t.refreshOne(state, remote, entry, trust, policy)
 			trusts[publisher] = trust
+		}
+		if one.Err != nil {
+			t.Logger().Warn("a repository was not refreshed", "repository", one.Repository, "error", one.Err.Error())
+		}
+		for _, platform := range one.Platforms {
+			t.Logger().Debug("refreshed a repository", "repository", one.Repository,
+				"platform", platform.Platform.String(), "state", platform.Refreshed.State,
+				"left out", len(platform.Refreshed.Unverified))
+			for _, unverified := range platform.Refreshed.Unverified {
+				t.Logger().Warn("a repository lists a package that does not verify",
+					"repository", one.Repository, "package", unverified.ID.String(), "why", unverified.Why.Error())
+			}
 		}
 		t.Report(Event{Kind: EventRefreshed, Repository: one.Repository, Refreshed: &one})
 		all = append(all, one)

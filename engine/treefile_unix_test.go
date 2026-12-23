@@ -3,15 +3,19 @@
 package engine_test
 
 import (
+	"bytes"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/engine"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
@@ -337,6 +341,231 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := opened.Bring(junk); codeOf(err) != "invalid-archive" {
+		t.Errorf("%v", err)
+	}
+}
+
+// listing is what a repository lists, each package as name@version platform
+// channels.
+func listing(listed []engine.Listed) []string {
+	lines := []string{}
+	for _, one := range listed {
+		var channels []string
+		for _, channel := range one.Entry.Channels {
+			channels = append(channels, channel.String())
+		}
+		lines = append(lines, one.Entry.Header.Name.String()+"@"+short(one.Entry.Header.Version)+" "+
+			one.Platform.String()+" "+strings.Join(channels, ","))
+	}
+	return lines
+}
+
+func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
+	remote := publisherOnly(t)
+	remote.publisher("b.example")
+	remote.publish("a.example", "mac@1.0.0", "darwin-arm64")
+	added := remote.build("a.example", "new@2.0.0", "linux-arm64", remote.keys["a.example"])
+	// a repository that the trust list has, and that is not made yet
+	remote.stores["a.example/next"] = repository.NewMemoryStore()
+
+	next := entryOf(t, "a.example")
+	next.Address = mustGet[repository.Address](t)(repository.ParseAddress("https://r.example/a.example/next"))
+	next.Priority = 1
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		Repositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example"), next},
+		Clock:        func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	contents := func(named string, all bool) []string {
+		t.Helper()
+		return listing(mustGet[[]engine.Listed](t)(opened.RepositoryContents(named, all)))
+	}
+
+	// by its publisher and name, and not by its name alone
+	const main, nextName = "a.example/main", "a.example/next"
+	expect(t, "next", contents(nextName, false))
+	for named, code := range map[string]string{
+		"c.example/main": "no-such-repository", "main": "invalid-repository", "Not A Name": "invalid-repository",
+	} {
+		if _, err := opened.RepositoryContents(named, false); codeOf(err) != code {
+			t.Errorf("%s: %v", named, err)
+		}
+	}
+
+	// what the tree takes from it, and everything it has
+	expect(t, "taken", contents(main, false),
+		"app@1.0.0 linux-arm64 stable", "lib@1.0.0 linux-arm64 stable", "tool@1.0.0 all-all stable")
+	expect(t, "all", contents(main, true),
+		"tool@1.0.0 all-all stable", "mac@1.0.0 darwin-arm64 stable",
+		"app@1.0.0 linux-arm64 stable", "lib@1.0.0 linux-arm64 stable")
+
+	// published by the name, with a channel added and taken away, and yanked
+	dev, stable := repository.Channel("dev"), repository.Channel("stable")
+	published := mustGet[[]repository.Published](t)(opened.Publish(main, []string{added}, dev))
+	if len(published) != 1 || len(published[0].Added) != 1 {
+		t.Fatalf("%+v", published)
+	}
+	id := published[0].Added[0]
+	has := func(line string) {
+		t.Helper()
+		if all := contents(main, true); !slices.Contains(all, line) {
+			t.Errorf("%q is not in %q", line, all)
+		}
+	}
+	has("new@2.0.0 linux-arm64 dev")
+	mustGet[[]repository.Changed](t)(opened.SetChannel(main, id, stable, true))
+	has("new@2.0.0 linux-arm64 dev,stable")
+	mustGet[[]repository.Changed](t)(opened.SetChannel(main, id, dev, false))
+	has("new@2.0.0 linux-arm64 stable")
+	mustGet[[]repository.Changed](t)(opened.Yank(main, id))
+	if all := contents(main, true); len(all) != 4 {
+		t.Errorf("%q", all)
+	}
+
+	// a repository is made where the entry says, and published to
+	if _, err := opened.Publish(nextName, []string{added}, stable); codeOf(err) != "no-such-repository" {
+		t.Errorf("%v", err)
+	}
+	if err := opened.InitRepository(nextName); err != nil {
+		t.Fatal(err)
+	}
+	mustGet[[]repository.Published](t)(opened.Publish(nextName, []string{added}, stable))
+	expect(t, "next", contents(nextName, true), "new@2.0.0 linux-arm64 stable")
+}
+
+func TestAPackageIsFetchedWithoutBeingInstalledAndAnArchiveChecked(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	remote := publisherOnly(t)
+	remote.publisher("c.example")
+	remote.publish("a.example", "app@2.0.0", "linux-arm64")
+	remote.publish("a.example", "mac@1.0.0", "darwin-arm64")
+	forged := remote.build("a.example", "forged@1.0.0", "all-all", remote.keys["c.example"])
+	open := engine.Open{
+		Which: engine.At(root), Remote: remote, Repositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock: func() time.Time { return refreshNow },
+	}
+	mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
+
+	// on a tree that was opened to read, and never refreshed
+	opened := mustGet[*engine.Orbital](t)(open.Open(t.Context()))
+	defer opened.Close()
+	to := filepath.Join(t.TempDir(), "fetched")
+	names := func(paths []string) []string {
+		var names []string
+		for _, path := range paths {
+			if _, err := os.Stat(path); err != nil {
+				t.Error(err)
+			}
+			names = append(names, filepath.Base(path))
+		}
+		return names
+	}
+	// the newest, and a version that is asked for
+	got := mustGet[[]string](t)(opened.Fetch(to, nil, requestOf(t, "a.example/app"), requestOf(t, "a.example/app@1.0.0")))
+	expect(t, "fetched", names(got), "app@2.0.0_"+built+"-linux-arm64.opkg", "app@1.0.0_"+built+"-linux-arm64.opkg")
+	// nothing was installed, and nothing of the tree was changed
+	expect(t, "installed", installedOf(t, opened.Tree()))
+	if all := mustGet[[]engine.PackageStatus](t)(opened.Available()); len(all) != 0 {
+		t.Errorf("%d names", len(all))
+	}
+
+	// for a platform the tree is not for
+	mac := mustGet[orbital.Platform](t)(orbital.ParsePlatform("darwin-arm64"))
+	got = mustGet[[]string](t)(opened.Fetch(to, &mac, requestOf(t, "a.example/mac")))
+	expect(t, "fetched", names(got), "mac@1.0.0_"+built+"-darwin-arm64.opkg")
+	if _, err := opened.Fetch(to, nil, requestOf(t, "a.example/mac")); codeOf(err) != "no-such-package" {
+		t.Errorf("%v", err)
+	}
+
+	// an archive that is in no tree is checked against its publisher
+	if id := mustGet[orbital.ID](t)(opened.Validate(got[0])); id.Name.String() != "a.example/mac" {
+		t.Errorf("%s", id)
+	}
+	if _, err := opened.Validate(forged); codeOf(err) != "no-valid-signature" {
+		t.Errorf("%v", err)
+	}
+	if _, err := opened.Validate(filepath.Join(t.TempDir(), "none.opkg")); codeOf(err) != "io" {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	remote := publisherOnly(t)
+	var logged bytes.Buffer
+	open := engine.Open{
+		Which: engine.At(root), Remote: remote, Repositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:  func() time.Time { return refreshNow },
+		Logger: slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	}
+	opened := mustGet[*engine.Orbital](t)(open.Init(linuxTree(t)))
+	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	mustGet[*tree.TransactionID](t)(opened.Install(requestOf(t, "app")))
+	// something in the tree that no package put there
+	mine := filepath.Join(root, "bin", "mine")
+	if err := os.WriteFile(mine, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opened.Close()
+
+	// what was done was logged, to the logger that was given
+	for _, said := range []string{
+		`msg="made a tree"`, `msg="refreshed a repository"`, `msg="fetched a package"`,
+		`msg="began a transaction"`, `msg="an operation is done"`, `msg="finished a transaction"`,
+	} {
+		if !strings.Contains(logged.String(), said) {
+			t.Errorf("%s was not logged:\n%s", said, logged.String())
+		}
+	}
+
+	// a tree is not made over another unless that is asked for
+	if _, err := open.Init(linuxTree(t)); codeOf(err) != "tree-exists" {
+		t.Errorf("%v", err)
+	}
+	forcing := open
+	forcing.Force = true
+	opened = mustGet[*engine.Orbital](t)(forcing.Init(linuxTree(t)))
+	expect(t, "installed", installedOf(t, opened.Tree()))
+	if readIn(opened.Tree(), "bin/app") != "" || readIn(opened.Tree(), "bin/mine") != "mine" {
+		t.Error("what a package put there stayed, or what none did went")
+	}
+
+	// destroyed: what packages put there goes, and what did not stays
+	mustGet[[]tree.Refreshed](t)(opened.Refresh())
+	mustGet[*tree.TransactionID](t)(opened.Install(requestOf(t, "tool")))
+	if err := opened.Destroy(); err != nil {
+		t.Fatal(err)
+	}
+	gone := func(path string) bool { _, err := os.Lstat(path); return os.IsNotExist(err) }
+	if open.Ready() || !gone(filepath.Join(root, ".ops")) || !gone(filepath.Join(root, "bin", "tool")) || gone(mine) {
+		t.Error("the tree was not destroyed as it is to be")
+	}
+
+	// a tree that has nothing else in it goes with its directory
+	other := filepath.Join(t.TempDir(), "other")
+	empty := mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(other), Remote: remote}.Init(linuxTree(t)))
+	if err := empty.Destroy(); err != nil || !gone(other) {
+		t.Errorf("%v", err)
+	}
+
+	// with everything in it, when that is asked for: what no package put
+	// there goes too
+	whole := mustGet[*engine.Orbital](t)(open.Init(linuxTree(t)))
+	if err := whole.Nuke(); err != nil || gone(mine) == false || !gone(root) {
+		t.Errorf("%v", err)
+	}
+
+	// one that was opened to read is not destroyed
+	mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
+	reader := mustGet[*engine.Orbital](t)(open.Open(t.Context()))
+	defer reader.Close()
+	if err := reader.Nuke(); codeOf(err) != "read-only" {
+		t.Errorf("%v", err)
+	}
+	if err := reader.Destroy(); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)
 	}
 }

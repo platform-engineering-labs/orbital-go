@@ -4,6 +4,7 @@ package engine
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"reflect"
 	"syscall"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
@@ -76,6 +78,11 @@ type Open struct {
 	// Chooser is who chooses when a name without a publisher is more than
 	// one package, or nil.
 	Chooser Chooser
+	// Force is to make a tree where there is one already: the one that is
+	// there is destroyed first, as [tree.Tree.Destroy] does it.
+	Force bool
+	// Logger is where what is done is logged. Nil is nowhere.
+	Logger *slog.Logger
 	// Progress is what listens to what is done to the tree: a refresh,
 	// getting packages, and a transaction. It only hears, and cannot stop
 	// any of it. Nil is nothing.
@@ -133,6 +140,7 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 		clock = time.Now
 	}
 	opened.SetProgress(o.Progress)
+	opened.SetLogger(o.Logger)
 	return &Orbital{tree: opened, remote: o.Remote, chooser: o.Chooser, clock: clock}
 }
 
@@ -145,10 +153,23 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	if err != nil {
 		return nil, err
 	}
+	if o.Force && tree.IsTree(root) {
+		there, err := tree.Open(context.Background(), root, tree.Writable)
+		if err != nil {
+			return nil, err
+		}
+		there.SetLogger(o.Logger)
+		if err := there.Destroy(); err != nil {
+			there.Close()
+			return nil, err
+		}
+	}
 	opened, err := tree.Init(root, config)
 	if err != nil {
 		return nil, err
 	}
+	opened.SetLogger(o.Logger)
+	opened.Logger().Info("made a tree", "tree", root, "platform", config.Platform.String())
 	state, err := opened.State()
 	if err == nil {
 		for _, entry := range o.Repositories {
@@ -197,6 +218,9 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 				return nil, err
 			}
 		case owner == 0:
+			if o.Logger != nil {
+				o.Logger.Info("the tree is root's: running again under sudo", "tree", root)
+			}
 			return nil, o.runAgain(root)
 		}
 	}
@@ -353,6 +377,7 @@ func reconcile(opened *tree.Tree, declared []tree.TrustEntry) error {
 			if _, err := state.RemoveRepository(entry.Address.Publisher, entry.Address.Name); err != nil {
 				return err
 			}
+			opened.Logger().Info("took a repository out of the trust list", "repository", entry.Repository())
 		}
 	}
 	for _, entry := range declared {
@@ -365,8 +390,10 @@ func reconcile(opened *tree.Tree, declared []tree.TrustEntry) error {
 		switch {
 		case was == nil:
 			err = state.AddRepository(entry)
+			opened.Logger().Info("added a repository to the trust list", "repository", entry.Repository())
 		case !reflect.DeepEqual(*was, entry):
 			err = state.UpdateRepository(entry)
+			opened.Logger().Info("changed a repository in the trust list", "repository", entry.Repository())
 		}
 		if err != nil {
 			return err
@@ -662,4 +689,114 @@ func (o *Orbital) RemoveRepository(publisher opki.Domain, name orbital.Name) (re
 		return err
 	})
 	return removed, err
+}
+
+// Destroy destroys the tree: see [tree.Tree.Destroy]. It is closed.
+func (o *Orbital) Destroy() error {
+	if o.fetched != "" {
+		os.RemoveAll(o.fetched)
+		o.fetched = ""
+	}
+	return o.tree.Destroy()
+}
+
+// Nuke destroys the tree and everything in its directory: see
+// [tree.Tree.Nuke]. It is closed.
+func (o *Orbital) Nuke() error {
+	if o.fetched != "" {
+		os.RemoveAll(o.fetched)
+		o.fetched = ""
+	}
+	return o.tree.Nuke()
+}
+
+// Fetch fetches the package each of requests asks for into dir, for
+// platform, or with nil for what the tree is for: see [FetchPackages]. A name
+// without a publisher is resolved among what the tree has to install.
+func (o *Orbital) Fetch(dir string, platform *orbital.Platform, requests ...orbital.Request) ([]string, error) {
+	var requirements []orbital.Requirement
+	for _, request := range requests {
+		name, err := Resolve(o.tree, request, o.chooser)
+		if err != nil {
+			return nil, err
+		}
+		requirements = append(requirements, request.Requirement(name))
+	}
+	of := o.tree.Config().Platform
+	if platform != nil {
+		of = *platform
+	}
+	return FetchPackages(o.tree, o.remote, requirements, of, dir, o.clock())
+}
+
+// Validate checks an archive that is in no tree: see [Validate].
+func (o *Orbital) Validate(path string) (orbital.ID, error) {
+	return Validate(o.remote, path, o.clock())
+}
+
+// RepositoryContents returns what a repository of the trust list has: see
+// [RepositoryContents].
+func (o *Orbital) RepositoryContents(named string, all bool) ([]Listed, error) {
+	entry, err := RepositoryNamed(o.tree, named)
+	if err != nil {
+		return nil, err
+	}
+	return RepositoryContents(o.tree, o.remote, *entry, all, o.clock())
+}
+
+// InitRepository makes a repository of the trust list, where it is published
+// to.
+func (o *Orbital) InitRepository(named string) error {
+	entry, err := RepositoryNamed(o.tree, named)
+	if err != nil {
+		return err
+	}
+	if err := InitRepository(o.remote, *entry); err != nil {
+		return err
+	}
+	o.tree.Logger().Info("made a repository", "repository", entry.Repository())
+	return nil
+}
+
+// Publish publishes archives to a repository of the trust list: see
+// [Publish].
+func (o *Orbital) Publish(named string, archives []string, channels ...repository.Channel) ([]repository.Published, error) {
+	entry, err := RepositoryNamed(o.tree, named)
+	if err != nil {
+		return nil, err
+	}
+	published, err := Publish(o.remote, *entry, archives, channels)
+	for _, one := range published {
+		o.tree.Logger().Info("published to a repository", "repository", entry.Repository(),
+			"platform", one.Platform.String(), "added", len(one.Added), "had", len(one.Had), "pruned", len(one.Removed))
+	}
+	return published, err
+}
+
+// Yank yanks a package from a repository of the trust list.
+func (o *Orbital) Yank(named string, id orbital.ID) ([]repository.Changed, error) {
+	entry, err := RepositoryNamed(o.tree, named)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := Yank(o.remote, *entry, id)
+	if err == nil {
+		o.tree.Logger().Info("yanked a package", "repository", entry.Repository(), "package", id.String())
+	}
+	return changed, err
+}
+
+// SetChannel puts a package of a repository of the trust list in a channel,
+// or with add false takes it from one.
+func (o *Orbital) SetChannel(named string, id orbital.ID, channel repository.Channel, add bool) ([]repository.Changed, error) {
+	entry, err := RepositoryNamed(o.tree, named)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := SetChannel(o.remote, *entry, id, channel, add)
+	if err == nil {
+		o.tree.Logger().Info("changed a package's channel", "repository", entry.Repository(),
+			"package", id.String(), "channel", channel.String(), "in", add)
+	}
+	return changed, err
 }

@@ -3,6 +3,8 @@
 package tree
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
@@ -105,7 +107,11 @@ func (t *Tree) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, re
 			return err
 		}
 	}
-	return state.Begin(id, jobs, policy, reverses, operations)
+	if err := state.Begin(id, jobs, policy, reverses, operations); err != nil {
+		return err
+	}
+	t.Logger().Info("began a transaction", "transaction", id.String(), "operations", len(operations))
+	return nil
 }
 
 // Resume does the operations of the open transaction id that are not done,
@@ -166,6 +172,8 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 			if err := state.Complete(id, index, nil); err != nil {
 				return err
 			}
+			t.Logger().Debug("an operation is done", "transaction", id.String(),
+				"change", string(operation.Change), "package", operation.Package.String())
 			t.Report(Event{Kind: EventDone, Operation: operation, Place: index + 1, Of: of})
 			continue
 		}
@@ -194,9 +202,15 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 		if err := state.Complete(id, index, manifest); err != nil {
 			return err
 		}
+		t.Logger().Debug("an operation is done", "transaction", id.String(),
+			"change", string(operation.Change), "package", operation.Package.String())
 		t.Report(Event{Kind: EventDone, Operation: operation, Place: index + 1, Of: of})
 	}
-	return state.Finish(id)
+	if err := state.Finish(id); err != nil {
+		return err
+	}
+	t.Logger().Info("finished a transaction", "transaction", id.String())
+	return nil
 }
 
 // Abandon closes the open transaction id as it stands. The tree is left as
@@ -330,4 +344,72 @@ func (t *Tree) allows(state *State, reversed TransactionID, reversal *Reversal, 
 		return notReversible(reversed, "the packages that are installed now do not allow it alone")
 	}
 	return nil
+}
+
+// Destroy destroys the tree: it takes out the files of every package that is
+// installed, and then the tree's own directory, with its database and its
+// cache. What is in the tree's directory that no package put there is left,
+// and the directory itself goes only if it is empty. The tree is closed. The
+// registry is not touched: a tree that is in it is forgotten there by
+// whoever keeps it.
+//
+// It fails with [orbital.CodeReadOnly] on a tree that was opened to read,
+// and as taking files out does. What was taken out before an error stays
+// out.
+func (t *Tree) Destroy() error {
+	if err := t.writable(); err != nil {
+		return err
+	}
+	state, err := t.State()
+	if err != nil {
+		return err
+	}
+	installed, err := state.Installed()
+	for index := 0; err == nil && index < len(installed); index++ {
+		var record *Record
+		if record, err = state.Get(installed[index].Header.PackageName()); err == nil && record != nil {
+			err = RemoveFiles(t.root, record.Manifest, func(string) (bool, error) { return false, nil })
+		}
+	}
+	state.Close()
+	if err != nil {
+		return err
+	}
+	data := t.DataDir()
+	if err := os.RemoveAll(data); err != nil {
+		return ioAt(data, err)
+	}
+	// the directory goes if nothing else is in it
+	os.Remove(t.root)
+	t.Logger().Info("destroyed a tree", "tree", t.root)
+	return t.Close()
+}
+
+// Nuke destroys the tree and everything in its directory, whoever put it
+// there: the directory is deleted whole. [Tree.Destroy] is the one that
+// leaves what no package put there. The tree is closed.
+//
+// It fails with [orbital.CodeReadOnly] on a tree that was opened to read,
+// and with [orbital.CodeInvalidRequest] for a tree whose directory is /,
+// which is never deleted: with nothing deleted.
+func (t *Tree) Nuke() error {
+	if err := t.writable(); err != nil {
+		return err
+	}
+	real, err := filepath.EvalSymlinks(t.root)
+	if err == nil {
+		real, err = filepath.Abs(real)
+	}
+	if err != nil {
+		return ioAt(t.root, err)
+	}
+	if filepath.Dir(real) == real {
+		return errorf(orbital.CodeInvalidRequest,
+			"%s: the root of the file system is not deleted: destroy the tree without that", t.root)
+	}
+	if err := os.RemoveAll(real); err != nil {
+		return ioAt(real, err)
+	}
+	t.Logger().Info("destroyed a tree, with everything in it", "tree", t.root)
+	return t.Close()
 }

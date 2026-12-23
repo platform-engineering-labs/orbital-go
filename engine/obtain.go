@@ -195,7 +195,12 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 		if !isFile(path) {
 			continue
 		}
-		if against.check(path, id) == nil {
+		failed := against.check(path, id)
+		if failed != nil {
+			t.Logger().Warn("an archive in the cache is not used, and is deleted", "path", path, "why", failed.Error())
+		}
+		if failed == nil {
+			t.Logger().Debug("a package is in the cache", "package", id.String(), "path", path)
 			t.Report(tree.Event{Kind: tree.EventCached, ID: id})
 			return &Obtained{ID: id, Path: path}, nil
 		}
@@ -234,6 +239,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 				return nil, err
 			}
 			t.Report(tree.Event{Kind: tree.EventVerified, ID: id})
+			t.Logger().Debug("fetched a package", "package", id.String(), "repository", entry.Repository())
 			return &Obtained{ID: id, Path: path, Fetched: true}, nil
 		}
 	}
@@ -329,5 +335,6 @@ func keep(t *tree.Tree, given string, id orbital.ID, against *verifying) (*Obtai
 		return nil, ioAt(path, err)
 	}
 	t.Report(tree.Event{Kind: tree.EventVerified, ID: id})
+	t.Logger().Debug("a package was given as a file, and is kept in the cache", "package", id.String(), "file", given)
 	return &Obtained{ID: id, Path: path}, nil
 }

@@ -143,6 +143,13 @@ func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainT
 	return all.Clone(), nil
 }
 
+func (o *outside) Store(entry tree.TrustEntry) (repository.Store, error) {
+	if store, ok := o.stores[entry.Repository()]; ok {
+		return store, nil
+	}
+	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository()}
+}
+
 func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
 	if store, ok := o.stores[entry.Repository()]; ok {
 		return store, nil

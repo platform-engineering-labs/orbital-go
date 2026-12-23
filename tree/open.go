@@ -2,6 +2,7 @@ package tree
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -61,6 +62,8 @@ type Tree struct {
 	access Access
 	// progress is what listens to what is done to the tree, or nil.
 	progress Progress
+	// logger is where what is done is logged, or nil for nowhere.
+	logger *slog.Logger
 	// lock is held for as long as the tree is open to be changed.
 	lock *os.File
 }
@@ -209,6 +212,19 @@ func (t *Tree) Root() string { return t.root }
 // Config returns the tree's configuration.
 func (t *Tree) Config() Config { return t.config }
 
+// SetLogger says where what is done to the tree is logged from here on. With
+// nil, it is logged nowhere.
+func (t *Tree) SetLogger(logger *slog.Logger) { t.logger = logger }
+
+// Logger returns where what is done to the tree is logged: a logger that
+// says nothing, where none was given.
+func (t *Tree) Logger() *slog.Logger {
+	if t.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return t.logger
+}
+
 // SetConfig writes the tree's configuration again, as config. The platform
 // is what a tree is for, and is not changed.
 //
@@ -247,6 +263,7 @@ func (t *Tree) SetConfig(config Config) error {
 		return ioAt(file, err)
 	}
 	t.config = config
+	t.Logger().Info("wrote a tree's configuration", "tree", t.root)
 	return nil
 }
 

@@ -26,7 +26,7 @@ type Online struct {
 	// S3 opens a repository that is in a bucket. It is nil in a program that
 	// does not use package repository/s3store, where such a repository is
 	// [orbital.CodeInvalidRepository].
-	S3 func(ctx context.Context, url string) (repository.Source, error)
+	S3 func(ctx context.Context, url string) (repository.Store, error)
 }
 
 // NewOnline returns what is outside a tree, with lookup to read DNS through.
@@ -85,6 +85,35 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 		return errorf(orbital.CodeNoSuchPackage, "there is no package at %s", url)
 	}
 	return nil
+}
+
+// Store returns the store that the repository of a trust list entry is
+// published to, to change: where the entry says it publishes, or where it
+// is. A repository that is only read over HTTPS cannot be changed, and is
+// [orbital.CodeInvalidRepository].
+func (o *Online) Store(entry tree.TrustEntry) (repository.Store, error) {
+	address := entry.Address
+	if entry.Publish != nil {
+		address = *entry.Publish
+	}
+	switch address.Kind {
+	case repository.KindFile:
+		path := address.Path()
+		if path == "" {
+			return nil, errorf(orbital.CodeInvalidRepository, "%s names no directory", address)
+		}
+		return repository.NewFsStore(path), nil
+	case repository.KindHTTPS:
+		return nil, errorf(orbital.CodeInvalidRepository,
+			"%s is read over HTTPS, which nothing is published over: the entry says where it is published to", address)
+	case repository.KindS3:
+		if o.S3 == nil {
+			return nil, errorf(orbital.CodeInvalidRepository,
+				"%s is in a bucket, and this was built without the store for one", address)
+		}
+		return o.S3(o.context(), address.URI)
+	}
+	return nil, errorf(orbital.CodeInvalidRepository, "%s is in no kind of store that is known", address)
 }
 
 // Source returns the store that the repository of a trust list entry is in,

@@ -42,6 +42,9 @@ const (
 
 // allPlatforms is every platform a repository may have packages for, in the
 // order of their names.
+// Platforms returns every platform a repository may have packages for.
+func Platforms() []orbital.Platform { return allPlatforms() }
+
 func allPlatforms() []orbital.Platform {
 	var platforms []orbital.Platform
 	for _, text := range []string{"all-all", "darwin-all", "darwin-arm64", "linux-all", "linux-arm64", "linux-x8664"} {
