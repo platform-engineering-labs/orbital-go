@@ -1,5 +1,5 @@
-// Package schema is where this module uses Pkl: the modules that an Opkgfile
-// and a tree's tree.pkl amend, and the evaluation of a file against them.
+// Package schema is where this module uses Pkl: the modules that an Opkgfile,
+// a tree's tree.pkl and a Treefile amend, and the evaluation of a file against them.
 // Nothing else in the module imports pkl-go.
 //
 // The modules are the Rust repository's: the two hold the same files.

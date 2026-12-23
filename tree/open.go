@@ -207,6 +207,47 @@ func (t *Tree) Root() string { return t.root }
 // Config returns the tree's configuration.
 func (t *Tree) Config() Config { return t.config }
 
+// SetConfig writes the tree's configuration again, as config. The platform
+// is what a tree is for, and is not changed.
+//
+// It fails with [orbital.CodeReadOnly] on a tree that was opened to read,
+// and with [orbital.CodeInvalidPlatform] where config is for another
+// platform.
+func (t *Tree) SetConfig(config Config) error {
+	if t.access != Writable {
+		return errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.root)
+	}
+	if config.Platform != t.config.Platform {
+		return errorf(orbital.CodeInvalidPlatform,
+			"invalid platform %q: the tree is for another platform, which is not changed", config.Platform)
+	}
+	if config == t.config {
+		return nil
+	}
+	data := t.DataDir()
+	staged, err := os.CreateTemp(data, ".tmp-*")
+	if err != nil {
+		return ioAt(data, err)
+	}
+	defer os.Remove(staged.Name())
+	_, err = staged.WriteString(config.PKL())
+	if closing := staged.Close(); err == nil {
+		err = closing
+	}
+	if err == nil {
+		err = os.Chmod(staged.Name(), 0o644)
+	}
+	file := filepath.Join(data, TreeFile)
+	if err == nil {
+		err = os.Rename(staged.Name(), file)
+	}
+	if err != nil {
+		return ioAt(file, err)
+	}
+	t.config = config
+	return nil
+}
+
 // Access returns what the tree is open for.
 func (t *Tree) Access() Access { return t.access }
 

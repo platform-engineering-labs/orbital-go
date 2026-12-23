@@ -239,6 +239,10 @@ type Options struct {
 	// MaxDecisions is the most decisions the search may make. Nil is no
 	// limit.
 	MaxDecisions *uint64
+	// Exact is that the tree have only what the jobs ask for and what that
+	// needs: what is installed does not stay because it is installed, and
+	// is removed unless something needs it. A frozen package stays.
+	Exact bool
 }
 
 // DefaultOptions returns the policy [Updated] and [DefaultMaxDecisions].
@@ -433,8 +437,12 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 			clause(orbital.Reason{Kind: orbital.ReasonFrozen, ID: c.id}, c.v.Positive())
 		}
 	}
-	// 3. what is installed stays, at some version, unless it is removed
+	// 3. what is installed stays, at some version, unless it is removed,
+	// or only what is asked for is to be there
 	for _, name := range heldNames {
+		if options.Exact {
+			break
+		}
 		if _, gone := removed[name]; gone {
 			continue
 		}

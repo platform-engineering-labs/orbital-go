@@ -38,9 +38,15 @@ type Proposal struct {
 	// Fetch is the packages that would be fetched, in the order they are
 	// installed.
 	Fetch []Fetch
+	// Asked is the names that are asked for, where Exactly: the proposal is
+	// of everything a tree is to have, as one made from a Treefile is. Once
+	// it is applied, a package that is installed is recorded as asked for
+	// when its name is one of these, and as not when it is not.
+	Asked   []orbital.PackageName
+	Exactly bool
 }
 
-// IsEmpty reports whether there is nothing to do.
+// IsEmpty reports whether there is nothing to install or remove.
 func (p *Proposal) IsEmpty() bool { return len(p.Operations) == 0 }
 
 // copies opens the copies of metadata the tree has of a repository, in the
@@ -247,6 +253,138 @@ func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) {
 	if err != nil {
 		return nil, err
 	}
+	return proposalOf(t, pool, installed, solution, jobs, nil, false)
+}
+
+// afterwards returns the packages a tree has once a solution is done: what
+// is installed and stays, and what comes.
+func afterwards(pool *solve.Pool, installed []solve.Installed, solution *solve.Solution) ([]*orbital.Header, error) {
+	var after []*orbital.Header
+	for _, one := range installed {
+		id, err := one.Header.ID()
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(solution.Remove, id) {
+			after = append(after, one.Header)
+		}
+	}
+	for _, id := range solution.Install {
+		header := pool.Get(id)
+		if header == nil {
+			return nil, noSuchPackage(id)
+		}
+		after = append(after, header)
+	}
+	return after, nil
+}
+
+func meetsOne(header *orbital.Header, requirements []orbital.Requirement) bool {
+	return slices.ContainsFunc(requirements, func(requirement orbital.Requirement) bool {
+		return solve.Meets(header, requirement)
+	})
+}
+
+// wanted returns, of after, the packages that are wanted: those that meet
+// one of requirements, and those that meet what a wanted package needs.
+func wanted(after []*orbital.Header, requirements []orbital.Requirement) []*orbital.Header {
+	var wanted []*orbital.Header
+	add := func(requirement orbital.Requirement) {
+		for _, header := range after {
+			if solve.Meets(header, requirement) && !slices.Contains(wanted, header) {
+				wanted = append(wanted, header)
+			}
+		}
+	}
+	for _, requirement := range requirements {
+		add(requirement)
+	}
+	for next := 0; next < len(wanted); next++ {
+		for _, requirement := range wanted[next].Requirements {
+			if requirement.Method == orbital.Depends {
+				add(requirement)
+			}
+		}
+	}
+	return wanted
+}
+
+// ProposeExactly proposes that the tree have exactly what requirements ask
+// for: a package that meets each, what those need, and nothing else. This is
+// what applying a Treefile proposes.
+//
+//   - It is solved with only what is asked for to be there: an install job
+//     for each requirement, in order, and what is installed does not stay
+//     because it is installed. So what is missing is installed, and what is
+//     installed that nothing asked for needs is removed.
+//   - What is installed and needed stays as it is: the policy is
+//     [solve.KeepInstalled], and nothing is updated.
+//   - A frozen package stays, and has to be wanted: one that neither meets
+//     a requirement nor meets what a wanted package needs is
+//     [orbital.CodeFrozen]. It is thawed first, or listed.
+//   - The jobs of the proposal are those install jobs, and then a remove
+//     job for each name that goes, by name, so that the transaction says
+//     what was done.
+//   - Whether a package is recorded as asked for is whether it meets one of
+//     the requirements, whatever it was before. That is so of what is
+//     installed already too, once the proposal is applied.
+//
+// It fails as [Propose] does, and with [orbital.CodeFrozen].
+func ProposeExactly(t *tree.Tree, requirements []orbital.Requirement) (*Proposal, error) {
+	pool, err := Pool(t)
+	if err != nil {
+		return nil, err
+	}
+	installed, err := installedIn(t)
+	if err != nil {
+		return nil, err
+	}
+	options := solve.DefaultOptions()
+	options.Policy = solve.KeepInstalled
+	options.Exact = true
+	jobs := make([]solve.Job, 0, len(requirements))
+	for _, requirement := range requirements {
+		jobs = append(jobs, solve.Install(requirement))
+	}
+	solution, err := solve.Solve(pool, installed, jobs, options)
+	if err != nil {
+		return nil, err
+	}
+	after, err := afterwards(pool, installed, solution)
+	if err != nil {
+		return nil, err
+	}
+	kept := wanted(after, requirements)
+	for _, one := range installed {
+		if one.Frozen && !slices.Contains(kept, one.Header) {
+			id, err := one.Header.ID()
+			if err != nil {
+				return nil, err
+			}
+			return nil, errorf(orbital.CodeFrozen, "%s is frozen: unfreeze it first", id)
+		}
+	}
+	var going []orbital.PackageName
+	for _, id := range solution.Remove {
+		comes := slices.ContainsFunc(solution.Install, func(other orbital.ID) bool { return other.Name == id.Name })
+		if !comes && !slices.Contains(going, id.Name) {
+			going = append(going, id.Name)
+		}
+	}
+	slices.SortFunc(going, compareNames)
+	for _, name := range going {
+		jobs = append(jobs, solve.Job{Kind: solve.JobRemove, Name: name})
+	}
+	return proposalOf(t, pool, installed, solution, jobs, requirements, true)
+}
+
+// proposalOf returns the proposal of a solution. With exactly, it is of
+// everything the tree is to have, and a package is asked for when it meets
+// one of requirements.
+func proposalOf(
+	t *tree.Tree, pool *solve.Pool, installed []solve.Installed, solution *solve.Solution,
+	jobs []solve.Job, requirements []orbital.Requirement, exactly bool,
+) (*Proposal, error) {
 	wasAsked := map[orbital.PackageName]bool{}
 	for _, one := range installed {
 		wasAsked[one.Header.PackageName()] = one.Requested
@@ -259,16 +397,19 @@ func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) {
 		}
 		incoming = append(incoming, header)
 	}
-	proposal := &Proposal{Jobs: jobs, Policy: options.Policy}
+	proposal := &Proposal{Jobs: jobs, Policy: solve.KeepInstalled, Exactly: exactly}
 	var ids []orbital.ID
 	for _, header := range neededFirst(incoming) {
 		id, err := header.ID()
 		if err != nil {
 			return nil, err
 		}
-		requested := wasAsked[id.Name] || slices.ContainsFunc(jobs, func(job solve.Job) bool {
-			return job.Kind == solve.JobInstall && solve.Meets(header, job.Requirement)
-		})
+		requested := meetsOne(header, requirements)
+		if !exactly {
+			requested = wasAsked[id.Name] || slices.ContainsFunc(jobs, func(job solve.Job) bool {
+				return job.Kind == solve.JobInstall && solve.Meets(header, job.Requirement)
+			})
+		}
 		proposal.Operations = append(proposal.Operations, tree.InstallOf(id, requested))
 		ids = append(ids, id)
 	}
@@ -297,6 +438,18 @@ func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) {
 	}
 	if proposal.Fetch, err = toFetch(t, entries, ids); err != nil {
 		return nil, err
+	}
+	if exactly {
+		after, err := afterwards(pool, installed, solution)
+		if err != nil {
+			return nil, err
+		}
+		for _, header := range after {
+			if meetsOne(header, requirements) {
+				proposal.Asked = append(proposal.Asked, header.PackageName())
+			}
+		}
+		slices.SortFunc(proposal.Asked, compareNames)
 	}
 	return proposal, nil
 }
@@ -403,6 +556,10 @@ func writable(t *tree.Tree) error {
 // and then begins a transaction and does it. The transaction's id is
 // returned, or nil for a proposal with nothing in it, which records nothing.
 //
+// A proposal that says the names that are asked for has what is installed
+// recorded so once the transaction is done, and where it has nothing to
+// install or remove, that is all that is done.
+//
 // Nothing is recorded and nothing is written to the tree until every package
 // is got. What the tree has become since the proposal was made is looked at
 // when the transaction begins, which refuses what no longer holds.
@@ -416,7 +573,7 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 	if err := writable(t); err != nil {
 		return nil, err
 	}
-	if proposal.IsEmpty() {
+	if proposal.IsEmpty() && !proposal.Exactly {
 		return nil, nil
 	}
 	state, err := t.State()
@@ -432,20 +589,59 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 		return nil, errorf(orbital.CodeUnfinishedTransaction,
 			"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
 	}
+	var done *tree.TransactionID
+	if !proposal.IsEmpty() {
+		id, err := transact(t, remote, proposal, now)
+		if err != nil {
+			return nil, err
+		}
+		done = &id
+	}
+	if proposal.Exactly {
+		if err := recordAsked(t, proposal.Asked); err != nil {
+			return nil, err
+		}
+	}
+	return done, nil
+}
+
+// transact gets the packages a proposal installs, and begins and does its
+// transaction.
+func transact(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) (tree.TransactionID, error) {
+	id := tree.NewTransactionIDNow()
 	got, err := Obtain(t, remote, installs(proposal.Operations), now)
 	if err != nil {
-		return nil, err
+		return id, err
 	}
 	archives := NewArchives(got)
 	defer archives.Close()
-	id := tree.NewTransactionIDNow()
 	if err := t.Begin(id, proposal.Jobs, proposal.Policy, proposal.Reverses, proposal.Operations, archives); err != nil {
-		return nil, err
+		return id, err
 	}
-	if err := t.Resume(id, archives); err != nil {
-		return nil, err
+	return id, t.Resume(id, archives)
+}
+
+// recordAsked records each installed package as asked for when its name is
+// one of asked, and as not when it is not.
+func recordAsked(t *tree.Tree, asked []orbital.PackageName) error {
+	state, err := t.State()
+	if err != nil {
+		return err
 	}
-	return &id, nil
+	defer state.Close()
+	installed, err := state.Installed()
+	if err != nil {
+		return err
+	}
+	for _, one := range installed {
+		name := one.Header.PackageName()
+		if requested := slices.Contains(asked, name); one.Requested != requested {
+			if _, err := state.SetRequested(name, requested); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Retry takes up the open transaction id again: it gets the packages that

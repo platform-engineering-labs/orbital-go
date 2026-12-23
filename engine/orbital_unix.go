@@ -208,6 +208,82 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 	return o.orbital(opened), nil
 }
 
+// WithTreefile makes the tree be what a Treefile says of it, and opens it to
+// be changed. This is the tree itself and its trust list: its packages are
+// [Orbital.ProposeTreefile].
+//
+//   - Where there is no tree, one is made, with the file's configuration:
+//     what it does not say of the platform is the machine's.
+//   - Where there is one, it is opened to be changed, with the user switched
+//     where that was asked for. The platform the file says is the tree's, or
+//     that is an error: what it does not say is the tree's own. Its security
+//     and how many transactions can be reversed are made to be the file's.
+//   - The trust list is made to be the file's repositories, whatever
+//     repositories were given otherwise.
+//
+// It fails as [Open.Init] and [Open.Open] do; with
+// [orbital.CodeInvalidPlatform] where the tree is for another platform than
+// the file says, or the machine's is not one a tree may be for; and with
+// [orbital.CodeUnfinishedTransaction] where the tree has a transaction open,
+// with nothing changed.
+func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error) {
+	root, err := o.Root()
+	if err != nil {
+		return nil, err
+	}
+	o.Writable = true
+	if !tree.IsTree(root) {
+		machine := orbital.Platform{OS: file.OS, Arch: file.Arch}
+		if file.OS == "" || file.Arch == "" {
+			current, known := orbital.CurrentPlatform()
+			if !known {
+				return nil, errorf(orbital.CodeInvalidPlatform,
+					"invalid platform: this machine's is not one a tree may be for: the Treefile has to say")
+			}
+			machine = current
+		}
+		config, err := file.Config(machine)
+		if err != nil {
+			return nil, err
+		}
+		o.Repositories, o.Declared = file.Repositories, true
+		return o.Init(config)
+	}
+	o.Repositories, o.Declared = nil, false
+	opened, err := o.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	settle := func() error {
+		held := opened.tree.Config()
+		if (file.OS != "" && file.OS != held.Platform.OS) || (file.Arch != "" && file.Arch != held.Platform.Arch) {
+			return errorf(orbital.CodeInvalidPlatform,
+				"invalid platform %q: the tree is for this, and the Treefile for another", held.Platform)
+		}
+		open, err := opened.Unfinished()
+		if err != nil {
+			return err
+		}
+		if open != nil {
+			return errorf(orbital.CodeUnfinishedTransaction,
+				"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
+		}
+		config, err := file.Config(held.Platform)
+		if err != nil {
+			return err
+		}
+		if err := opened.tree.SetConfig(config); err != nil {
+			return err
+		}
+		return reconcile(opened.tree, file.Repositories)
+	}
+	if err := settle(); err != nil {
+		opened.Close()
+		return nil, err
+	}
+	return opened, nil
+}
+
 // runAgain runs the program again under sudo, in the place of this one.
 // What is returned is why that could not be done.
 func (o Open) runAgain(root string) error {
@@ -352,6 +428,26 @@ func (o *Orbital) ProposeUpdate(requests ...orbital.Request) (*Proposal, error) 
 // ProposeReversal proposes reversing a transaction.
 func (o *Orbital) ProposeReversal(id tree.TransactionID) (*Proposal, error) {
 	return ProposeReversal(o.tree, id)
+}
+
+// ProposeTreefile proposes that the tree have exactly the packages a
+// Treefile lists and what they need: see [ProposeExactly]. Nothing is
+// refreshed.
+func (o *Orbital) ProposeTreefile(file *Treefile) (*Proposal, error) {
+	return ProposeExactly(o.tree, file.Requirements())
+}
+
+// ApplyTreefile makes the tree's packages be what a Treefile lists:
+// refreshed, proposed, and applied. The tree is one that was opened with the
+// file: see [Open.WithTreefile].
+//
+// A repository that cannot be refreshed does not stop it: what the tree has
+// of it is used, and a package that cannot be had is the error.
+func (o *Orbital) ApplyTreefile(file *Treefile) (*tree.TransactionID, error) {
+	if _, err := o.Refresh(); err != nil {
+		return nil, err
+	}
+	return o.do(o.ProposeTreefile(file))
 }
 
 // Apply applies a proposal, and returns the transaction it made, or nil

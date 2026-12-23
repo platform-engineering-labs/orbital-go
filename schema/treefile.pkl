@@ -1,0 +1,58 @@
+/// What a tree is to be: a Treefile amends this module.
+///
+/// It says the tree's platform, how it verifies, its repositories and its
+/// packages. Applying it makes the tree, or makes the tree that is there be
+/// what it says. It reads nothing: not the environment, not a property and
+/// not a file, so that it says the same to whoever evaluates it.
+module orbital.Treefile
+
+/// The operating system the tree's packages are for. Left out, it is the
+/// machine's when the tree is made, and the tree's own after.
+os: ("darwin"|"linux")?
+
+/// The architecture the tree's packages are for. Left out, as `os`.
+arch: ("arm64"|"x8664")?
+
+/// How what is installed is verified: see `tree.pkl`.
+security: "default"|"offline" = "default"
+
+/// How many of the last transactions can be reversed: see `tree.pkl`.
+reversible: UInt16 = 5
+
+/// A repository the tree takes packages from.
+class Repository {
+  /// Where it is: a URI that ends in the publisher and the repository's
+  /// name.
+  address: String
+
+  /// Where to publish to, if that is somewhere else.
+  publish: String?
+
+  /// The channels the tree takes packages from: at least one.
+  channels: Listing<String>
+
+  /// Which repository comes first: a lower number does.
+  priority: UInt32 = 0
+
+  /// How many versions of a package a publish keeps. 0 keeps them all.
+  prune: UInt32 = 0
+
+  /// Whether the tree uses it.
+  enabled: Boolean = true
+
+  /// The name of the credential to fetch with.
+  fetchCredential: String?
+
+  /// The name of the credential to publish with.
+  publishCredential: String?
+}
+
+/// The tree's repositories: all of them. One that the tree has and this
+/// does not list is taken out.
+repositories: Listing<Repository>
+
+/// The tree's packages, each with its publisher, `publisher/name`, and
+/// with a version where one is wanted, `publisher/name@1.2.3`. These and
+/// what they need are all the tree has: a package that is installed and is
+/// neither is removed.
+packages: Listing<String>

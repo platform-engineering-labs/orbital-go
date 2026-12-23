@@ -32,6 +32,7 @@ type solveCase struct {
 	} `json:"jobs"`
 	Policy string  `json:"policy"`
 	Limit  *uint64 `json:"limit"`
+	Exact  bool    `json:"exact"`
 	Expect struct {
 		Result  string   `json:"result"`
 		Install []string `json:"install"`
@@ -96,7 +97,7 @@ func (c solveCase) solve() (*solve.Solution, error) {
 			panic("unknown job " + asked.Job)
 		}
 	}
-	options := solve.Options{MaxDecisions: c.Limit}
+	options := solve.Options{MaxDecisions: c.Limit, Exact: c.Exact}
 	switch c.Policy {
 	case "updated":
 	case "installed":
@@ -116,7 +117,7 @@ func texts[T interface{ String() string }](values []T) []string {
 }
 
 func TestSolveVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/solve.json", 67,
+	vectortest.Run(t, "../testdata/vectors/solve.json", 76,
 		func(c solveCase) string { return c.Name },
 		func(t *testing.T, c solveCase) {
 			solution, err := c.solve()

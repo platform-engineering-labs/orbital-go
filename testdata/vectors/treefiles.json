@@ -1,0 +1,430 @@
+[
+  {
+    "name": "a-treefile-that-says-nothing",
+    "text": "amends \"orbital:/treefile.pkl\"\n\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "---",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": []
+    }
+  },
+  {
+    "name": "everything-a-treefile-says",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"x8664\"\nsecurity = \"offline\"\nreversible = 2\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    publish = \"s3://bucket/a.example/main\"\n    channels { \"stable\"; \"dev\" }\n    priority = 3\n    prune = 4\n    enabled = false\n    fetchCredential = \"reader\"\n    publishCredential = \"writer\"\n  }\n  new {\n    address = \"file:///srv/b.example/extra\"\n    channels { \"stable\" }\n  }\n}\npackages {\n  \"a.example/app\"\n  \"b.example/tool@1.2.3\"\n  \"a.example/lib@2.0.0_20261221T093000Z\"\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "linux-x8664",
+      "platform": "linux-x8664",
+      "security": "offline",
+      "reversible": 2,
+      "repositories": [
+        "https://r.example/a.example/main channels=dev,stable priority=3 prune=4 enabled=false publish=s3://bucket/a.example/main fetch-credential=reader publish-credential=writer",
+        "file:///srv/b.example/extra channels=stable priority=0 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
+      ],
+      "packages": [
+        "a.example/app",
+        "b.example/tool@1.2.3",
+        "a.example/lib@2.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "what-is-not-said-of-the-platform-is-the-machines",
+    "text": "amends \"orbital:/treefile.pkl\"\n\n",
+    "machine": "darwin-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "---",
+      "platform": "darwin-arm64",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": []
+    }
+  },
+  {
+    "name": "an-operating-system-and-the-machines-architecture",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\n",
+    "machine": "linux-x8664",
+    "expect": {
+      "result": "ok",
+      "said": "linux--",
+      "platform": "linux-x8664",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": []
+    }
+  },
+  {
+    "name": "an-architecture-and-the-machines-operating-system",
+    "text": "amends \"orbital:/treefile.pkl\"\n\narch = \"arm64\"\n",
+    "machine": "darwin-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "--arm64",
+      "platform": "darwin-arm64",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": []
+    }
+  },
+  {
+    "name": "a-platform-that-is-not-the-machines",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"x8664\"\n",
+    "machine": "darwin-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "linux-x8664",
+      "platform": "linux-x8664",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": []
+    }
+  },
+  {
+    "name": "darwin-on-a-machine-that-is-x8664",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"darwin\"\n",
+    "machine": "linux-x8664",
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "darwin-on-x8664",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"darwin\"\narch = \"x8664\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "a-platform-that-is-not-a-machines",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"all\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "an-operating-system-that-is-not-one",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"windows\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "no-security-is-not-a-mode",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nsecurity = \"none\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "more-reversed-than-a-number-holds",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nreversible = 65536\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-setting-that-is-not-known",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nmode = \"root\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-repository",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "---",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [
+        "https://r.example/a.example/main channels=stable priority=0 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
+      ],
+      "packages": []
+    }
+  },
+  {
+    "name": "a-repository-without-an-address",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-repository-without-a-channel",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-channel"
+    }
+  },
+  {
+    "name": "a-repository-with-no-channels-in-its-list",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels {}\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-channel"
+    }
+  },
+  {
+    "name": "a-channel-that-is-not-one",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"Not A Channel\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-channel"
+    }
+  },
+  {
+    "name": "a-repository-by-its-shorthand",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "an-address-with-a-user-in-it",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://user:secret@r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "publishing-to-another-repository",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n    publish = \"s3://bucket/b.example/main\"\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-credential-with-no-name",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n    fetchCredential = \"\"\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-repository-twice",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n  new {\n    address = \"file:///srv/a.example/main\"\n    channels { \"dev\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-repository-with-something-more",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n    mirror = true\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-priority-below-none",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n    priority = -1\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "packages",
+    "text": "amends \"orbital:/treefile.pkl\"\n\npackages {\n  \"a.example/app\"\n  \"a.example/lib@1.0.0\"\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "---",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": [
+        "a.example/app",
+        "a.example/lib@1.0.0"
+      ]
+    }
+  },
+  {
+    "name": "a-package-without-its-publisher",
+    "text": "amends \"orbital:/treefile.pkl\"\n\npackages {\n  \"app\"\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-package-twice",
+    "text": "amends \"orbital:/treefile.pkl\"\n\npackages {\n  \"a.example/app\"\n  \"a.example/app@1.0.0\"\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-package-whose-name-is-not-one",
+    "text": "amends \"orbital:/treefile.pkl\"\n\npackages {\n  \"a.example/Not A Name\"\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-name"
+    }
+  },
+  {
+    "name": "a-package-whose-version-is-not-one",
+    "text": "amends \"orbital:/treefile.pkl\"\n\npackages {\n  \"a.example/app@one\"\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-version"
+    }
+  },
+  {
+    "name": "reading-the-environment",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = read(\"env:OS\")\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "reading-a-property",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = read(\"prop:os\")\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "not-pkl",
+    "text": "this is not Pkl {",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-module-that-does-not-amend-the-schema",
+    "text": "os = \"linux\"\nreversible = 1\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\npackages { \"a.example/app\" }\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "linux--",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 1,
+      "repositories": [
+        "https://r.example/a.example/main channels=stable priority=0 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
+      ],
+      "packages": [
+        "a.example/app"
+      ]
+    }
+  },
+  {
+    "name": "a-module-that-says-nothing",
+    "text": "reversible = 5\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "---",
+      "platform": "linux-arm64",
+      "security": "default",
+      "reversible": 5,
+      "repositories": [],
+      "packages": []
+    }
+  },
+  {
+    "name": "a-module-with-something-more",
+    "text": "mode = \"root\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-for-every-platform",
+    "text": "os = \"all\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-with-an-operating-system-that-is-not-one",
+    "text": "os = \"windows\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "a-module-with-a-security-that-is-not-one",
+    "text": "security = \"none\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-with-a-count-that-is-not-one",
+    "text": "reversible = 65536\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-whose-packages-are-not-a-list",
+    "text": "packages = \"a.example/app\"\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-with-a-package-that-is-not-text",
+    "text": "packages { 1 }\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-with-a-repository-without-an-address",
+    "text": "repositories {\n  new {\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-module-with-a-repository-with-something-more",
+    "text": "repositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n    mirror = true\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  }
+]
