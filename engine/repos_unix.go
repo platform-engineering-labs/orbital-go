@@ -5,7 +5,6 @@ package engine
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/platform-engineering-labs/opki-go"
@@ -14,46 +13,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
-// A repository of a tree's trust list, by its name: what it has, and
-// changing it. Publishing reads the trust list and changes nothing of the
-// tree, so it is done on a tree that was opened to read.
-
-// RepositoryNamed returns the trust list entry of the repository named, as
-// publisher/reponame.
-//
-// It fails with [orbital.CodeNoSuchRepository] where the trust list has
-// none of the name, and with [orbital.CodeInvalidRepository] for what is not
-// a publisher and a repository's name.
-func RepositoryNamed(t *tree.Tree, named string) (*tree.TrustEntry, error) {
-	bad := errorf(orbital.CodeInvalidRepository, "%q is not a repository's name: it is publisher/reponame", named)
-	before, after, has := strings.Cut(named, "/")
-	if !has {
-		return nil, bad
-	}
-	publisher, err := opki.ParseDomain(before)
-	if err != nil {
-		return nil, bad
-	}
-	name, err := orbital.ParseName(after)
-	if err != nil {
-		return nil, bad
-	}
-	state, err := t.State()
-	if err != nil {
-		return nil, err
-	}
-	entries, err := state.Repositories()
-	state.Close()
-	if err != nil {
-		return nil, err
-	}
-	for _, entry := range entries {
-		if entry.Address.Name == name && entry.Address.Publisher == publisher {
-			return &entry, nil
-		}
-	}
-	return nil, errorf(orbital.CodeNoSuchRepository, "there is no repository %s", named)
-}
+// A repository of a tree's trust list: what it has, and changing it.
 
 // Listed is a package a repository lists, for a platform.
 type Listed struct {
@@ -153,22 +113,76 @@ func entriesOf(kept string, channels []repository.Channel, all bool) ([]reposito
 	return metadata.Entries(channels)
 }
 
-// RepositoryContents returns what a repository of the trust list has.
+// View is which of what a repository has is listed.
+type View int
+
+const (
+	// Subscribed is what the tree takes from it: the packages its copies of
+	// metadata list, for the platforms the tree takes, in the channels of
+	// the entry. Nothing is fetched.
+	Subscribed View = iota
+	// All is everything it has: its metadata is fetched for every platform,
+	// as it is now, and every package in any channel is listed. The tree's
+	// copies are left as they are.
+	All
+)
+
+// TrustedRepository is a repository of a tree's trust list: what it has, and
+// changing it.
 //
-//   - Without all, what the tree takes from it: the packages its copies of
-//     metadata list, for the platforms the tree takes, in the channels of
-//     the entry. Nothing is fetched.
-//   - With all, everything it has: its metadata is fetched for every
-//     platform, as it is now, and every package in any channel is listed.
-//     The tree's copies are left as they are.
-//
-// They are in the order of the platforms, and then as the metadata lists
-// them. With all, it fails as looking up the publisher's trust and reading
-// the repository do.
-func RepositoryContents(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry, all bool, now time.Time) ([]Listed, error) {
+// It is read where its entry says it is, and changed where the entry says it
+// is published to, which is the same place unless the entry says another.
+// The tree is read and never changed, so this is had of a tree that was
+// opened to read.
+type TrustedRepository struct {
+	tree   *tree.Tree
+	remote tree.Remote
+	entry  tree.TrustEntry
+	now    time.Time
+}
+
+// trustedRepository returns the repository name of the tree's trust list. It
+// fails with [orbital.CodeNoSuchRepository] where the trust list has none of
+// the name.
+func trustedRepository(t *tree.Tree, remote tree.Remote, name repository.RepositoryName, now time.Time) (*TrustedRepository, error) {
+	state, err := t.State()
+	if err != nil {
+		return nil, err
+	}
+	entry, err := state.Repository(name)
+	state.Close()
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil {
+		return nil, errorf(orbital.CodeNoSuchRepository, "there is no repository %s", name)
+	}
+	return &TrustedRepository{tree: t, remote: remote, entry: *entry, now: now}, nil
+}
+
+// Name returns which repository it is.
+func (r *TrustedRepository) Name() repository.RepositoryName { return r.entry.Repository() }
+
+// Entry returns its entry in the trust list, as it was when this was had.
+func (r *TrustedRepository) Entry() tree.TrustEntry { return r.entry }
+
+// published opens the repository where it is published to, to change.
+func (r *TrustedRepository) published() (*repository.Repository, error) {
+	store, err := r.remote.Store(r.entry)
+	if err != nil {
+		return nil, err
+	}
+	return repository.New(store, r.entry.Address.Publisher, r.entry.Address.Name), nil
+}
+
+// Contents returns what it has, in the order of the platforms, and then as
+// the metadata lists them. For [All], it fails as looking up the publisher's
+// trust and reading the repository do.
+func (r *TrustedRepository) Contents(view View) ([]Listed, error) {
+	t, entry := r.tree, r.entry
 	publisher, name := entry.Address.Publisher, entry.Address.Name
 	listed := []Listed{}
-	if !all {
+	if view == Subscribed {
 		for _, platform := range t.Config().Platform.Accepts() {
 			kept := t.MetadataPath(publisher, name, platform)
 			if !isFile(kept) {
@@ -189,11 +203,11 @@ func RepositoryContents(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry,
 		return nil, ioAt(os.TempDir(), err)
 	}
 	defer os.RemoveAll(dir)
-	trust, err := trustToRead(t, remote, publisher, now)
+	trust, err := trustToRead(t, r.remote, publisher, r.now)
 	if err != nil {
 		return nil, err
 	}
-	copies, _, err := fresh(t, remote, entry, repository.Platforms(), dir, trust, t.VerifyPolicy(now))
+	copies, _, err := fresh(t, r.remote, entry, repository.Platforms(), dir, trust, t.VerifyPolicy(r.now))
 	if err != nil {
 		return nil, err
 	}
@@ -209,70 +223,119 @@ func RepositoryContents(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry,
 	return listed, nil
 }
 
-// storeOf opens the repository of a trust list entry where it is published
-// to.
-func storeOf(remote tree.Remote, entry tree.TrustEntry) (*repository.Repository, error) {
-	store, err := remote.Store(entry)
+// Init makes it, in a store that has nothing in it: see
+// [repository.Repository.Init].
+func (r *TrustedRepository) Init() error {
+	opened, err := r.published()
+	if err == nil {
+		err = opened.Init()
+	}
+	if err == nil {
+		r.tree.Logger().Info("made a repository", "repository", r.Name().String())
+	}
+	return err
+}
+
+// Reset empties it: everything in it is deleted. See
+// [repository.Repository.Reset].
+func (r *TrustedRepository) Reset() error {
+	opened, err := r.published()
+	if err == nil {
+		err = opened.Reset()
+	}
+	if err == nil {
+		r.tree.Logger().Info("emptied a repository", "repository", r.Name().String())
+	}
+	return err
+}
+
+// Publish publishes archives to it, in channels, and prunes it to as many
+// versions as its entry says: see [repository.Repository.Publish].
+func (r *TrustedRepository) Publish(archives []string, channels ...repository.Channel) ([]repository.Published, error) {
+	opened, err := r.published()
 	if err != nil {
 		return nil, err
 	}
-	return repository.New(store, entry.Address.Publisher, entry.Address.Name), nil
-}
-
-// InitRepository makes the repository of a trust list entry, where it is
-// published to. It fails as [tree.Remote] does to give the store, and as
-// [repository.Repository.Init] does.
-func InitRepository(remote tree.Remote, entry tree.TrustEntry) error {
-	opened, err := storeOf(remote, entry)
-	if err != nil {
-		return err
+	published, err := opened.Publish(archives, channels, r.entry.Prune)
+	for _, one := range published {
+		r.tree.Logger().Info("published to a repository", "repository", r.Name().String(),
+			"platform", one.Platform.String(), "added", len(one.Added), "had", len(one.Had), "pruned", len(one.Removed))
 	}
-	return opened.Init()
+	return published, err
 }
 
-// ResetRepository empties the repository of a trust list entry, where it is
-// published to: everything in it is deleted. A store that has no repository
-// is left as it is.
-func ResetRepository(remote tree.Remote, entry tree.TrustEntry) error {
-	opened, err := storeOf(remote, entry)
-	if err != nil {
-		return err
-	}
-	return opened.Reset()
-}
-
-// Publish publishes archives to the repository of a trust list entry, in
-// channels, and prunes it to as many versions as the entry says. It fails as
-// [tree.Remote] does to give the store, and as
-// [repository.Repository.Publish] does.
-func Publish(remote tree.Remote, entry tree.TrustEntry, archives []string, channels []repository.Channel) ([]repository.Published, error) {
-	opened, err := storeOf(remote, entry)
+// changed does one thing to the repository where it is published to, and
+// logs it.
+func (r *TrustedRepository) changed(what string, id orbital.ID, change func(*repository.Repository) ([]repository.Changed, error)) ([]repository.Changed, error) {
+	opened, err := r.published()
 	if err != nil {
 		return nil, err
 	}
-	return opened.Publish(archives, channels, entry.Prune)
+	changed, err := change(opened)
+	if err == nil {
+		r.tree.Logger().Info(what, "repository", r.Name().String(), "package", id.String())
+	}
+	return changed, err
 }
 
-// Yank yanks a package from the repository of a trust list entry, for every
-// platform that has it.
-func Yank(remote tree.Remote, entry tree.TrustEntry, id orbital.ID) ([]repository.Changed, error) {
-	opened, err := storeOf(remote, entry)
-	if err != nil {
-		return nil, err
-	}
-	return opened.Yank(id, nil)
+// Yank yanks a package from it, for every platform that has it.
+func (r *TrustedRepository) Yank(id orbital.ID) ([]repository.Changed, error) {
+	return r.changed("yanked a package", id, func(opened *repository.Repository) ([]repository.Changed, error) {
+		return opened.Yank(id, nil)
+	})
 }
 
-// SetChannel puts a package of the repository of a trust list entry in a
-// channel, or with add false takes it from one, for every platform that has
-// it.
-func SetChannel(remote tree.Remote, entry tree.TrustEntry, id orbital.ID, channel repository.Channel, add bool) ([]repository.Changed, error) {
-	opened, err := storeOf(remote, entry)
-	if err != nil {
-		return nil, err
-	}
-	if add {
+// AddToChannel puts a package of it in a channel, for every platform that
+// has it.
+func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
+	return r.changed("put a package in a channel", id, func(opened *repository.Repository) ([]repository.Changed, error) {
 		return opened.AddToChannel(id, channel, nil)
+	})
+}
+
+// RemoveFromChannel takes a package of it from a channel, for every platform
+// that has it. One that is taken from its last channel is removed.
+func (r *TrustedRepository) RemoveFromChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
+	return r.changed("took a package from a channel", id, func(opened *repository.Repository) ([]repository.Changed, error) {
+		return opened.RemoveFromChannel(id, channel, nil)
+	})
+}
+
+// Prune prunes every platform of it to as many versions as its entry says.
+func (r *TrustedRepository) Prune() ([]repository.Changed, error) {
+	opened, err := r.published()
+	if err != nil {
+		return nil, err
 	}
-	return opened.RemoveFromChannel(id, channel, nil)
+	return opened.Prune(r.entry.Prune, nil)
+}
+
+// Check compares a platform's archives with its metadata, and changes
+// nothing: see [repository.Repository.Check].
+func (r *TrustedRepository) Check(platform orbital.Platform) (*repository.Check, error) {
+	opened, err := r.published()
+	if err != nil {
+		return nil, err
+	}
+	return opened.Check(platform)
+}
+
+// Repair makes its metadata say what there is: see
+// [repository.Repository.Repair].
+func (r *TrustedRepository) Repair() ([]repository.Changed, error) {
+	opened, err := r.published()
+	if err != nil {
+		return nil, err
+	}
+	return opened.Repair(nil)
+}
+
+// GC deletes the archives of a platform that nothing lists and that were
+// last written before before: see [repository.Repository.GC].
+func (r *TrustedRepository) GC(platform orbital.Platform, before time.Time) ([]string, error) {
+	opened, err := r.published()
+	if err != nil {
+		return nil, err
+	}
+	return opened.GC(platform, before)
 }

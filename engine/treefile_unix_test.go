@@ -162,13 +162,13 @@ func (h *heard) Event(event tree.Event) {
 	line := string(event.Kind)
 	switch event.Kind {
 	case tree.EventRefreshing:
-		line += " " + event.Repository
+		line += " " + event.Repository.String()
 	case tree.EventRefreshed:
 		how := "ok"
 		if event.Refreshed.Err != nil {
 			how = codeOf(event.Refreshed.Err)
 		}
-		line += " " + event.Refreshed.Repository + " " + how
+		line += " " + event.Refreshed.Repository.String() + " " + how
 	case tree.EventCached, tree.EventVerified:
 		line += " " + shortID(event.ID)
 	case tree.EventFetching:
@@ -380,61 +380,95 @@ func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
 	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	defer opened.Close()
 	mustGet[[]tree.Refreshed](t)(opened.Refresh())
-	contents := func(named string, all bool) []string {
+
+	// a repository is named by its publisher and its name, and not by its
+	// name alone
+	for _, text := range []string{"main", "Not A Name"} {
+		if _, err := repository.ParseRepositoryName(text); codeOf(err) != "invalid-repository" {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	named := func(text string) repository.RepositoryName {
 		t.Helper()
-		return listing(mustGet[[]engine.Listed](t)(opened.RepositoryContents(named, all)))
+		return mustGet[repository.RepositoryName](t)(repository.ParseRepositoryName(text))
+	}
+	if _, err := opened.Repository(named("c.example/main")); codeOf(err) != "no-such-repository" {
+		t.Errorf("%v", err)
 	}
 
-	// by its publisher and name, and not by its name alone
-	const main, nextName = "a.example/main", "a.example/next"
-	expect(t, "next", contents(nextName, false))
-	for named, code := range map[string]string{
-		"c.example/main": "no-such-repository", "main": "invalid-repository", "Not A Name": "invalid-repository",
-	} {
-		if _, err := opened.RepositoryContents(named, false); codeOf(err) != code {
-			t.Errorf("%s: %v", named, err)
-		}
+	// had once, it is read and changed
+	main := mustGet[*engine.TrustedRepository](t)(opened.Repository(named("a.example/main")))
+	if main.Name().String() != "a.example/main" || main.Entry().Priority != 0 {
+		t.Errorf("%s %d", main.Name(), main.Entry().Priority)
+	}
+	contents := func(of *engine.TrustedRepository, view engine.View) []string {
+		t.Helper()
+		return listing(mustGet[[]engine.Listed](t)(of.Contents(view)))
 	}
 
 	// what the tree takes from it, and everything it has
-	expect(t, "taken", contents(main, false),
+	expect(t, "taken", contents(main, engine.Subscribed),
 		"app@1.0.0 linux-arm64 stable", "lib@1.0.0 linux-arm64 stable", "tool@1.0.0 all-all stable")
-	expect(t, "all", contents(main, true),
+	expect(t, "all", contents(main, engine.All),
 		"tool@1.0.0 all-all stable", "mac@1.0.0 darwin-arm64 stable",
 		"app@1.0.0 linux-arm64 stable", "lib@1.0.0 linux-arm64 stable")
 
-	// published by the name, with a channel added and taken away, and yanked
+	// published to, with a channel added and taken away, and yanked
 	dev, stable := repository.Channel("dev"), repository.Channel("stable")
-	published := mustGet[[]repository.Published](t)(opened.Publish(main, []string{added}, dev))
+	published := mustGet[[]repository.Published](t)(main.Publish([]string{added}, dev))
 	if len(published) != 1 || len(published[0].Added) != 1 {
 		t.Fatalf("%+v", published)
 	}
 	id := published[0].Added[0]
 	has := func(line string) {
 		t.Helper()
-		if all := contents(main, true); !slices.Contains(all, line) {
+		if all := contents(main, engine.All); !slices.Contains(all, line) {
 			t.Errorf("%q is not in %q", line, all)
 		}
 	}
 	has("new@2.0.0 linux-arm64 dev")
-	mustGet[[]repository.Changed](t)(opened.SetChannel(main, id, stable, true))
+	mustGet[[]repository.Changed](t)(main.AddToChannel(id, stable))
 	has("new@2.0.0 linux-arm64 dev,stable")
-	mustGet[[]repository.Changed](t)(opened.SetChannel(main, id, dev, false))
+	mustGet[[]repository.Changed](t)(main.RemoveFromChannel(id, dev))
 	has("new@2.0.0 linux-arm64 stable")
-	mustGet[[]repository.Changed](t)(opened.Yank(main, id))
-	if all := contents(main, true); len(all) != 4 {
+	// what there is to keep it in order with
+	linux := mustGet[orbital.Platform](t)(orbital.ParsePlatform("linux-arm64"))
+	if check := mustGet[*repository.Check](t)(main.Check(linux)); len(check.Missing) != 0 {
+		t.Errorf("%v", check.Missing)
+	}
+	for _, kept := range [][]repository.Changed{
+		mustGet[[]repository.Changed](t)(main.Prune()), mustGet[[]repository.Changed](t)(main.Repair()),
+	} {
+		for _, one := range kept {
+			if one.Changed {
+				t.Errorf("%+v", one)
+			}
+		}
+	}
+	mustGet[[]repository.Changed](t)(main.Yank(id))
+	if all := contents(main, engine.All); len(all) != 4 {
 		t.Errorf("%q", all)
 	}
 
-	// a repository is made where the entry says, and published to
-	if _, err := opened.Publish(nextName, []string{added}, stable); codeOf(err) != "no-such-repository" {
+	// one that is not made yet is made where its entry says, published to,
+	// and emptied
+	later := mustGet[*engine.TrustedRepository](t)(opened.Repository(named("a.example/next")))
+	expect(t, "next", contents(later, engine.Subscribed))
+	if _, err := later.Publish([]string{added}, stable); codeOf(err) != "no-such-repository" {
 		t.Errorf("%v", err)
 	}
-	if err := opened.InitRepository(nextName); err != nil {
+	if err := later.Init(); err != nil {
 		t.Fatal(err)
 	}
-	mustGet[[]repository.Published](t)(opened.Publish(nextName, []string{added}, stable))
-	expect(t, "next", contents(nextName, true), "new@2.0.0 linux-arm64 stable")
+	if err := later.Init(); codeOf(err) != "repository-exists" {
+		t.Errorf("%v", err)
+	}
+	mustGet[[]repository.Published](t)(later.Publish([]string{added}, stable))
+	expect(t, "next", contents(later, engine.All), "new@2.0.0 linux-arm64 stable")
+	if err := later.Reset(); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "next", contents(later, engine.All))
 }
 
 func TestAPackageIsFetchedWithoutBeingInstalledAndAnArchiveChecked(t *testing.T) {

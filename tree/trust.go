@@ -56,10 +56,8 @@ func NewTrustEntry(address repository.Address, channels ...repository.Channel) T
 	return TrustEntry{Address: address, Channels: channels, Enabled: true}
 }
 
-// Repository returns the repository, as publisher/reponame.
-func (e TrustEntry) Repository() string {
-	return e.Address.Publisher.String() + "/" + e.Address.Name.String()
-}
+// Repository returns which repository it is the entry of.
+func (e TrustEntry) Repository() repository.RepositoryName { return e.Address.Repository() }
 
 // Validate fails with [orbital.CodeInvalidChannel] if the entry has no
 // channel, and with [orbital.CodeInvalidRepository] if where it publishes to
@@ -159,17 +157,18 @@ func (s *State) UpdateRepository(entry TrustEntry) error { return s.putRepositor
 // entry. The publisher's trust snapshot goes with the publisher's last
 // repository. It fails with [orbital.CodeNoSuchRepository], and with
 // [orbital.CodeUnfinishedTransaction] while a transaction is open.
-func (s *State) RemoveRepository(publisher opki.Domain, name orbital.Name) (*TrustEntry, error) {
+func (s *State) RemoveRepository(named repository.RepositoryName) (*TrustEntry, error) {
 	if err := s.settled(); err != nil {
 		return nil, err
 	}
-	entry, err := s.Repository(publisher, name)
+	entry, err := s.Repository(named)
 	if err != nil {
 		return nil, err
 	}
 	if entry == nil {
-		return nil, errorf(orbital.CodeNoSuchRepository, "no such repository: %s/%s", publisher, name)
+		return nil, errorf(orbital.CodeNoSuchRepository, "no such repository: %s", named)
 	}
+	publisher, name := named.Publisher, named.Name
 	return entry, s.within(func(tx *sql.Tx) error {
 		if _, err := tx.Exec("DELETE FROM repository WHERE publisher = ?1 AND name = ?2",
 			publisher.String(), name.String()); err != nil {
@@ -182,25 +181,29 @@ func (s *State) RemoveRepository(publisher opki.Domain, name orbital.Name) (*Tru
 }
 
 // Repository returns the entry of a repository, or nil if it is not in the
-// trust list.
-func (s *State) Repository(publisher opki.Domain, name orbital.Name) (*TrustEntry, error) {
-	entries, err := s.Repositories()
-	if err != nil {
+// trust list. It is read by its publisher and name, which the list is kept
+// by.
+func (s *State) Repository(name repository.RepositoryName) (*TrustEntry, error) {
+	entries, err := s.entries(&name)
+	if err != nil || len(entries) == 0 {
 		return nil, err
 	}
-	for _, entry := range entries {
-		if entry.Address.Publisher == publisher && entry.Address.Name == name {
-			return &entry, nil
-		}
-	}
-	return nil, nil
+	return &entries[0], nil
 }
 
 // Repositories returns the trust list, in the order the repositories come:
 // by priority, a lower number first, and then by publisher and name.
-func (s *State) Repositories() ([]TrustEntry, error) {
+func (s *State) Repositories() ([]TrustEntry, error) { return s.entries(nil) }
+
+// entries reads the trust list, or with only the entry of one repository.
+func (s *State) entries(only *repository.RepositoryName) ([]TrustEntry, error) {
+	all, onlyPublisher, onlyName := only == nil, "", ""
+	if only != nil {
+		onlyPublisher, onlyName = only.Publisher.String(), only.Name.String()
+	}
 	channels := map[[2]string][]repository.Channel{}
-	rows, err := s.db.Query("SELECT publisher, name, channel FROM repository_channel ORDER BY channel")
+	rows, err := s.db.Query("SELECT publisher, name, channel FROM repository_channel "+
+		"WHERE ?1 OR (publisher = ?2 AND name = ?3) ORDER BY channel", all, onlyPublisher, onlyName)
 	if err != nil {
 		return nil, stateError(err)
 	}
@@ -222,8 +225,9 @@ func (s *State) Repositories() ([]TrustEntry, error) {
 		return nil, stateError(err)
 	}
 
-	rows, err = s.db.Query("SELECT publisher, name, address, shorthand, publish, priority, prune, enabled, " +
-		"fetch_credential, publish_credential FROM repository")
+	rows, err = s.db.Query("SELECT publisher, name, address, shorthand, publish, priority, prune, enabled, "+
+		"fetch_credential, publish_credential FROM repository WHERE ?1 OR (publisher = ?2 AND name = ?3)",
+		all, onlyPublisher, onlyName)
 	if err != nil {
 		return nil, stateError(err)
 	}
@@ -300,8 +304,8 @@ func (s *State) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
 
 // RepositoryChange is what [State.SetRepositories] did to one repository.
 type RepositoryChange struct {
-	// Repository is the repository, as publisher/reponame.
-	Repository string
+	// Repository is which repository.
+	Repository repository.RepositoryName
 	// Done is "added", "changed" or "removed".
 	Done string
 }
@@ -320,7 +324,7 @@ type RepositoryChange struct {
 // [orbital.CodeInvalidRepository] if a repository is among them twice; and
 // with [orbital.CodeUnfinishedTransaction] while a transaction is open.
 func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error) {
-	wanted := map[string]TrustEntry{}
+	wanted := map[repository.RepositoryName]TrustEntry{}
 	for _, entry := range entries {
 		if err := entry.Validate(); err != nil {
 			return nil, err
@@ -339,7 +343,7 @@ func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error
 	}
 	var done []RepositoryChange
 	err = s.within(func(tx *sql.Tx) error {
-		was := map[string]TrustEntry{}
+		was := map[repository.RepositoryName]TrustEntry{}
 		for _, entry := range held {
 			was[entry.Repository()] = entry
 			if _, stays := wanted[entry.Repository()]; stays {
@@ -372,6 +376,8 @@ func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(done, func(a, b RepositoryChange) int { return strings.Compare(a.Repository+a.Done, b.Repository+b.Done) })
+	slices.SortFunc(done, func(a, b RepositoryChange) int {
+		return strings.Compare(a.Repository.String()+a.Done, b.Repository.String()+b.Done)
+	})
 	return done, nil
 }

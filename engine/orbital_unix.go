@@ -9,7 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
@@ -664,9 +663,9 @@ func (o *Orbital) UpdateRepository(entry tree.TrustEntry) error {
 }
 
 // RemoveRepository takes a repository out of the trust list.
-func (o *Orbital) RemoveRepository(publisher opki.Domain, name orbital.Name) (removed *tree.TrustEntry, err error) {
+func (o *Orbital) RemoveRepository(name repository.RepositoryName) (removed *tree.TrustEntry, err error) {
 	err = o.change(func(state *tree.State) error {
-		removed, err = state.RemoveRepository(publisher, name)
+		removed, err = state.RemoveRepository(name)
 		return err
 	})
 	return removed, err
@@ -754,83 +753,9 @@ func (o *Orbital) Validate(path string) (orbital.ID, error) {
 	return Validate(o.remote, path, o.clock())
 }
 
-// RepositoryContents returns what a repository of the trust list has: see
-// [RepositoryContents].
-func (o *Orbital) RepositoryContents(named string, all bool) ([]Listed, error) {
-	entry, err := RepositoryNamed(o.tree, named)
-	if err != nil {
-		return nil, err
-	}
-	return RepositoryContents(o.tree, o.remote, *entry, all, o.clock())
-}
-
-// InitRepository makes a repository of the trust list, where it is published
-// to.
-func (o *Orbital) InitRepository(named string) error {
-	entry, err := RepositoryNamed(o.tree, named)
-	if err != nil {
-		return err
-	}
-	if err := InitRepository(o.remote, *entry); err != nil {
-		return err
-	}
-	o.tree.Logger().Info("made a repository", "repository", entry.Repository())
-	return nil
-}
-
-// ResetRepository empties a repository of the trust list: everything in it
-// is deleted. It is asked for apart from making one, which deletes nothing.
-func (o *Orbital) ResetRepository(named string) error {
-	entry, err := RepositoryNamed(o.tree, named)
-	if err != nil {
-		return err
-	}
-	if err := ResetRepository(o.remote, *entry); err != nil {
-		return err
-	}
-	o.tree.Logger().Info("emptied a repository", "repository", entry.Repository())
-	return nil
-}
-
-// Publish publishes archives to a repository of the trust list: see
-// [Publish].
-func (o *Orbital) Publish(named string, archives []string, channels ...repository.Channel) ([]repository.Published, error) {
-	entry, err := RepositoryNamed(o.tree, named)
-	if err != nil {
-		return nil, err
-	}
-	published, err := Publish(o.remote, *entry, archives, channels)
-	for _, one := range published {
-		o.tree.Logger().Info("published to a repository", "repository", entry.Repository(),
-			"platform", one.Platform.String(), "added", len(one.Added), "had", len(one.Had), "pruned", len(one.Removed))
-	}
-	return published, err
-}
-
-// Yank yanks a package from a repository of the trust list.
-func (o *Orbital) Yank(named string, id orbital.ID) ([]repository.Changed, error) {
-	entry, err := RepositoryNamed(o.tree, named)
-	if err != nil {
-		return nil, err
-	}
-	changed, err := Yank(o.remote, *entry, id)
-	if err == nil {
-		o.tree.Logger().Info("yanked a package", "repository", entry.Repository(), "package", id.String())
-	}
-	return changed, err
-}
-
-// SetChannel puts a package of a repository of the trust list in a channel,
-// or with add false takes it from one.
-func (o *Orbital) SetChannel(named string, id orbital.ID, channel repository.Channel, add bool) ([]repository.Changed, error) {
-	entry, err := RepositoryNamed(o.tree, named)
-	if err != nil {
-		return nil, err
-	}
-	changed, err := SetChannel(o.remote, *entry, id, channel, add)
-	if err == nil {
-		o.tree.Logger().Info("changed a package's channel", "repository", entry.Repository(),
-			"package", id.String(), "channel", channel.String(), "in", add)
-	}
-	return changed, err
+// Repository returns a repository of the trust list, to read what it has
+// and to change it: see [TrustedRepository]. It fails with
+// [orbital.CodeNoSuchRepository] where the trust list has none of the name.
+func (o *Orbital) Repository(name repository.RepositoryName) (*TrustedRepository, error) {
+	return trustedRepository(o.tree, o.remote, name, o.clock())
 }

@@ -364,7 +364,7 @@ func (f *Treefile) Validate() error {
 			return err
 		}
 	}
-	repositories := map[string]bool{}
+	repositories := map[repository.RepositoryName]bool{}
 	for _, entry := range f.Repositories {
 		if err := entry.Validate(); err != nil {
 			return err

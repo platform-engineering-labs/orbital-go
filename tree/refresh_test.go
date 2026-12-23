@@ -144,17 +144,17 @@ func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainT
 }
 
 func (o *outside) Store(entry tree.TrustEntry) (repository.Store, error) {
-	if store, ok := o.stores[entry.Repository()]; ok {
+	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
-	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository()}
+	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
 func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
-	if store, ok := o.stores[entry.Repository()]; ok {
+	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
-	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository()}
+	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
 // refreshTree makes a tree for linux-arm64 with the repositories main of
@@ -195,7 +195,7 @@ func said(t *testing.T, refreshed []tree.Refreshed) []string {
 			}
 			gave = strings.Join(platforms, ", ")
 		}
-		lines = append(lines, one.Repository+": "+gave)
+		lines = append(lines, one.Repository.String()+": "+gave)
 	}
 	return lines
 }
@@ -297,7 +297,7 @@ func TestARepositoryThatCannotBeRefreshedDoesNotStopTheOthers(t *testing.T) {
 	// and one that is not used is not refreshed
 	state := mustGet[*tree.State](t)(opened.State())
 	name, _ := orbital.ParseName("main")
-	unused := mustGet[*tree.TrustEntry](t)(state.Repository(opki.MustParseDomain("d.example"), name))
+	unused := mustGet[*tree.TrustEntry](t)(state.Repository(repository.RepositoryName{Publisher: opki.MustParseDomain("d.example"), Name: name}))
 	unused.Enabled = false
 	if err := state.UpdateRepository(*unused); err != nil {
 		t.Fatal(err)

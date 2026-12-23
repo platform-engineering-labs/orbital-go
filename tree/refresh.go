@@ -146,8 +146,8 @@ type PlatformRefreshed struct {
 
 // Refreshed is what refreshing one repository of the trust list gave.
 type Refreshed struct {
-	// Repository is the repository, as publisher/reponame.
-	Repository string
+	// Repository is which repository.
+	Repository repository.RepositoryName
 	// Platforms is what it gave for each platform the tree takes packages
 	// of, in the order the tree takes them. It is nil when Err is set.
 	Platforms []PlatformRefreshed

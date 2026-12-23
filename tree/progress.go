@@ -1,6 +1,9 @@
 package tree
 
-import orbital "github.com/platform-engineering-labs/orbital-go"
+import (
+	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
+)
 
 // Saying what is being done to a tree, while it is done.
 //
@@ -41,8 +44,8 @@ const (
 // by its kind.
 type Event struct {
 	Kind EventKind
-	// Repository is the repository, as publisher/reponame.
-	Repository string
+	// Repository is which repository.
+	Repository repository.RepositoryName
 	// Refreshed is what refreshing a repository gave.
 	Refreshed *Refreshed
 	// ID is the package.

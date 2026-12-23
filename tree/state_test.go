@@ -380,7 +380,7 @@ func (s stateStep) run(t *testing.T, state *tree.State) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		_, err = state.RemoveRepository(domain, parsed)
+		_, err = state.RemoveRepository(repository.RepositoryName{Publisher: domain, Name: parsed})
 		return "ok", err
 	case "set-trust":
 		trust, err := opki.ParseDomainTrust([]byte(*s.Trust))

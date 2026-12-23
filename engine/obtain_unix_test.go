@@ -196,18 +196,18 @@ func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainT
 }
 
 func (o *outside) Store(entry tree.TrustEntry) (repository.Store, error) {
-	if store, ok := o.stores[entry.Repository()]; ok {
+	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
-	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository()}
+	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
 func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
-	o.reached = append(o.reached, entry.Repository())
-	if store, ok := o.stores[entry.Repository()]; ok {
+	o.reached = append(o.reached, entry.Repository().String())
+	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
-	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository()}
+	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
 // refreshTree makes a tree for linux-arm64 with the repositories main of
@@ -1012,7 +1012,7 @@ func listedIn(t *testing.T, opened *engine.Orbital) []string {
 	t.Helper()
 	names := []string{}
 	for _, entry := range mustGet[[]tree.TrustEntry](t)(opened.Repositories()) {
-		names = append(names, entry.Repository())
+		names = append(names, entry.Repository().String())
 	}
 	return names
 }

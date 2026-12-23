@@ -138,6 +138,48 @@ func ParseAddress(text string) (Address, error) {
 // Named is how a repository is named when it is added to a tree: by a
 // shorthand, publisher/reponame, which the publisher's records resolve, or
 // by where it is.
+// RepositoryName is which repository: whose it is, and its name. It is
+// written publisher/reponame, and that is how a repository is named wherever
+// one is: in an address, in the trust list, and in what is said of it.
+type RepositoryName struct {
+	Publisher opki.Domain
+	Name      orbital.Name
+}
+
+// String returns the name, as publisher/reponame.
+func (n RepositoryName) String() string { return n.Publisher.String() + "/" + n.Name.String() }
+
+// ParseRepositoryName reads publisher/reponame. It fails with
+// [orbital.CodeInvalidRepository] for what is not a publisher and a
+// repository's name with / between.
+func ParseRepositoryName(text string) (RepositoryName, error) {
+	bad := errorf(orbital.CodeInvalidRepository,
+		"invalid repository: %q is not a repository's name: it is publisher/reponame", text)
+	before, after, found := strings.Cut(text, "/")
+	if !found {
+		return RepositoryName{}, bad
+	}
+	publisher, err := opki.ParseDomain(before)
+	if err != nil {
+		return RepositoryName{}, bad
+	}
+	name, err := orbital.ParseName(after)
+	if err != nil {
+		return RepositoryName{}, bad
+	}
+	return RepositoryName{Publisher: publisher, Name: name}, nil
+}
+
+// Repository returns which repository it is the address of.
+func (a Address) Repository() RepositoryName {
+	return RepositoryName{Publisher: a.Publisher, Name: a.Name}
+}
+
+// Repository returns which repository is named.
+func (n Named) Repository() RepositoryName {
+	return RepositoryName{Publisher: n.Publisher, Name: n.Name}
+}
+
 type Named struct {
 	// Address is where it is, or nil for a shorthand.
 	Address *Address
