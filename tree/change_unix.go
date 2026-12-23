@@ -209,3 +209,94 @@ func (t *Tree) Abandon(id TransactionID) error {
 	defer state.Close()
 	return state.Abandon(id)
 }
+
+// Reverse begins the transaction id, which reverses the transaction
+// reversed: it puts back the packages that one changed, as they were before
+// it, and changes no other. [Tree.Resume] does it.
+//
+// The packages it installs are had from packages, as for any transaction.
+//
+// Before anything is recorded, it fails with [orbital.CodeReadOnly] and
+// [orbital.CodeUnfinishedTransaction]; as [State.Reversal] does; with
+// [orbital.CodeFrozen] if a package it would take out is frozen, and
+// [orbital.CodeUnsolvable] with why, if the packages that stay would not
+// have what they need or could not be beside what is put back; with
+// [orbital.CodeNotReversible] if doing it would change a package the
+// reversed transaction did not; and as [Tree.Begin] does.
+func (t *Tree) Reverse(id, reversed TransactionID, packages Packages) error {
+	if err := t.writable(); err != nil {
+		return err
+	}
+	reversal, err := t.reversal(id, reversed, packages)
+	if err != nil {
+		return err
+	}
+	return t.Begin(id, reversal.Jobs, solve.KeepInstalled, &reversed, reversal.Operations, packages)
+}
+
+func (t *Tree) reversal(id, reversed TransactionID, packages Packages) (*Reversal, error) {
+	state, err := t.State()
+	if err != nil {
+		return nil, err
+	}
+	defer state.Close()
+	if err := state.settled(); err != nil {
+		return nil, err
+	}
+	reversal, err := state.Reversal(reversed)
+	if err != nil {
+		return nil, err
+	}
+	// The solver is asked with nothing to choose from but what is put back,
+	// so that it says whether the rest allow it, and why not.
+	pool, err := solve.NewPool(t.config.Platform)
+	if err != nil {
+		return nil, err
+	}
+	wanted := map[Change]map[orbital.ID]bool{ChangeInstall: {}, ChangeRemove: {}}
+	for _, operation := range reversal.Operations {
+		wanted[operation.Change][operation.Package] = true
+		if operation.Change != ChangeInstall {
+			continue
+		}
+		manifest, _, err := packages.Package(operation.Package)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkPackage(manifest, id, operation.Package); err != nil {
+			return nil, err
+		}
+		if _, err := pool.Add(manifest.Header(), 0); err != nil {
+			return nil, err
+		}
+	}
+	installed, err := state.Installed()
+	if err != nil {
+		return nil, err
+	}
+	options := solve.DefaultOptions()
+	options.Policy = solve.KeepInstalled
+	solution, err := solve.Solve(pool, installed, reversal.Jobs, options)
+	if err != nil {
+		return nil, err
+	}
+	same := func(ids []orbital.ID, want map[orbital.ID]bool) bool {
+		got := map[orbital.ID]bool{}
+		for _, one := range ids {
+			got[one] = true
+		}
+		if len(got) != len(want) {
+			return false
+		}
+		for one := range got {
+			if !want[one] {
+				return false
+			}
+		}
+		return true
+	}
+	if !same(solution.Install, wanted[ChangeInstall]) || !same(solution.Remove, wanted[ChangeRemove]) {
+		return nil, notReversible(reversed, "the packages that are installed now do not allow it alone")
+	}
+	return reversal, nil
+}

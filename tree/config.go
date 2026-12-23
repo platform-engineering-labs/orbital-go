@@ -33,7 +33,9 @@ type Config struct {
 	// tree's, and need not be that of the machine the tree is on.
 	Platform orbital.Platform
 	Security Security
-	// Reversible is how many of the last transactions can be reversed.
+	// Reversible is how many of the last transactions can be reversed
+	// without fetching: cleaning the cache keeps the archives of what they
+	// removed.
 	Reversible uint16
 }
 

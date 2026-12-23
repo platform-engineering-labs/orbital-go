@@ -148,6 +148,30 @@ func (s *State) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, r
 		} else if used {
 			return invalidTransaction(id, "there is one of this id already")
 		}
+		// What is installed in place of another version says that it takes
+		// that one out, so that the record has what there was before.
+		for _, operation := range operations {
+			if operation.Change != ChangeInstall {
+				continue
+			}
+			name := operation.Package.Name
+			var held string
+			err := tx.QueryRow("SELECT version FROM package WHERE publisher = ?1 AND name = ?2",
+				name.Publisher.String(), name.Name.String()).Scan(&held)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return wrapState(err)
+			}
+			removed := slices.ContainsFunc(operations, func(other Operation) bool {
+				return other.Change == ChangeRemove && other.Package.Name == name && other.Package.Version.String() == held
+			})
+			if !removed {
+				return invalidTransaction(id, "it installs %s and does not remove %s@%s, which is installed",
+					operation.Package, name, held)
+			}
+		}
 		var reversed any
 		if reverses != nil {
 			if there, err := exists(*reverses); err != nil {

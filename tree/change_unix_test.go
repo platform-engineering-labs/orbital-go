@@ -32,6 +32,7 @@ type changeStep struct {
 	Operations []string        `json:"operations"`
 	Packages   []changePackage `json:"packages"`
 	Fail       *string         `json:"fail"`
+	Of         *string         `json:"of"`
 }
 
 type changeCase struct {
@@ -129,6 +130,30 @@ func (s changeStep) run(t *testing.T, opened *tree.Tree) error {
 			return err
 		}
 		return opened.Begin(id, nil, solve.Updated, nil, operations, packages)
+	case "reverse":
+		id, err := by()
+		if err != nil {
+			return err
+		}
+		of, err := tree.ParseTransactionID(*s.Of)
+		if err != nil {
+			return err
+		}
+		return opened.Reverse(id, of, packages)
+	case "freeze":
+		state, err := opened.State()
+		fatal(err)
+		defer state.Close()
+		for _, text := range s.Things {
+			name, err := orbital.ParsePackageName(text)
+			if err != nil {
+				return err
+			}
+			if _, err := state.SetFrozen(name, true); err != nil {
+				return err
+			}
+		}
+		return nil
 	case "resume", "abandon":
 		id, err := by()
 		if err != nil {
@@ -187,7 +212,7 @@ func same(t *testing.T, what string, got, want []string) {
 }
 
 func TestTreeChangesVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/tree_changes.json", 10,
+	vectortest.Run(t, "../testdata/vectors/tree_changes.json", 17,
 		func(c changeCase) string { return c.Name },
 		func(t *testing.T, c changeCase) {
 			opened, err := tree.Init(filepath.Join(t.TempDir(), "tree"), linuxConfig(t))
@@ -253,6 +278,9 @@ func TestTreeChangesVectors(t *testing.T) {
 					t.Fatal(err)
 				}
 				line := one.ID.String() + " " + string(one.Status)
+				if transaction.Reverses != nil {
+					line += " reversing " + transaction.Reverses.String()
+				}
 				for _, operation := range transaction.Operations {
 					line += "; " + string(operation.Change) + " " + operation.Package.String()
 					if operation.Requested {

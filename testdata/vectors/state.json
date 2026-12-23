@@ -954,6 +954,17 @@
       },
       {
         "op": "begin",
+        "by": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "jobs": [
+          "upgrade"
+        ],
+        "operations": [
+          "install a.example/app@2.0.0_20261221T093000Z",
+          "remove a.example/app@1.0.0_20261221T093000Z"
+        ]
+      },
+      {
+        "op": "begin",
         "by": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
         "jobs": [
           "upgrade"
@@ -1008,6 +1019,7 @@
     "expect": {
       "steps": [
         "ok",
+        "invalid-transaction",
         "ok",
         "unfinished-transaction",
         "unfinished-transaction",
@@ -1037,7 +1049,8 @@
             "upgrade"
           ],
           "operations": [
-            "install a.example/app@2.0.0_20261221T093000Z"
+            "install a.example/app@2.0.0_20261221T093000Z",
+            "remove a.example/app@1.0.0_20261221T093000Z"
           ]
         },
         {
