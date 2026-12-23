@@ -1,0 +1,201 @@
+// Package engine makes the layers beneath it one thing.
+//
+// So far this is getting the packages a change installs.
+package engine
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/platform-engineering-labs/opki-go"
+	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/archive"
+	"github.com/platform-engineering-labs/orbital-go/repository"
+	"github.com/platform-engineering-labs/orbital-go/tree"
+)
+
+// Obtained is a package that was got, and is ready to install.
+type Obtained struct {
+	ID orbital.ID
+	// Path is where its archive is, in the tree's cache.
+	Path string
+	// Fetched is whether it was fetched from a repository now, and not there
+	// already.
+	Fetched bool
+}
+
+func errorf(code orbital.Code, format string, args ...any) *orbital.Error {
+	return &orbital.Error{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+func ioAt(path string, err error) error {
+	return &orbital.Error{Code: orbital.CodeIO, Message: path + ": " + err.Error(), Err: err}
+}
+
+func noSuchPackage(id orbital.ID) error {
+	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", id)
+}
+
+// check reports whether the archive at path is the package id, made by its
+// publisher and whole: its manifest verifies against trust, and its payload
+// holds every file the manifest describes.
+func check(path string, id orbital.ID, trust *opki.DomainTrust, policy opki.VerifyPolicy) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return ioAt(path, err)
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return ioAt(path, err)
+	}
+	opened, err := archive.Open(file, info.Size())
+	if err != nil {
+		return err
+	}
+	if held, err := opened.Manifest().Header().ID(); err != nil || held != id {
+		return errorf(orbital.CodeInvalidArchive, "%s is not the package %s", path, id)
+	}
+	if _, err := opened.Manifest().Verify(trust, policy); err != nil {
+		return err
+	}
+	return opened.CheckContents()
+}
+
+func discard(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return ioAt(path, err)
+	}
+	return nil
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// Obtain gets the packages ids into the tree's cache, each verified, and
+// says where each is, in the order asked.
+//
+// A package is looked for in the cache first, as an archive for any platform
+// the tree takes packages of. One that is there and does not verify is
+// deleted, and looked for in the repositories like one that was not there.
+// Then in the repositories of the trust list that are used, in the order
+// they come: the first whose copy of metadata lists the package, in a
+// channel the tree takes from it, is where it is fetched from. What is
+// fetched and does not verify is deleted, and is an error.
+//
+// The publisher's trust is the tree's snapshot, looked up again where it has
+// run out, as [tree.Tree.Refresh] does it. Nothing else is refreshed: a
+// package is found in the copies of metadata the tree has.
+//
+// It fails with [orbital.CodeReadOnly] if the tree was opened to read; with
+// [orbital.CodeNoTrust] and [orbital.CodeTrustLookup], as a refresh does;
+// with [orbital.CodeNoSuchPackage] if a package is not in the cache and no
+// repository lists it; with [orbital.CodeInvalidArchive],
+// [orbital.CodeNoSignature], [orbital.CodeNoValidSignature] and as checking
+// an archive's contents does, for what was fetched; and as the remote and
+// reading a repository do.
+func Obtain(t *tree.Tree, remote tree.Remote, ids []orbital.ID, now time.Time) ([]Obtained, error) {
+	if t.Access() != tree.Writable {
+		return nil, errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.Root())
+	}
+	state, err := t.State()
+	if err != nil {
+		return nil, err
+	}
+	entries, err := state.Repositories()
+	state.Close()
+	if err != nil {
+		return nil, err
+	}
+	policy := t.VerifyPolicy(now)
+	accepts := t.Config().Platform.Accepts()
+	trusts := map[opki.Domain]*opki.DomainTrust{}
+	var all []Obtained
+	for _, id := range ids {
+		publisher := id.Name.Publisher
+		trust := trusts[publisher]
+		if trust == nil {
+			if trust, err = t.FreshTrust(remote, publisher, now); err != nil {
+				return nil, err
+			}
+			trusts[publisher] = trust
+		}
+		got, err := obtainOne(t, remote, entries, accepts[:], id, trust, policy)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, *got)
+	}
+	return all, nil
+}
+
+func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, accepts []orbital.Platform,
+	id orbital.ID, trust *opki.DomainTrust, policy opki.VerifyPolicy) (*Obtained, error) {
+	publisher := id.Name.Publisher
+	dir := t.ArchiveDir(publisher)
+	for _, platform := range accepts {
+		path := filepath.Join(dir, id.Name.Name.String()+"@"+id.Version.String()+"-"+platform.String()+".opkg")
+		if !isFile(path) {
+			continue
+		}
+		if check(path, id, trust, policy) == nil {
+			return &Obtained{ID: id, Path: path}, nil
+		}
+		if err := discard(path); err != nil {
+			return nil, err
+		}
+	}
+	for _, entry := range entries {
+		if !entry.Enabled || entry.Address.Publisher != publisher {
+			continue
+		}
+		for _, platform := range accepts {
+			listed, err := listedIn(t.MetadataPath(publisher, entry.Address.Name, platform), id)
+			if err != nil {
+				return nil, err
+			}
+			if listed == nil || !slices.ContainsFunc(listed.Channels, func(held repository.Channel) bool {
+				return slices.Contains(entry.Channels, held)
+			}) {
+				continue
+			}
+			source, err := remote.Source(entry)
+			if err != nil {
+				return nil, err
+			}
+			path, err := repository.New(source, publisher, entry.Address.Name).Fetch(*listed, dir)
+			if err != nil {
+				return nil, err
+			}
+			if err := check(path, id, trust, policy); err != nil {
+				if gone := discard(path); gone != nil {
+					return nil, gone
+				}
+				return nil, err
+			}
+			return &Obtained{ID: id, Path: path, Fetched: true}, nil
+		}
+	}
+	return nil, noSuchPackage(id)
+}
+
+// listedIn returns the package id as the copy of metadata at kept has it, or
+// nil if there is no copy or it does not list the package.
+func listedIn(kept string, id orbital.ID) (*repository.Entry, error) {
+	if !isFile(kept) {
+		return nil, nil
+	}
+	metadata, err := repository.OpenMetadataReadOnly(kept)
+	if err != nil {
+		return nil, err
+	}
+	defer metadata.Close()
+	return metadata.Get(id)
+}

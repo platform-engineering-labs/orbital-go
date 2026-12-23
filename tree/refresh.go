@@ -73,6 +73,18 @@ func (t *Tree) VerifyPolicy(now time.Time) opki.VerifyPolicy {
 	return policy
 }
 
+// FreshTrust returns the trust to verify a publisher's packages against: the
+// tree's snapshot, looked up again and kept if it has run out and the tree's
+// security is default. It fails as one repository of [Tree.Refresh] does.
+func (t *Tree) FreshTrust(remote Remote, publisher opki.Domain, now time.Time) (*opki.DomainTrust, error) {
+	state, err := t.State()
+	if err != nil {
+		return nil, err
+	}
+	defer state.Close()
+	return t.trustOf(state, remote, publisher, now)
+}
+
 // trustOf returns the trust to verify a publisher's packages against,
 // fetched again if the tree's has run out and its security is default.
 func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now time.Time) (*opki.DomainTrust, error) {
