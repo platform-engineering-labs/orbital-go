@@ -1,6 +1,3 @@
-// Package engine makes the layers beneath it one thing.
-//
-// So far this is getting the packages a change installs.
 package engine
 
 import (

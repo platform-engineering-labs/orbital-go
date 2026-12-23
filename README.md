@@ -16,9 +16,38 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 ## Status
 
-Orbital is being built a layer at a time, each in Rust and then here. Four are done: the model,
+Orbital is being built a layer at a time, each in Rust and then here. Six are done: the model,
 in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, solving, in the
-package `solve`, and repositories, in the packages `repository` and `repository/s3store`.
+package `solve`, repositories, in the packages `repository` and `repository/s3store`, trees, in
+the package `tree`, and the engine, in the package `engine`, which is what a program that embeds
+Orbital uses: its documentation says what is for a program and what is beneath.
+
+```go
+// read a tree: nothing reaches outside it
+opened, err := engine.Open{Which: engine.Current()}.Open(ctx)
+installed, err := opened.Installed()
+
+// change one: proposed, shown, and then applied
+online, err := dns.New() // package engine/dns: DNS, and the stores of repositories
+opened, err = engine.Open{
+	Which: engine.At("/opt/pel"), Writable: true, SwitchUser: true, Remote: online,
+}.Open(ctx)
+report, err := opened.Refresh()
+for _, failure := range report.Failures() {
+	fmt.Println(failure.Repository, "was not refreshed:", failure.Err)
+}
+target, err := engine.ParseInstallTarget("platform.engineering/formae")
+proposal, err := opened.ProposeInstall(target, engine.File("./extra.opkg"))
+for _, operation := range proposal.Operations() {
+	fmt.Println(operation.Change, operation.Package)
+}
+applied, err := opened.Apply(proposal)
+
+// a repository of the trust list, by its one name
+name, err := repository.ParseRepositoryName("platform.engineering/pel")
+pel, err := opened.Repository(name)
+listed, err := pel.Contents(engine.All)
+```
 
 The model, `archive`, `solve` and `repository` are Go alone, and `repository` keeps metadata
 with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
