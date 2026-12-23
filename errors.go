@@ -94,6 +94,8 @@ const (
 	CodeNoSuchTransaction  Code = "no-such-transaction"
 	CodeInvalidTransaction Code = "invalid-transaction"
 	CodeNotReversible      Code = "not-reversible"
+	CodeAmbiguous          Code = "ambiguous"
+	CodeInvalidRequest     Code = "invalid-request"
 	CodeNoTrust            Code = "no-trust"
 	CodeTrustLookup        Code = "trust-lookup"
 	// Also from the tree package: no tree to act on; no tree of a name or

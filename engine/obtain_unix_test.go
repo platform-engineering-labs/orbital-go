@@ -725,3 +725,125 @@ func TestHowANameStandsIsRead(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// picks is somebody who chooses the package of a publisher, or none, and
+// remembers what was offered.
+type picks struct {
+	publisher string
+	offered   [][]string
+}
+
+func (p *picks) Choose(request orbital.Request, candidates []orbital.PackageName) (*orbital.PackageName, error) {
+	var offered []string
+	for _, one := range candidates {
+		offered = append(offered, one.String())
+	}
+	p.offered = append(p.offered, offered)
+	if p.publisher == "" {
+		return nil, nil
+	}
+	name, err := orbital.ParsePackageName(p.publisher + "/" + request.Reference.Name.String())
+	return &name, err
+}
+
+func requestOf(t *testing.T, text string) orbital.Request {
+	t.Helper()
+	return mustGet[orbital.Request](t)(orbital.ParseRequest(text))
+}
+
+func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
+	o, opened := world(t, tree.SecurityDefault)
+	// another publisher has a package called lib too
+	o.publisher("b.example")
+	o.publish("b.example", "lib@1.0.0", "linux-arm64")
+	state := mustGet[*tree.State](t)(opened.State())
+	address := mustGet[repository.Address](t)(repository.ParseAddress("https://r.example/b.example/main"))
+	stable := mustGet[repository.Channel](t)(repository.ParseChannel("stable"))
+	if err := state.AddRepository(tree.NewTrustEntry(address, stable)); err != nil {
+		t.Fatal(err)
+	}
+	state.Close()
+	mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+
+	// one package has the name: nobody is asked
+	nobody := &picks{}
+	if tool := mustGet[orbital.PackageName](t)(engine.Resolve(opened, requestOf(t, "tool"), nobody)); tool != nameOf(t, "tool") || len(nobody.offered) != 0 {
+		t.Errorf("%v, offered %v", tool, nobody.offered)
+	}
+	// a name with its publisher is that package, whether there is one or not
+	if said := mustGet[orbital.PackageName](t)(engine.Resolve(opened, requestOf(t, "c.example/whatever"), nil)); said.String() != "c.example/whatever" {
+		t.Errorf("%v", said)
+	}
+	if _, err := engine.Resolve(opened, requestOf(t, "nothing"), nil); codeOf(err) != "no-such-package" {
+		t.Errorf("%v", err)
+	}
+
+	// more than one has it: somebody chooses, or it is not known which
+	_, err := engine.Resolve(opened, requestOf(t, "lib"), nil)
+	if codeOf(err) != "ambiguous" || !strings.Contains(err.Error(), "a.example/lib, b.example/lib") {
+		t.Errorf("%v", err)
+	}
+	theirs := &picks{publisher: "b.example"}
+	if lib := mustGet[orbital.PackageName](t)(engine.Resolve(opened, requestOf(t, "lib"), theirs)); lib.String() != "b.example/lib" {
+		t.Errorf("%v", lib)
+	}
+	if len(theirs.offered) != 1 || !slices.Equal(theirs.offered[0], []string{"a.example/lib", "b.example/lib"}) {
+		t.Errorf("offered %v", theirs.offered)
+	}
+	for _, chooser := range []*picks{{}, {publisher: "c.example"}} {
+		if _, err := engine.Resolve(opened, requestOf(t, "lib"), chooser); codeOf(err) != "ambiguous" {
+			t.Errorf("%v", err)
+		}
+	}
+
+	// the jobs of what is asked for, with the version that was said
+	theirs = &picks{publisher: "b.example"}
+	asked := []orbital.Request{requestOf(t, "lib@1.0.0"), requestOf(t, "tool")}
+	jobs := mustGet[[]solve.Job](t)(engine.InstallJobs(opened, asked, theirs))
+	var texts []string
+	for _, job := range jobs {
+		text, _ := job.Requirement.JSON()
+		texts = append(texts, string(text))
+	}
+	expect(t, "jobs", texts,
+		`{"name":"b.example/lib","method":"depends","operator":"EQ","version":"1.0.0"}`,
+		`{"name":"a.example/tool","method":"depends","operator":"ANY"}`)
+	if len(theirs.offered) != 1 {
+		t.Errorf("offered %v", theirs.offered)
+	}
+	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, jobs))
+	mustGet[*tree.TransactionID](t)(engine.Apply(opened, o, proposal, refreshNow))
+	if readIn(opened, "bin/lib") != "lib 1.0.0" {
+		t.Error("the file is not the package's")
+	}
+
+	// what is installed of a name is what is removed or updated, and nobody
+	// is asked though two publishers have the name
+	installed := mustGet[orbital.PackageName](t)(engine.ResolveInstalled(opened, requestOf(t, "lib"), nil))
+	if installed.String() != "b.example/lib" {
+		t.Errorf("%v", installed)
+	}
+	lib := []orbital.Request{requestOf(t, "lib")}
+	if removal := mustGet[[]solve.Job](t)(engine.RemoveJobs(opened, lib, true, nil)); len(removal) != 1 ||
+		removal[0].Kind != solve.JobRemove || removal[0].Name != installed || !removal[0].Dependents {
+		t.Errorf("%+v", removal)
+	}
+	if update := mustGet[[]solve.Job](t)(engine.UpdateJobs(opened, lib, nil)); len(update) != 1 ||
+		update[0].Kind != solve.JobUpdate || update[0].Name != installed {
+		t.Errorf("%+v", update)
+	}
+	// to update with no names is to update every installed package
+	if all := mustGet[[]solve.Job](t)(engine.UpdateJobs(opened, nil, nil)); len(all) != 1 || all[0].Kind != solve.JobUpgrade {
+		t.Errorf("%+v", all)
+	}
+	if _, err := engine.ResolveInstalled(opened, requestOf(t, "app"), nil); codeOf(err) != "not-installed" {
+		t.Errorf("%v", err)
+	}
+	if _, err := engine.ResolveInstalled(opened, requestOf(t, "lib@1.0.0"), nil); codeOf(err) != "invalid-request" {
+		t.Errorf("%v", err)
+	}
+	// and to install the name is still to be asked which
+	if _, err := engine.Resolve(opened, requestOf(t, "lib"), nil); codeOf(err) != "ambiguous" {
+		t.Errorf("%v", err)
+	}
+}
