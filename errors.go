@@ -94,6 +94,8 @@ const (
 	CodeNoSuchTransaction  Code = "no-such-transaction"
 	CodeInvalidTransaction Code = "invalid-transaction"
 	CodeNotReversible      Code = "not-reversible"
+	CodeNoTrust            Code = "no-trust"
+	CodeTrustLookup        Code = "trust-lookup"
 	// Also from the tree package: no tree to act on; no tree of a name or
 	// at a path in the registry; a tree that is registered already; and a
 	// directory that is not a tree, or a registry that is not one.
