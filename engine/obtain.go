@@ -41,10 +41,20 @@ func noSuchPackage(id orbital.ID) error {
 	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", id)
 }
 
+// verifying is what a package is verified against: the publisher's trust,
+// which grows as the certificates of the keys that signed are looked up.
+type verifying struct {
+	tree   *tree.Tree
+	remote tree.Remote
+	trust  *opki.DomainTrust
+	policy opki.VerifyPolicy
+}
+
 // check reports whether the archive at path is the package id, made by its
-// publisher and whole: its manifest verifies against trust, and its payload
-// holds every file the manifest describes.
-func check(path string, id orbital.ID, trust *opki.DomainTrust, policy opki.VerifyPolicy) error {
+// publisher and whole: its manifest verifies against the trust, and its
+// payload holds every file the manifest describes. The trust is first made
+// to cover the keys that signed it.
+func (v *verifying) check(path string, id orbital.ID) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return ioAt(path, err)
@@ -61,7 +71,18 @@ func check(path string, id orbital.ID, trust *opki.DomainTrust, policy opki.Veri
 	if held, err := opened.Manifest().Header().ID(); err != nil || held != id {
 		return errorf(orbital.CodeInvalidArchive, "%s is not the package %s", path, id)
 	}
-	if _, err := opened.Manifest().Verify(trust, policy); err != nil {
+	var signers []opki.KeyID
+	for _, signature := range opened.Manifest().Signatures() {
+		signers = append(signers, signature.KeyID())
+	}
+	more, err := v.tree.Cover(v.remote, v.trust, signers)
+	if err != nil {
+		return err
+	}
+	if more != nil {
+		v.trust = more
+	}
+	if _, err := opened.Manifest().Verify(v.trust, v.policy); err != nil {
 		return err
 	}
 	return opened.CheckContents()
@@ -91,8 +112,10 @@ func isFile(path string) bool {
 // fetched and does not verify is deleted, and is an error.
 //
 // The publisher's trust is the tree's snapshot, looked up again where it has
-// run out, as [tree.Tree.Refresh] does it. Nothing else is refreshed: a
-// package is found in the copies of metadata the tree has.
+// run out, and with the certificates of the keys that signed a package
+// looked up where it does not have them, as [tree.Tree.Refresh] does it.
+// Nothing else is refreshed: a package is found in the copies of metadata
+// the tree has.
 //
 // It fails with [orbital.CodeReadOnly] if the tree was opened to read; with
 // [orbital.CodeNoTrust] and [orbital.CodeTrustLookup], as a refresh does;
@@ -116,18 +139,20 @@ func Obtain(t *tree.Tree, remote tree.Remote, ids []orbital.ID, now time.Time) (
 	}
 	policy := t.VerifyPolicy(now)
 	accepts := t.Config().Platform.Accepts()
-	trusts := map[opki.Domain]*opki.DomainTrust{}
+	trusts := map[opki.Domain]*verifying{}
 	var all []Obtained
 	for _, id := range ids {
 		publisher := id.Name.Publisher
-		trust := trusts[publisher]
-		if trust == nil {
-			if trust, err = t.FreshTrust(remote, publisher, now); err != nil {
+		against := trusts[publisher]
+		if against == nil {
+			trust, err := t.FreshTrust(remote, publisher, now)
+			if err != nil {
 				return nil, err
 			}
-			trusts[publisher] = trust
+			against = &verifying{tree: t, remote: remote, trust: trust, policy: policy}
+			trusts[publisher] = against
 		}
-		got, err := obtainOne(t, remote, entries, accepts[:], id, trust, policy)
+		got, err := obtainOne(t, remote, entries, accepts[:], id, against)
 		if err != nil {
 			return nil, err
 		}
@@ -137,7 +162,7 @@ func Obtain(t *tree.Tree, remote tree.Remote, ids []orbital.ID, now time.Time) (
 }
 
 func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, accepts []orbital.Platform,
-	id orbital.ID, trust *opki.DomainTrust, policy opki.VerifyPolicy) (*Obtained, error) {
+	id orbital.ID, against *verifying) (*Obtained, error) {
 	publisher := id.Name.Publisher
 	dir := t.ArchiveDir(publisher)
 	for _, platform := range accepts {
@@ -145,7 +170,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 		if !isFile(path) {
 			continue
 		}
-		if check(path, id, trust, policy) == nil {
+		if against.check(path, id) == nil {
 			return &Obtained{ID: id, Path: path}, nil
 		}
 		if err := discard(path); err != nil {
@@ -174,7 +199,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 			if err != nil {
 				return nil, err
 			}
-			if err := check(path, id, trust, policy); err != nil {
+			if err := against.check(path, id); err != nil {
 				if gone := discard(path); gone != nil {
 					return nil, gone
 				}

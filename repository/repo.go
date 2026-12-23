@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"bytes"
 	"crypto/sha512"
 	"encoding/hex"
 	"errors"
@@ -229,6 +230,11 @@ func (r *Repository) require() error {
 // lasts.
 func trustID(trust *opki.DomainTrust) string {
 	lasting := trust.Clone()
+	// nor does the order the certificates were found in
+	slices.SortFunc(lasting.Certs, func(a, b *opki.Certificate) int {
+		one, other := a.KeyID(), b.KeyID()
+		return bytes.Compare(one[:], other[:])
+	})
 	lasting.FetchedAt, lasting.ExpiresAt = time.Unix(0, 0).UTC(), time.Unix(0, 0).UTC()
 	sum := sha512.Sum512(lasting.JSON())
 	return "go:" + hex.EncodeToString(sum[:])
@@ -282,6 +288,27 @@ func replace(path string, write func(*os.File) error) error {
 // fresh, and [orbital.CodeInvalidMetadata] if what is fetched is not this
 // repository's metadata, when what is kept stays as it was.
 func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki.DomainTrust, policy opki.VerifyPolicy) (*Refreshed, error) {
+	return r.RefreshCovering(platform, kept, trust, policy, nil)
+}
+
+// RefreshCovering does as [Repository.Refresh], with the trust made to cover
+// the signers of what is fetched before any of it is verified.
+//
+// A publisher's certificates are found a signer at a time, by the key a
+// signature names, so a trust may not yet have the certificates of the keys
+// that signed what a repository lists. cover is given the keys that signed
+// the packages that are to be verified, in order. It returns a trust that
+// has more of them, or nil to keep the one it was given. What is fetched is
+// verified against that trust, and the copy is noted as verified against it.
+//
+// cover is not called when nothing is fetched, or when every package that
+// was fetched was verified before. A nil cover covers nothing.
+//
+// It fails as [Repository.Refresh] does, and as cover does, and with
+// [orbital.CodeNotOfRepository] if the trust cover returns is of another
+// publisher.
+func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, trust *opki.DomainTrust,
+	policy opki.VerifyPolicy, cover func(signers []opki.KeyID) (*opki.DomainTrust, error)) (*Refreshed, error) {
 	if trust.Domain != r.publisher {
 		return nil, errorf(orbital.CodeNotOfRepository,
 			"the trust is of %s, and the repository is of %s", trust.Domain, r.publisher)
@@ -397,6 +424,12 @@ func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki
 		if err != nil {
 			return err
 		}
+		type pending struct {
+			id    orbital.ID
+			entry Entry
+		}
+		var toVerify []pending
+		var signers []opki.KeyID
 		for _, entry := range entries {
 			id, err := entry.Header.ID()
 			if err != nil {
@@ -405,6 +438,27 @@ func (r *Repository) Refresh(platform orbital.Platform, kept string, trust *opki
 			if held, ok := before[id.String()]; ok && sameEntry(held, entry) {
 				continue
 			}
+			for _, signature := range entry.Signatures {
+				signers = append(signers, signature.KeyID())
+			}
+			toVerify = append(toVerify, pending{id, entry})
+		}
+		if len(signers) > 0 && cover != nil {
+			slices.SortFunc(signers, func(a, b opki.KeyID) int { return bytes.Compare(a[:], b[:]) })
+			more, err := cover(slices.Compact(signers))
+			if err != nil {
+				return err
+			}
+			if more != nil {
+				if more.Domain != r.publisher {
+					return errorf(orbital.CodeNotOfRepository,
+						"the trust is of %s, and the repository is of %s", more.Domain, r.publisher)
+				}
+				trust, trusted = more, trustID(more)
+			}
+		}
+		for _, one := range toVerify {
+			id, entry := one.id, one.entry
 			if _, why := entry.Header.Verify(entry.Signatures, trust, policy); why != nil {
 				if err := metadata.forget(id); err != nil {
 					return err

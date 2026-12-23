@@ -53,6 +53,9 @@ type outside struct {
 	keys   map[string]*opki.PrivateKey
 	// lookups is the publishers that were looked up, in order.
 	lookups []string
+	// chains is the publishers a signer's certificates were looked up of, in
+	// order.
+	chains []string
 	// reached is the repositories whose stores were asked for, in order.
 	reached []string
 }
@@ -148,12 +151,31 @@ func (o *outside) build(publisher, short, on string, key *opki.PrivateKey, needs
 	return path
 }
 
-func (o *outside) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
+// What a publisher has is found as it is in DNS: its roots by its name, and
+// the certificates of a key that signs by the key.
+func (o *outside) Trust(publisher opki.Domain, held *opki.DomainTrust) (*opki.DomainTrust, error) {
 	o.lookups = append(o.lookups, publisher.String())
-	if trust, ok := o.trusts[publisher.String()]; ok {
-		return trust, nil
+	all, ok := o.trusts[publisher.String()]
+	if !ok {
+		return nil, errors.New("the name servers cannot be reached")
 	}
-	return nil, errors.New("the name servers cannot be reached")
+	found := all.Clone()
+	found.Certs = slices.DeleteFunc(found.Certs, func(certificate *opki.Certificate) bool {
+		return !all.HasRoot(certificate.KeyID()) && (held == nil || held.Cert(certificate.KeyID()) == nil)
+	})
+	return found, nil
+}
+
+func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainTrust, error) {
+	o.chains = append(o.chains, publisher.String())
+	all, ok := o.trusts[publisher.String()]
+	if !ok {
+		return nil, errors.New("the name servers cannot be reached")
+	}
+	if all.Cert(signer) == nil {
+		return nil, &opki.Error{Code: opki.CodeCertificateNotFound, Message: "no published signer certificate for key " + signer.String()}
+	}
+	return all.Clone(), nil
 }
 
 func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {

@@ -39,6 +39,9 @@ type outside struct {
 	keys   map[string]*opki.PrivateKey
 	// lookups is the publishers that were looked up, in order.
 	lookups []string
+	// chains is the publishers a signer's certificates were looked up of, in
+	// order.
+	chains []string
 }
 
 func newOutside(t testing.TB) *outside {
@@ -107,12 +110,31 @@ func (o *outside) publish(publisher, short, on string) {
 	}
 }
 
-func (o *outside) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
+// What a publisher has is found as it is in DNS: its roots by its name, and
+// the certificates of a key that signs by the key.
+func (o *outside) Trust(publisher opki.Domain, held *opki.DomainTrust) (*opki.DomainTrust, error) {
 	o.lookups = append(o.lookups, publisher.String())
-	if trust, ok := o.trusts[publisher.String()]; ok {
-		return trust, nil
+	all, ok := o.trusts[publisher.String()]
+	if !ok {
+		return nil, errors.New("the name servers cannot be reached")
 	}
-	return nil, errors.New("the name servers cannot be reached")
+	found := all.Clone()
+	found.Certs = slices.DeleteFunc(found.Certs, func(certificate *opki.Certificate) bool {
+		return !all.HasRoot(certificate.KeyID()) && (held == nil || held.Cert(certificate.KeyID()) == nil)
+	})
+	return found, nil
+}
+
+func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainTrust, error) {
+	o.chains = append(o.chains, publisher.String())
+	all, ok := o.trusts[publisher.String()]
+	if !ok {
+		return nil, errors.New("the name servers cannot be reached")
+	}
+	if all.Cert(signer) == nil {
+		return nil, &opki.Error{Code: opki.CodeCertificateNotFound, Message: "no published signer certificate for key " + signer.String()}
+	}
+	return all.Clone(), nil
 }
 
 func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
@@ -210,10 +232,13 @@ func TestARefreshBringsTheTrustAndTheMetadata(t *testing.T) {
 	expectLines(t, "first", said(t, refreshed),
 		"a.example/main: linux-arm64 changed, linux-all absent, all-all changed")
 	expectLines(t, "lookups", o.lookups, "a.example")
+	// the certificates of the key that signed them were looked up, once:
+	// what was found by the publisher's name had its roots and no more
+	expectLines(t, "chains", o.chains, "a.example")
 	expectLines(t, "linux", keptIn(t, opened, "a.example", "linux-arm64"), "lib@1.0.0")
 	expectLines(t, "all", keptIn(t, opened, "a.example", "all-all"), "tool@1.0.0")
 	snapshot := mustGet[*tree.Snapshot](t)(opened.Snapshot(publisher, refreshNow))
-	if snapshot == nil || snapshot.Stale || !snapshot.Trust.ExpiresAt.Equal(o.trusts["a.example"].ExpiresAt) {
+	if snapshot == nil || snapshot.Stale || len(snapshot.Trust.Certs) != 3 || !snapshot.Trust.ExpiresAt.Equal(o.trusts["a.example"].ExpiresAt) {
 		t.Fatalf("%+v", snapshot)
 	}
 
@@ -236,9 +261,11 @@ func TestARefreshBringsTheTrustAndTheMetadata(t *testing.T) {
 	expectLines(t, "third", said(t, refreshed),
 		"a.example/main: linux-arm64 changed, linux-all absent, all-all unchanged")
 	expectLines(t, "lookups", o.lookups, "a.example", "a.example")
+	// what the snapshot had was looked up again with it, and no key anew
+	expectLines(t, "chains", o.chains, "a.example")
 	expectLines(t, "linux", keptIn(t, opened, "a.example", "linux-arm64"), "lib@1.0.0", "lib@2.0.0")
 	snapshot = mustGet[*tree.Snapshot](t)(opened.Snapshot(publisher, later))
-	if snapshot.Stale || !snapshot.Trust.ExpiresAt.Equal(found.ExpiresAt) {
+	if snapshot.Stale || len(snapshot.Trust.Certs) != 3 || !snapshot.Trust.ExpiresAt.Equal(found.ExpiresAt) {
 		t.Errorf("%+v", snapshot)
 	}
 }
@@ -277,6 +304,37 @@ func TestARepositoryThatCannotBeRefreshedDoesNotStopTheOthers(t *testing.T) {
 	// c's trust was found, and is kept
 	if snapshot, err := opened.Snapshot(opki.MustParseDomain("c.example"), refreshNow); err != nil || snapshot == nil {
 		t.Errorf("%v %v", snapshot, err)
+	}
+}
+
+func TestWhatAKeyThePublisherDoesNotHaveSignedIsLeftOut(t *testing.T) {
+	o := newOutside(t)
+	o.publisher("a.example")
+	o.publish("a.example", "lib@1.0.0", "linux-arm64")
+	// a package signed with a key that is not the publisher's
+	other := newOutside(t)
+	other.publisher("a.example")
+	theirs := o.keys["a.example"]
+	o.keys["a.example"] = other.keys["a.example"]
+	o.publish("a.example", "tool@1.0.0", "linux-arm64")
+	o.keys["a.example"] = theirs
+	opened := refreshTree(t, tree.SecurityDefault, "a.example")
+
+	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(o, refreshNow))
+	if refreshed[0].Err != nil {
+		t.Fatal(refreshed[0].Err)
+	}
+	var leftOut []string
+	for _, one := range refreshed[0].Platforms[0].Unverified {
+		leftOut = append(leftOut, one.ID.Name.String())
+	}
+	expectLines(t, "left out", leftOut, "a.example/tool")
+	expectLines(t, "linux", keptIn(t, opened, "a.example", "linux-arm64"), "lib@1.0.0")
+	// both keys were asked for, and the one there is was found
+	expectLines(t, "chains", o.chains, "a.example", "a.example")
+	snapshot := mustGet[*tree.Snapshot](t)(opened.Snapshot(opki.MustParseDomain("a.example"), refreshNow))
+	if len(snapshot.Trust.Certs) != 3 {
+		t.Errorf("%d certificates", len(snapshot.Trust.Certs))
 	}
 }
 

@@ -1,6 +1,7 @@
 package tree
 
 import (
+	"errors"
 	"math"
 	"time"
 
@@ -15,12 +16,84 @@ import (
 // Remote is what is outside a tree, which a refresh reaches: the publishers'
 // trust, and the repositories. Whoever refreshes a tree says how each is
 // reached.
+//
+// A publisher's trust is in two parts, as it is published. Its roots are
+// found by its name. The certificate of a key that signs, and of the key
+// that issued that one, are found by the key, which a signature names.
 type Remote interface {
-	// Trust returns the trust of a publisher, looked up now.
-	Trust(publisher opki.Domain) (*opki.DomainTrust, error)
+	// Trust returns the trust of a publisher, looked up now: its roots, and
+	// everything held, the snapshot there is of it or nil, has, looked up
+	// again. What is no longer published is not in what is returned.
+	Trust(publisher opki.Domain, held *opki.DomainTrust) (*opki.DomainTrust, error)
+	// Chain returns the certificates from the key signer of a publisher up
+	// to its root, looked up now. It fails with opki's
+	// certificate-not-found where the publisher has no certificate for the
+	// key: that is not a failure to look it up.
+	Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainTrust, error)
 	// Source returns the store that the repository of a trust list entry is
 	// in, to read.
 	Source(entry TrustEntry) (repository.Source, error)
+}
+
+// hasChain reports whether a trust has the certificates from a key that
+// signs up to a root.
+func hasChain(trust *opki.DomainTrust, signer opki.KeyID) bool {
+	leaf := trust.Cert(signer)
+	if leaf == nil {
+		return false
+	}
+	issuer := trust.Cert(leaf.IssuerKeyID())
+	return issuer != nil && trust.Cert(issuer.IssuerKeyID()) != nil
+}
+
+func lookupFailed(publisher opki.Domain, why string) error {
+	return errorf(orbital.CodeTrustLookup,
+		"the trust of %s could not be looked up: %s. A tree whose security is `offline` uses the snapshot it has", publisher, why)
+}
+
+// Cover returns a trust that has the certificates of more of signers than
+// trust has, looked up and kept, or nil where there is nothing to add: trust
+// has them all, the publisher has none for those it lacks, or the tree's
+// security is offline, which looks nothing up. It fails with
+// [orbital.CodeTrustLookup] where a lookup fails.
+func (t *Tree) Cover(remote Remote, trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
+	state, err := t.State()
+	if err != nil {
+		return nil, err
+	}
+	defer state.Close()
+	return t.cover(state, remote, trust, signers)
+}
+
+func (t *Tree) cover(state *State, remote Remote, trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
+	if t.config.Security == SecurityOffline {
+		return nil, nil
+	}
+	more, added := trust.Clone(), false
+	for _, signer := range signers {
+		if hasChain(more, signer) {
+			continue
+		}
+		chain, err := remote.Chain(trust.Domain, signer)
+		if err != nil {
+			// the publisher has no such key: what it signed does not verify
+			if errors.Is(err, opki.CodeCertificateNotFound) || orbital.CodeOf(err) == string(opki.CodeCertificateNotFound) {
+				continue
+			}
+			return nil, lookupFailed(trust.Domain, err.Error())
+		}
+		if err := more.Merge(chain); err != nil {
+			return nil, lookupFailed(trust.Domain, err.Error())
+		}
+		added = true
+	}
+	if !added {
+		return nil, nil
+	}
+	if err := state.SetTrust(more); err != nil {
+		return nil, err
+	}
+	return more, nil
 }
 
 // PlatformRefreshed is what refreshing a repository gave for one platform.
@@ -102,11 +175,8 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 	if held != nil && !now.After(held.ExpiresAt) {
 		return held, nil
 	}
-	lookup := func(why string) error {
-		return errorf(orbital.CodeTrustLookup,
-			"the trust of %s could not be looked up: %s. A tree whose security is `offline` uses the snapshot it has", publisher, why)
-	}
-	fetched, err := remote.Trust(publisher)
+	lookup := func(why string) error { return lookupFailed(publisher, why) }
+	fetched, err := remote.Trust(publisher, held)
 	if err != nil {
 		return nil, lookup(err.Error())
 	}
@@ -119,22 +189,32 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 	return fetched, nil
 }
 
-func (t *Tree) refreshOne(remote Remote, entry TrustEntry, trust *opki.DomainTrust, policy opki.VerifyPolicy) ([]PlatformRefreshed, error) {
+// refreshOne refreshes the copies of one repository's metadata, and returns
+// with them the trust they were verified against.
+func (t *Tree) refreshOne(state *State, remote Remote, entry TrustEntry, trust *opki.DomainTrust,
+	policy opki.VerifyPolicy) ([]PlatformRefreshed, *opki.DomainTrust, error) {
 	publisher, name := entry.Address.Publisher, entry.Address.Name
 	source, err := remote.Source(entry)
 	if err != nil {
-		return nil, err
+		return nil, trust, err
 	}
 	repo := repository.New(source, publisher, name)
 	var platforms []PlatformRefreshed
 	for _, platform := range t.config.Platform.Accepts() {
-		refreshed, err := repo.Refresh(platform, t.MetadataPath(publisher, name, platform), trust, policy)
+		kept := t.MetadataPath(publisher, name, platform)
+		refreshed, err := repo.RefreshCovering(platform, kept, trust, policy, func(signers []opki.KeyID) (*opki.DomainTrust, error) {
+			more, err := t.cover(state, remote, trust, signers)
+			if more != nil {
+				trust = more
+			}
+			return more, err
+		})
 		if err != nil {
-			return nil, err
+			return nil, trust, err
 		}
 		platforms = append(platforms, PlatformRefreshed{platform, refreshed})
 	}
-	return platforms, nil
+	return platforms, trust, nil
 }
 
 // Refresh refreshes the tree: for each repository of the trust list that is
@@ -145,6 +225,9 @@ func (t *Tree) refreshOne(remote Remote, entry TrustEntry, trust *opki.DomainTru
 //     at now, or that the tree does not have, is looked up again and kept.
 //     Where it is offline, nothing is looked up, and the snapshot the tree
 //     has is used however old it is.
+//   - The signers. Before what a repository lists is verified, the
+//     certificates of the keys that signed it, which the snapshot does not
+//     have, are looked up and kept with it.
 //   - The metadata, for each platform the tree takes packages of, as
 //     [repository.Repository.Refresh] does it, into the tree's cache.
 //
@@ -188,8 +271,8 @@ func (t *Tree) Refresh(remote Remote, now time.Time) ([]Refreshed, error) {
 			trust, one.Err = t.trustOf(state, remote, publisher, now)
 		}
 		if one.Err == nil {
+			one.Platforms, trust, one.Err = t.refreshOne(state, remote, entry, trust, policy)
 			trusts[publisher] = trust
-			one.Platforms, one.Err = t.refreshOne(remote, entry, trust, policy)
 		}
 		all = append(all, one)
 	}
