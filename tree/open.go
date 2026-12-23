@@ -121,6 +121,15 @@ func Init(root string, config Config) (*Tree, error) {
 	if err != nil {
 		return nil, ioAt(file, err)
 	}
+	// the database is there from the start, so that what only reads the
+	// tree finds one
+	state, err := OpenState(filepath.Join(data, StateFile), Writable)
+	if err != nil {
+		return nil, err
+	}
+	if err := state.Close(); err != nil {
+		return nil, stateError(err)
+	}
 	return open(root, Writable, func(string) (Config, error) { return config, nil })
 }
 

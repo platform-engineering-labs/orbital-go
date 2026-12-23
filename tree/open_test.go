@@ -62,7 +62,7 @@ func TestATreeIsMadeWithWhatEverybodyMayRead(t *testing.T) {
 		t.Error("a tree that is not root's is privileged")
 	}
 	made.Close()
-	for path, want := range map[string]os.FileMode{".ops": 0o755, ".ops/cache": 0o755, ".ops/tree.pkl": 0o644, ".ops/.lock": 0o644} {
+	for path, want := range map[string]os.FileMode{".ops": 0o755, ".ops/cache": 0o755, ".ops/tree.pkl": 0o644, ".ops/.lock": 0o644, ".ops/state.db": 0o644} {
 		info, err := os.Stat(filepath.Join(root, path))
 		if err != nil || info.Mode().Perm() != want {
 			t.Errorf("%s: %v %v", path, info.Mode().Perm(), err)
@@ -73,7 +73,7 @@ func TestATreeIsMadeWithWhatEverybodyMayRead(t *testing.T) {
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 	}
-	if !slices.Equal(names, []string{".lock", "cache", "tree.pkl"}) {
+	if !slices.Equal(names, []string{".lock", "cache", "state.db", "tree.pkl"}) {
 		t.Errorf("in .ops: %q", names)
 	}
 	if text, _ := os.ReadFile(filepath.Join(root, ".ops", "tree.pkl")); string(text) != linuxConfig(t).PKL() {
@@ -229,6 +229,7 @@ func TestRootBecomesTheOwnerOfAUsersTree(t *testing.T) {
 	}
 	os.Chown(filepath.Join(users, ".ops", "tree.pkl"), owner, group)
 	os.Chown(filepath.Join(users, ".ops", ".lock"), owner, group)
+	os.Chown(filepath.Join(users, ".ops", "state.db"), owner, group)
 	// root does not change it as root
 	if _, err := tree.Open(ctx, users, tree.Writable); codeOf(err) != "not-owner" {
 		t.Fatalf("as root: %v", err)

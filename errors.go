@@ -86,7 +86,11 @@ const (
 	CodeInTheWay    Code = "in-the-way"
 	// Also from the tree package: a repository is in a tree's trust list
 	// already.
-	CodeRepositoryExists   Code = "repository-exists"
+	CodeRepositoryExists Code = "repository-exists"
+	// Also from the tree package: two packages would have one path in a
+	// tree; and a tree that was opened to read is to be changed.
+	CodeClash              Code = "clash"
+	CodeReadOnly           Code = "read-only"
 	CodeNoSuchTransaction  Code = "no-such-transaction"
 	CodeInvalidTransaction Code = "invalid-transaction"
 	// Also from the tree package: no tree to act on; no tree of a name or
