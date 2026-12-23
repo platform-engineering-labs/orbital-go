@@ -1,0 +1,525 @@
+//go:build unix
+
+package engine
+
+import (
+	"context"
+	"os"
+	"reflect"
+	"syscall"
+	"time"
+
+	"github.com/platform-engineering-labs/opki-go"
+	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/solve"
+	"github.com/platform-engineering-labs/orbital-go/tree"
+)
+
+// Orbital on one tree: what a program that embeds the library opens, and
+// what ops opens.
+
+// NoBanner is the variable that tells a program not to print its banner,
+// which is set for a program that is run again under sudo: it printed one
+// already.
+const NoBanner = "PEL_NO_BANNER"
+
+// SudoPlaces is where sudo is looked for. It is not looked for on PATH: the
+// user types a password into what is found.
+var SudoPlaces = []string{
+	"/usr/bin/sudo",
+	"/bin/sudo",
+	"/usr/local/bin/sudo",
+	"/opt/homebrew/bin/sudo",
+	"/run/wrappers/bin/sudo",
+}
+
+// Which says which tree to open: the tree at a path, [Current] or
+// [OfProgram].
+type Which struct {
+	path string
+	kind int
+}
+
+// At is the tree at a path.
+func At(path string) Which { return Which{path: path} }
+
+// Current is the current tree of the user's registry.
+func Current() Which { return Which{kind: 1} }
+
+// OfProgram is the tree the program that is running is in: its file is
+// <root>/bin/<name>.
+func OfProgram() Which { return Which{kind: 2} }
+
+// Open is how a tree is opened. Nothing is on unless it is asked for: a tree
+// is opened to read, its trust list is left as it is, and nobody is switched
+// to.
+type Open struct {
+	// Which is the tree to open.
+	Which Which
+	// Remote is what reaches outside the tree.
+	Remote tree.Remote
+	// Writable is to change the tree, and not only to read it.
+	Writable bool
+	// Repositories is the repositories of the program that embeds the
+	// library, when Declared is set. Each time the tree is opened to be
+	// changed, its trust list is made to be these: what is missing is added,
+	// what differs is changed, and what is not among them is removed. ops
+	// declares none, and the list is the user's.
+	Repositories []tree.TrustEntry
+	Declared     bool
+	// SwitchUser is to switch user where a tree that is opened to be changed
+	// is another user's: a user on a tree that root owns runs the program
+	// again under sudo, and root on a user's tree becomes that user.
+	SwitchUser bool
+	// Sudo is the sudo to run, where it is not in one of [SudoPlaces].
+	Sudo string
+	// Chooser is who chooses when a name without a publisher is more than
+	// one package, or nil.
+	Chooser Chooser
+	// Clock is what the time is, where it is not the machine's.
+	Clock func() time.Time
+}
+
+// Root returns where the tree is. It fails with [orbital.CodeNoTree] where
+// there is no current tree, or the program is in none.
+func (o Open) Root() (string, error) {
+	switch o.Which.kind {
+	case 1:
+		dir, err := tree.UserDir()
+		if err != nil {
+			return "", err
+		}
+		registry, err := tree.OpenRegistry(dir)
+		if err != nil {
+			return "", err
+		}
+		if registry != nil {
+			defer registry.Close()
+			current, err := registry.Current()
+			if err != nil {
+				return "", err
+			}
+			if current != nil {
+				return current.Path, nil
+			}
+		}
+		return "", errorf(orbital.CodeNoTree, "there is no current tree")
+	case 2:
+		program, err := os.Executable()
+		if err != nil {
+			return "", ioAt("the program", err)
+		}
+		if root, ok := tree.TreeOf(program); ok {
+			return root, nil
+		}
+		return "", errorf(orbital.CodeNoTree, "%s is in no tree", program)
+	}
+	return o.Which.path, nil
+}
+
+// Ready reports whether there is a tree where this would open one.
+func (o Open) Ready() bool {
+	root, err := o.Root()
+	return err == nil && tree.IsTree(root)
+}
+
+func (o Open) orbital(opened *tree.Tree) *Orbital {
+	clock := o.Clock
+	if clock == nil {
+		clock = time.Now
+	}
+	return &Orbital{tree: opened, remote: o.Remote, chooser: o.Chooser, clock: clock}
+}
+
+// Init makes the tree, with config, and opens it to be changed. The
+// repositories that were given are its trust list: this is where ops gives a
+// new tree the default ones. It fails as [tree.Init] does, and as adding a
+// repository does.
+func (o Open) Init(config tree.Config) (*Orbital, error) {
+	root, err := o.Root()
+	if err != nil {
+		return nil, err
+	}
+	opened, err := tree.Init(root, config)
+	if err != nil {
+		return nil, err
+	}
+	state, err := opened.State()
+	if err == nil {
+		for _, entry := range o.Repositories {
+			if err = state.AddRepository(entry); err != nil {
+				break
+			}
+		}
+		state.Close()
+	}
+	if err != nil {
+		opened.Close()
+		return nil, err
+	}
+	return o.orbital(opened), nil
+}
+
+// Open opens the tree.
+//
+// Where the tree is opened to be changed and switching user was asked for,
+// that comes first, and may not return: see SwitchUser. Then the tree is
+// opened, and where repositories were declared and no transaction is open,
+// the trust list is made to be them.
+//
+// It fails as [Open.Root] and [tree.Open] do: with [orbital.CodePrivileged]
+// and [orbital.CodeNotOwner] where the tree is another user's and switching
+// was not asked for; with [orbital.CodePrivileged] too where no sudo is
+// found; and as changing the trust list does.
+func (o Open) Open(ctx context.Context) (*Orbital, error) {
+	root, err := o.Root()
+	if err != nil {
+		return nil, err
+	}
+	access := tree.ReadOnly
+	if o.Writable {
+		access = tree.Writable
+	}
+	if o.Writable && o.SwitchUser && tree.IsTree(root) {
+		info, err := os.Stat(root)
+		if err != nil {
+			return nil, ioAt(root, err)
+		}
+		owner := info.Sys().(*syscall.Stat_t).Uid
+		switch {
+		case os.Geteuid() == 0:
+			if _, err := tree.BecomeOwner(root); err != nil {
+				return nil, err
+			}
+		case owner == 0:
+			return nil, o.runAgain(root)
+		}
+	}
+	opened, err := tree.Open(ctx, root, access)
+	if err != nil {
+		return nil, err
+	}
+	if o.Writable && o.Declared {
+		if err := reconcile(opened, o.Repositories); err != nil {
+			opened.Close()
+			return nil, err
+		}
+	}
+	return o.orbital(opened), nil
+}
+
+// runAgain runs the program again under sudo, in the place of this one.
+// What is returned is why that could not be done.
+func (o Open) runAgain(root string) error {
+	sudo := FindSudo(o.Sudo)
+	if sudo == "" {
+		return errorf(orbital.CodePrivileged, "%s is root's: changing it needs root, and no sudo was found to run it with", root)
+	}
+	program, err := os.Executable()
+	if err != nil {
+		return ioAt("the program", err)
+	}
+	argv := SudoCommand(sudo, program, os.Args[1:])
+	return ioAt(sudo, syscall.Exec(sudo, argv, os.Environ()))
+}
+
+// FindSudo returns the sudo to run: the one that was named, or the first
+// there is of [SudoPlaces]. It is "" where there is none.
+func FindSudo(named string) string {
+	places := SudoPlaces
+	if named != "" {
+		places = []string{named}
+	}
+	for _, place := range places {
+		if isFile(place) {
+			return place
+		}
+	}
+	return ""
+}
+
+// SudoCommand returns the command that runs program again under sudo with
+// the arguments it was run with, as what a program is run with: the first is
+// the name it goes by. Nothing of the environment is asked to be carried but
+// [NoBanner], and no shell is between.
+func SudoCommand(sudo, program string, arguments []string) []string {
+	return append([]string{sudo, NoBanner + "=true", program}, arguments...)
+}
+
+// reconcile makes the trust list be declared, unless a transaction is open.
+func reconcile(opened *tree.Tree, declared []tree.TrustEntry) error {
+	state, err := opened.State()
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+	if open, err := state.Unfinished(); err != nil || open != nil {
+		return err
+	}
+	held, err := state.Repositories()
+	if err != nil {
+		return err
+	}
+	same := func(a, b tree.TrustEntry) bool {
+		return a.Address.Publisher == b.Address.Publisher && a.Address.Name == b.Address.Name
+	}
+	for _, entry := range held {
+		stays := false
+		for _, other := range declared {
+			stays = stays || same(entry, other)
+		}
+		if !stays {
+			if _, err := state.RemoveRepository(entry.Address.Publisher, entry.Address.Name); err != nil {
+				return err
+			}
+		}
+	}
+	for _, entry := range declared {
+		var was *tree.TrustEntry
+		for index := range held {
+			if same(held[index], entry) {
+				was = &held[index]
+			}
+		}
+		switch {
+		case was == nil:
+			err = state.AddRepository(entry)
+		case !reflect.DeepEqual(*was, entry):
+			err = state.UpdateRepository(entry)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Orbital is Orbital on one tree. Whoever opens one closes it.
+type Orbital struct {
+	tree    *tree.Tree
+	remote  tree.Remote
+	chooser Chooser
+	clock   func() time.Time
+}
+
+// Close closes the tree.
+func (o *Orbital) Close() error { return o.tree.Close() }
+
+// Tree returns the tree.
+func (o *Orbital) Tree() *tree.Tree { return o.tree }
+
+// Path returns where the tree is.
+func (o *Orbital) Path() string { return o.tree.Root() }
+
+func (o *Orbital) state(use func(*tree.State) error) error {
+	state, err := o.tree.State()
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+	return use(state)
+}
+
+// ProposeInstall proposes installing what requests ask for.
+func (o *Orbital) ProposeInstall(requests ...orbital.Request) (*Proposal, error) {
+	jobs, err := InstallJobs(o.tree, requests, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return Propose(o.tree, jobs)
+}
+
+// ProposeRemove proposes removing what requests name: with dependents, what
+// needs each too.
+func (o *Orbital) ProposeRemove(dependents bool, requests ...orbital.Request) (*Proposal, error) {
+	jobs, err := RemoveJobs(o.tree, requests, dependents, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return Propose(o.tree, jobs)
+}
+
+// ProposeUpdate proposes updating what requests name, or with none, every
+// installed package.
+func (o *Orbital) ProposeUpdate(requests ...orbital.Request) (*Proposal, error) {
+	jobs, err := UpdateJobs(o.tree, requests, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return Propose(o.tree, jobs)
+}
+
+// ProposeReversal proposes reversing a transaction.
+func (o *Orbital) ProposeReversal(id tree.TransactionID) (*Proposal, error) {
+	return ProposeReversal(o.tree, id)
+}
+
+// Apply applies a proposal, and returns the transaction it made, or nil
+// where there was nothing to do.
+func (o *Orbital) Apply(proposal *Proposal) (*tree.TransactionID, error) {
+	return Apply(o.tree, o.remote, proposal, o.clock())
+}
+
+func (o *Orbital) do(proposal *Proposal, err error) (*tree.TransactionID, error) {
+	if err != nil {
+		return nil, err
+	}
+	return o.Apply(proposal)
+}
+
+// Install installs what requests ask for: proposed, and applied.
+func (o *Orbital) Install(requests ...orbital.Request) (*tree.TransactionID, error) {
+	return o.do(o.ProposeInstall(requests...))
+}
+
+// Remove removes what requests name: proposed, and applied.
+func (o *Orbital) Remove(dependents bool, requests ...orbital.Request) (*tree.TransactionID, error) {
+	return o.do(o.ProposeRemove(dependents, requests...))
+}
+
+// Update updates what requests name, or with none, every installed package:
+// proposed, and applied.
+func (o *Orbital) Update(requests ...orbital.Request) (*tree.TransactionID, error) {
+	return o.do(o.ProposeUpdate(requests...))
+}
+
+// Transactions returns the transactions, oldest first, and how each stands.
+func (o *Orbital) Transactions() (all []tree.TransactionStatus, err error) {
+	err = o.state(func(state *tree.State) error {
+		all, err = state.Transactions()
+		return err
+	})
+	return all, err
+}
+
+// Transaction returns a transaction. It fails with
+// [orbital.CodeNoSuchTransaction] if there is none of the id.
+func (o *Orbital) Transaction(id tree.TransactionID) (found *tree.Transaction, err error) {
+	err = o.state(func(state *tree.State) error {
+		found, err = state.Transaction(id)
+		return err
+	})
+	if err == nil && found == nil {
+		err = errorf(orbital.CodeNoSuchTransaction, "there is no transaction %s", id)
+	}
+	return found, err
+}
+
+// Unfinished returns the transaction that is open, or nil.
+func (o *Orbital) Unfinished() (open *tree.TransactionID, err error) {
+	err = o.state(func(state *tree.State) error {
+		open, err = state.Unfinished()
+		return err
+	})
+	return open, err
+}
+
+// Retry takes an open transaction up again.
+func (o *Orbital) Retry(id tree.TransactionID) error {
+	return Retry(o.tree, o.remote, id, o.clock())
+}
+
+// Abandon closes an open transaction as it stands.
+func (o *Orbital) Abandon(id tree.TransactionID) error { return o.tree.Abandon(id) }
+
+// Installed returns what is installed, in the order of the names.
+func (o *Orbital) Installed() ([]solve.Installed, error) { return installedIn(o.tree) }
+
+// Available returns how every name stands.
+func (o *Orbital) Available() ([]PackageStatus, error) { return Available(o.tree) }
+
+// Status returns how the name a request names stands.
+func (o *Orbital) Status(request orbital.Request) (*PackageStatus, error) {
+	name, err := Resolve(o.tree, request, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return Status(o.tree, name)
+}
+
+// Info returns the header of the package a request names.
+func (o *Orbital) Info(request orbital.Request) (*orbital.Header, error) {
+	name, err := Resolve(o.tree, request, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return Info(o.tree, name)
+}
+
+// Contents returns what the installed package a request names has in the
+// tree.
+func (o *Orbital) Contents(request orbital.Request) (*orbital.Manifest, error) {
+	name, err := ResolveInstalled(o.tree, request, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return Contents(o.tree, name)
+}
+
+// Refresh refreshes the tree.
+func (o *Orbital) Refresh() ([]tree.Refreshed, error) { return o.tree.Refresh(o.remote, o.clock()) }
+
+// SetFrozen freezes what requests name, or thaws it, and returns whether
+// each was changed.
+func (o *Orbital) SetFrozen(frozen bool, requests ...orbital.Request) ([]bool, error) {
+	if err := writable(o.tree); err != nil {
+		return nil, err
+	}
+	var changed []bool
+	for _, request := range requests {
+		name, err := ResolveInstalled(o.tree, request, o.chooser)
+		if err != nil {
+			return nil, err
+		}
+		err = o.state(func(state *tree.State) error {
+			was, err := state.SetFrozen(name, frozen)
+			changed = append(changed, was)
+			return err
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return changed, nil
+}
+
+// CacheClean deletes from the cache what the tree has no more use for.
+func (o *Orbital) CacheClean() (tree.Cleaned, error) { return o.tree.CacheClean() }
+
+// CacheClear deletes everything in the cache.
+func (o *Orbital) CacheClear() (tree.Cleaned, error) { return o.tree.CacheClear() }
+
+// Repositories returns the trust list, in the order the repositories come.
+func (o *Orbital) Repositories() (entries []tree.TrustEntry, err error) {
+	err = o.state(func(state *tree.State) error {
+		entries, err = state.Repositories()
+		return err
+	})
+	return entries, err
+}
+
+func (o *Orbital) change(use func(*tree.State) error) error {
+	if err := writable(o.tree); err != nil {
+		return err
+	}
+	return o.state(use)
+}
+
+// AddRepository adds a repository to the trust list.
+func (o *Orbital) AddRepository(entry tree.TrustEntry) error {
+	return o.change(func(state *tree.State) error { return state.AddRepository(entry) })
+}
+
+// UpdateRepository changes a repository of the trust list.
+func (o *Orbital) UpdateRepository(entry tree.TrustEntry) error {
+	return o.change(func(state *tree.State) error { return state.UpdateRepository(entry) })
+}
+
+// RemoveRepository takes a repository out of the trust list.
+func (o *Orbital) RemoveRepository(publisher opki.Domain, name orbital.Name) (removed *tree.TrustEntry, err error) {
+	err = o.change(func(state *tree.State) error {
+		removed, err = state.RemoveRepository(publisher, name)
+		return err
+	})
+	return removed, err
+}

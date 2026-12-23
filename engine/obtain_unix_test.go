@@ -960,3 +960,203 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func entryOf(t *testing.T, publisher string) tree.TrustEntry {
+	t.Helper()
+	address := mustGet[repository.Address](t)(repository.ParseAddress("https://r.example/" + publisher + "/main"))
+	stable := mustGet[repository.Channel](t)(repository.ParseChannel("stable"))
+	return tree.NewTrustEntry(address, stable)
+}
+
+// publisherOnly is a publisher with packages, as world has it, and nothing
+// more.
+func publisherOnly(t *testing.T) *outside {
+	o := newOutside(t)
+	o.publisher("a.example")
+	o.publish("a.example", "lib@1.0.0", "linux-arm64")
+	o.publish("a.example", "tool@1.0.0", "all-all")
+	o.publish("a.example", "app@1.0.0", "linux-arm64", "lib")
+	return o
+}
+
+func linuxTree(t *testing.T) tree.Config {
+	t.Helper()
+	platform := mustGet[orbital.Platform](t)(orbital.ParsePlatform("linux-arm64"))
+	return mustGet[tree.Config](t)(tree.NewConfig(platform))
+}
+
+func listedIn(t *testing.T, opened *engine.Orbital) []string {
+	t.Helper()
+	names := []string{}
+	for _, entry := range mustGet[[]tree.TrustEntry](t)(opened.Repositories()) {
+		names = append(names, entry.Repository())
+	}
+	return names
+}
+
+func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	open := func() engine.Open {
+		return engine.Open{Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
+	}
+
+	// there is no tree yet, and one is made with the repositories given
+	if open().Ready() {
+		t.Error("there is a tree where none was made")
+	}
+	if _, err := open().Open(t.Context()); codeOf(err) != "invalid-tree" {
+		t.Errorf("%v", err)
+	}
+	making := open()
+	making.Repositories = []tree.TrustEntry{entryOf(t, "a.example")}
+	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	if !open().Ready() || made.Path() != root {
+		t.Errorf("ready %v, at %s", open().Ready(), made.Path())
+	}
+	expect(t, "listed", listedIn(t, made), "a.example/main")
+
+	// refreshed, and changed by what is asked for by name
+	if refreshed := mustGet[[]tree.Refreshed](t)(made.Refresh()); refreshed[0].Err != nil {
+		t.Fatal(refreshed[0].Err)
+	}
+	app, lib, tool := requestOf(t, "app"), requestOf(t, "lib"), requestOf(t, "tool")
+	proposal := mustGet[*engine.Proposal](t)(made.ProposeInstall(app))
+	expect(t, "proposed", written(proposal.Operations), "+lib@1.0.0", "+app@1.0.0!")
+	installed := mustGet[*tree.TransactionID](t)(made.Install(app))
+	if installed == nil || readIn(made.Tree(), "bin/app") != "app 1.0.0" {
+		t.Fatal("the package was not installed")
+	}
+	if again := mustGet[*tree.TransactionID](t)(made.Install(app)); again != nil {
+		t.Errorf("%v", again)
+	}
+	if all := mustGet[[]tree.TransactionStatus](t)(made.Transactions()); len(all) != 1 {
+		t.Errorf("%v", all)
+	}
+	if one := mustGet[*tree.Transaction](t)(made.Transaction(*installed)); one.Status != tree.StatusDone {
+		t.Errorf("%+v", one)
+	}
+	if open := mustGet[*tree.TransactionID](t)(made.Unfinished()); open != nil {
+		t.Errorf("%v", open)
+	}
+
+	// what reads
+	if all := mustGet[[]solve.Installed](t)(made.Installed()); len(all) != 2 {
+		t.Errorf("%d installed", len(all))
+	}
+	if all := mustGet[[]engine.PackageStatus](t)(made.Available()); len(all) != 3 {
+		t.Errorf("%d names", len(all))
+	}
+	if status := mustGet[*engine.PackageStatus](t)(made.Status(lib)); status.Installed == nil {
+		t.Error("lib is installed, and is not said to be")
+	}
+	if header := mustGet[*orbital.Header](t)(made.Info(tool)); header.Name.String() != "tool" {
+		t.Errorf("%v", header.Name)
+	}
+	if manifest := mustGet[*orbital.Manifest](t)(made.Contents(app)); len(manifest.Contents()) != 1 {
+		t.Errorf("%d actions", len(manifest.Contents()))
+	}
+
+	// freezing, and the cache
+	for _, want := range []bool{true, false} {
+		if changed := mustGet[[]bool](t)(made.SetFrozen(true, lib)); !slices.Equal(changed, []bool{want}) {
+			t.Errorf("%v", changed)
+		}
+	}
+	if id := mustGet[*tree.TransactionID](t)(made.Update()); id != nil {
+		t.Errorf("%v", id)
+	}
+	if changed := mustGet[[]bool](t)(made.SetFrozen(false, lib)); !slices.Equal(changed, []bool{true}) {
+		t.Errorf("%v", changed)
+	}
+	if cleaned := mustGet[tree.Cleaned](t)(made.CacheClean()); len(cleaned.Removed) != 0 {
+		t.Errorf("%v", cleaned.Removed)
+	}
+
+	// removed with what needs it, and that reversed
+	removed := mustGet[*tree.TransactionID](t)(made.Remove(true, lib))
+	if all := mustGet[[]solve.Installed](t)(made.Installed()); len(all) != 0 {
+		t.Errorf("%d installed", len(all))
+	}
+	back := mustGet[*engine.Proposal](t)(made.ProposeReversal(*removed))
+	mustGet[*tree.TransactionID](t)(made.Apply(back))
+	if all := mustGet[[]solve.Installed](t)(made.Installed()); len(all) != 2 {
+		t.Errorf("%d installed", len(all))
+	}
+	made.Close()
+
+	// opened to read, it is read and not changed
+	reader := mustGet[*engine.Orbital](t)(open().Open(t.Context()))
+	defer reader.Close()
+	if all := mustGet[[]solve.Installed](t)(reader.Installed()); len(all) != 2 {
+		t.Errorf("%d installed", len(all))
+	}
+	if _, err := reader.Install(tool); codeOf(err) != "read-only" {
+		t.Errorf("%v", err)
+	}
+	if _, err := reader.SetFrozen(true, lib); codeOf(err) != "read-only" {
+		t.Errorf("%v", err)
+	}
+	if err := reader.AddRepository(entryOf(t, "b.example")); codeOf(err) != "read-only" {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestTheTrustListIsMadeToBeWhatAProgramSays(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	open := func() engine.Open {
+		return engine.Open{Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
+	}
+	making := open()
+	making.Repositories = []tree.TrustEntry{entryOf(t, "a.example")}
+	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	// the user adds one
+	if err := made.AddRepository(entryOf(t, "b.example")); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, "listed", listedIn(t, made), "a.example/main", "b.example/main")
+	made.Close()
+
+	listed := func(how engine.Open) []string {
+		t.Helper()
+		opened := mustGet[*engine.Orbital](t)(how.Open(t.Context()))
+		defer opened.Close()
+		return listedIn(t, opened)
+	}
+	// a program that says none leaves the list as it is, as ops does
+	asOps := open()
+	asOps.Writable = true
+	expect(t, "none said", listed(asOps), "a.example/main", "b.example/main")
+
+	// one that says its own, and opens to read, leaves it too
+	changed := entryOf(t, "a.example")
+	changed.Priority = 7
+	mine := open()
+	mine.Repositories, mine.Declared = []tree.TrustEntry{entryOf(t, "c.example"), changed}, true
+	expect(t, "to read", listed(mine), "a.example/main", "b.example/main")
+
+	// and opened to be changed, the list is made to be what it says: one is
+	// added, one is changed, and one is removed
+	mine.Writable = true
+	opened := mustGet[*engine.Orbital](t)(mine.Open(t.Context()))
+	defer opened.Close()
+	expect(t, "to change", listedIn(t, opened), "c.example/main", "a.example/main")
+	if entries := mustGet[[]tree.TrustEntry](t)(opened.Repositories()); entries[1].Priority != 7 {
+		t.Errorf("priority %d", entries[1].Priority)
+	}
+}
+
+func TestTheProgramIsRunAgainUnderSudoAsItWasRun(t *testing.T) {
+	// a sudo that is named is the one, if it is there
+	named := filepath.Join(t.TempDir(), "sudo")
+	if found := engine.FindSudo(named); found != "" {
+		t.Errorf("found %s", found)
+	}
+	if err := os.WriteFile(named, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if found := engine.FindSudo(named); found != named {
+		t.Errorf("found %s", found)
+	}
+	command := engine.SudoCommand(named, "/opt/pel/bin/ops", []string{"install", "a b"})
+	expect(t, "command", command, named, engine.NoBanner+"=true", "/opt/pel/bin/ops", "install", "a b")
+}
