@@ -4,6 +4,7 @@ package engine_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -866,6 +867,96 @@ func TestANameWithoutItsPublisherIsResolved(t *testing.T) {
 	}
 	// and to install the name is still to be asked which
 	if _, err := engine.Resolve(opened, requestOf(t, "lib"), nil); codeOf(err) != "ambiguous" {
+		t.Errorf("%v", err)
+	}
+}
+
+// zone is DNS answered from memory: the record sets there are, and the names
+// that were asked.
+type zone struct {
+	sets  map[string]opki.TXTRRset
+	asked []string
+}
+
+func (z *zone) LookupTXT(_ context.Context, name string) (opki.TXTAnswer, error) {
+	z.asked = append(z.asked, name)
+	if set, ok := z.sets[name]; ok {
+		return opki.TXTAnswer{Values: set.Values, TTL: set.TTL}, nil
+	}
+	return opki.TXTAnswer{Absent: true, TTL: 300}, nil
+}
+
+func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
+	o := newOutside(t)
+	publisher := opki.MustParseDomain("a.example")
+	key, trust := signer(t, "a.example")
+	// the publisher's records, as opki publishes them
+	records := mustGet[[]opki.TXTRRset](t)(opki.DesiredRecords(publisher, trust.Certs, 300, 255))
+	dns := &zone{sets: map[string]opki.TXTRRset{}}
+	for _, set := range records {
+		dns.sets[set.Name] = set
+	}
+	// and its repository, in a directory
+	dir := t.TempDir()
+	root := filepath.Join(dir, "repos", "a.example", "main")
+	name, _ := orbital.ParseName("main")
+	repo := repository.New(repository.NewFsStore(root), publisher, name)
+	if err := repo.Init(); err != nil {
+		t.Fatal(err)
+	}
+	stable := mustGet[repository.Channel](t)(repository.ParseChannel("stable"))
+	archive := o.build("a.example", "lib@1.0.0", "linux-arm64", key)
+	if _, err := repo.Publish([]string{archive}, []repository.Channel{stable}, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	opened := refreshTree(t, tree.SecurityDefault)
+	state := mustGet[*tree.State](t)(opened.State())
+	// the second is of a publisher that has nothing in DNS
+	for _, uri := range []string{"file://" + root, "file://" + filepath.Join(dir, "repos", "b.example", "main")} {
+		address := mustGet[repository.Address](t)(repository.ParseAddress(uri))
+		if err := state.AddRepository(tree.NewTrustEntry(address, stable)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state.Close()
+
+	online := engine.NewOnline(dns)
+	now := time.Now()
+	refreshed := mustGet[[]tree.Refreshed](t)(opened.Refresh(online, now))
+	if len(refreshed) != 2 || refreshed[0].Err != nil || codeOf(refreshed[1].Err) != "trust-lookup" {
+		t.Fatalf("%+v", refreshed)
+	}
+	var states []string
+	for _, platform := range refreshed[0].Platforms {
+		states = append(states, platform.Platform.String()+" "+[]string{"unchanged", "changed", "absent"}[platform.State])
+	}
+	expect(t, "refreshed", states, "linux-arm64 changed", "linux-all absent", "all-all absent")
+	// the roots by the publisher's name, and then the key that signed
+	snapshot := mustGet[*tree.Snapshot](t)(opened.Snapshot(publisher, now))
+	if snapshot == nil || len(snapshot.Trust.Certs) != 3 || snapshot.Stale {
+		t.Fatalf("%+v", snapshot)
+	}
+
+	// a second refresh looks nothing up: the snapshot has not run out. But
+	// for the publisher that has nothing, which is tried again.
+	asked := len(dns.asked)
+	mustGet[[]tree.Refreshed](t)(opened.Refresh(online, now))
+	for _, name := range dns.asked[asked:] {
+		if !strings.Contains(name, "b.example") {
+			t.Errorf("looked up %s again", name)
+		}
+	}
+
+	proposal := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{installJob(t, "lib")}))
+	mustGet[*tree.TransactionID](t)(engine.Apply(opened, online, proposal, now))
+	if readIn(opened, "bin/lib") != "lib 1.0.0" {
+		t.Error("the file is not the package's")
+	}
+
+	// a repository in a bucket is not reached without the store for one
+	bucket := mustGet[repository.Address](t)(repository.ParseAddress("s3://bucket/repos/a.example/main"))
+	if _, err := online.Source(tree.NewTrustEntry(bucket, stable)); codeOf(err) != "invalid-repository" {
 		t.Errorf("%v", err)
 	}
 }
