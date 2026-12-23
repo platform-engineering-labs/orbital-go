@@ -18,46 +18,16 @@ import (
 // Fetching a package to a directory without installing it, for any platform,
 // and checking an archive that is in no tree.
 
-// verified reports whether the archive at path verifies against trust, once
-// that has the certificates of the keys that signed it, and is whole. With a
-// nil remote nothing is looked up. It returns the package, and the trust it
-// was verified against.
-func verified(remote tree.Remote, path string, trust *opki.DomainTrust, policy opki.VerifyPolicy) (orbital.ID, *opki.DomainTrust, error) {
-	var none orbital.ID
-	file, err := os.Open(path)
-	if err != nil {
-		return none, trust, ioAt(path, err)
+// verified verifies the archive at path, as every archive is verified: see
+// [verify]. With remote, the certificates of the keys that signed it are
+// looked up where the trust lacks them, and kept nowhere.
+func verified(remote tree.Remote, path string, expected *orbital.ID, trust *opki.DomainTrust, policy opki.VerifyPolicy) (orbital.ID, *opki.DomainTrust, error) {
+	if remote == nil {
+		return verify(path, expected, trust, policy, nil)
 	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return none, trust, ioAt(path, err)
-	}
-	opened, err := archive.Open(file, info.Size())
-	if err != nil {
-		return none, trust, err
-	}
-	if remote != nil {
-		var signers []opki.KeyID
-		for _, signature := range opened.Manifest().Signatures() {
-			signers = append(signers, signature.KeyID())
-		}
-		more, err := tree.Covering(remote, trust, signers)
-		if err != nil {
-			return none, trust, err
-		}
-		if more != nil {
-			trust = more
-		}
-	}
-	if _, err := opened.Manifest().Verify(trust, policy); err != nil {
-		return none, trust, err
-	}
-	if err := opened.CheckContents(); err != nil {
-		return none, trust, err
-	}
-	id, err := opened.Manifest().Header().ID()
-	return id, trust, err
+	return verify(path, expected, trust, policy, func(trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
+		return tree.Covering(remote, trust, signers)
+	})
 }
 
 // Validate checks an archive that is in no tree: that its publisher made it,
@@ -77,7 +47,7 @@ func Validate(remote tree.Remote, path string, now time.Time) (orbital.ID, error
 	if err != nil {
 		return orbital.ID{}, err
 	}
-	id, _, err := verified(remote, path, trust, opki.PolicyAt(now))
+	id, _, err := verified(remote, path, nil, trust, opki.PolicyAt(now))
 	return id, err
 }
 
@@ -227,7 +197,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 		if offline {
 			reach = nil
 		}
-		_, trust, err := verified(reach, path, trusts[publisher], policy)
+		_, trust, err := verified(reach, path, &id, trusts[publisher], policy)
 		if err != nil {
 			os.Remove(path)
 			return nil, err

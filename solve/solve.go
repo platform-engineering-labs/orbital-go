@@ -107,6 +107,30 @@ func (p *Pool) Add(header *orbital.Header, priority uint32) (bool, error) {
 	return true, nil
 }
 
+// Prefer puts a package ahead of every other of its id, whichever repository
+// has one: a package that was given as a file. It reports whether it is now
+// the one the pool has for its id, which it is unless its platform does not
+// run on the host. It fails with whatever rule the header breaks.
+func (p *Pool) Prefer(header *orbital.Header) (bool, error) {
+	if err := header.Validate(); err != nil {
+		return false, err
+	}
+	place := slices.Index(sliceOf(p.host.Accepts()), header.Platform())
+	if place < 0 {
+		return false, nil
+	}
+	name := header.PackageName()
+	versions := p.packages[name]
+	index, found := find(versions, header.Version)
+	entry := offered{priority: 0, place: place, header: header}
+	if found {
+		versions[index] = entry
+	} else {
+		p.packages[name] = slices.Insert(versions, index, entry)
+	}
+	return true, nil
+}
+
 func sliceOf(platforms [3]orbital.Platform) []orbital.Platform { return platforms[:] }
 
 // priority returns the priority the pool has for a package, and the last of

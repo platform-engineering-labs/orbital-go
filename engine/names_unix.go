@@ -69,24 +69,29 @@ func settle(request orbital.Reference, found []orbital.PackageName, chooser Choo
 // Nothing is refreshed, and what is chosen is not kept: once the package is
 // installed, a request to remove or update the name finds it.
 func Resolve(t *tree.Tree, request orbital.Reference, chooser Chooser) (orbital.PackageName, error) {
+	// one that says its publisher needs nothing read
 	if !request.Publisher.IsZero() {
 		return orbital.PackageName{Publisher: request.Publisher, Name: request.Name}, nil
 	}
-	pool, err := Pool(t)
+	catalog, err := CatalogOf(t)
 	if err != nil {
 		return orbital.PackageName{}, err
 	}
+	return ResolveIn(catalog, request, chooser)
+}
+
+// ResolveIn is [Resolve], in a catalog that was read already.
+func ResolveIn(catalog *Catalog, request orbital.Reference, chooser Chooser) (orbital.PackageName, error) {
+	if !request.Publisher.IsZero() {
+		return orbital.PackageName{Publisher: request.Publisher, Name: request.Name}, nil
+	}
 	var found []orbital.PackageName
-	for _, name := range pool.Names() {
+	for _, name := range catalog.pool.Names() {
 		if name.Name == request.Name {
 			found = append(found, name)
 		}
 	}
-	installed, err := installedIn(t)
-	if err != nil {
-		return orbital.PackageName{}, err
-	}
-	for _, one := range installed {
+	for _, one := range catalog.installed {
 		if one.Header.Name == request.Name {
 			found = append(found, one.Header.PackageName())
 		}
@@ -131,9 +136,19 @@ const (
 
 // InstallJobs returns the jobs that install what requests ask for, in order.
 func InstallJobs(t *tree.Tree, requests []orbital.Request, chooser Chooser) ([]solve.Job, error) {
+	catalog, err := CatalogOf(t)
+	if err != nil {
+		return nil, err
+	}
+	return InstallJobsIn(catalog, requests, chooser)
+}
+
+// InstallJobsIn is [InstallJobs], in a catalog that was read already: every
+// name is resolved in the one.
+func InstallJobsIn(catalog *Catalog, requests []orbital.Request, chooser Chooser) ([]solve.Job, error) {
 	var jobs []solve.Job
 	for _, request := range requests {
-		name, err := Resolve(t, request.Reference, chooser)
+		name, err := ResolveIn(catalog, request.Reference, chooser)
 		if err != nil {
 			return nil, err
 		}

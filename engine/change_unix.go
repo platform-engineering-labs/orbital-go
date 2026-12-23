@@ -148,24 +148,10 @@ func installedIn(t *tree.Tree) ([]solve.Installed, error) {
 // the trust list is the priority of its packages.
 //
 // Nothing is refreshed: the pool is of what the last refresh brought.
-func Pool(t *tree.Tree) (*solve.Pool, error) { return poolWith(t, nil) }
-
-// poolWith is [Pool], with the packages that were given as files ahead of
-// every repository's.
-func poolWith(t *tree.Tree, brought []Brought) (*solve.Pool, error) {
+func Pool(t *tree.Tree) (*solve.Pool, error) {
 	pool, err := solve.NewPool(t.Config().Platform)
 	if err != nil {
 		return nil, err
-	}
-	for _, given := range brought {
-		added, err := pool.Add(given.Header, 0)
-		if err != nil {
-			return nil, err
-		}
-		if !added {
-			return nil, errorf(orbital.CodeInvalidPlatform,
-				"invalid platform %q: the package that was given does not run on what the tree is for", given.Header.Platform())
-		}
 	}
 	entries, err := used(t)
 	if err != nil {
@@ -189,6 +175,50 @@ func poolWith(t *tree.Tree, brought []Brought) (*solve.Pool, error) {
 		}
 	}
 	return pool, nil
+}
+
+// Catalog is what a tree has to choose from, read once: the packages there
+// are to install, and the packages that are installed. A change that names
+// several packages resolves each name and is solved against the one catalog,
+// and reads the tree's metadata once for all of it.
+type Catalog struct {
+	pool      *solve.Pool
+	installed []solve.Installed
+}
+
+// CatalogOf reads what the tree has to choose from. Nothing is refreshed.
+func CatalogOf(t *tree.Tree) (*Catalog, error) {
+	pool, err := Pool(t)
+	if err != nil {
+		return nil, err
+	}
+	installed, err := installedIn(t)
+	if err != nil {
+		return nil, err
+	}
+	return &Catalog{pool: pool, installed: installed}, nil
+}
+
+// Pool returns the packages there are to install.
+func (c *Catalog) Pool() *solve.Pool { return c.pool }
+
+// Installed returns the packages that are installed.
+func (c *Catalog) Installed() []solve.Installed { return c.installed }
+
+// with puts the packages that were given as files ahead of every
+// repository's.
+func (c *Catalog) with(brought []Brought) error {
+	for _, given := range brought {
+		preferred, err := c.pool.Prefer(given.Header)
+		if err != nil {
+			return err
+		}
+		if !preferred {
+			return errorf(orbital.CodeInvalidPlatform,
+				"invalid platform %q: the package that was given does not run on what the tree is for", given.Header.Platform())
+		}
+	}
+	return nil
 }
 
 // cached returns where the archive of a package is in the tree's cache, or
@@ -316,20 +346,27 @@ func Propose(t *tree.Tree, jobs []solve.Job) (*Proposal, error) { return Propose
 // It fails as [Propose] does, and with [orbital.CodeInvalidPlatform] for a
 // file whose package does not run on what the tree is for.
 func ProposeWith(t *tree.Tree, jobs []solve.Job, brought []Brought) (*Proposal, error) {
-	pool, err := poolWith(t, brought)
+	catalog, err := CatalogOf(t)
 	if err != nil {
 		return nil, err
 	}
+	return ProposeFrom(t, catalog, jobs, brought)
+}
+
+// ProposeFrom is [ProposeWith], against a catalog that was read already: so
+// that what resolved the names of a change and what solves it read the tree
+// once. The catalog is used up: the packages that were given are put in it.
+func ProposeFrom(t *tree.Tree, catalog *Catalog, jobs []solve.Job, brought []Brought) (*Proposal, error) {
+	if err := catalog.with(brought); err != nil {
+		return nil, err
+	}
+	pool, installed := catalog.pool, catalog.installed
 	jobs = slices.Clone(jobs)
 	for _, given := range brought {
 		version := given.ID.Version
 		jobs = append(jobs, solve.Install(orbital.Requirement{
 			Name: given.ID.Name, Method: orbital.Depends, Operator: orbital.EXQ, Version: &version,
 		}))
-	}
-	installed, err := installedIn(t)
-	if err != nil {
-		return nil, err
 	}
 	options := solve.DefaultOptions()
 	options.Policy = solve.KeepInstalled

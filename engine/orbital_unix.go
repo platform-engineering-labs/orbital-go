@@ -463,11 +463,16 @@ func (o *Orbital) ProposeInstall(targets ...InstallTarget) (*Proposal, error) {
 		}
 		brought = append(brought, *one)
 	}
-	jobs, err := InstallJobs(o.tree, requests, o.chooser)
+	// read once, for the names and for the solving
+	catalog, err := CatalogOf(o.tree)
 	if err != nil {
 		return nil, err
 	}
-	return ProposeWith(o.tree, jobs, brought)
+	jobs, err := InstallJobsIn(catalog, requests, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return ProposeFrom(o.tree, catalog, jobs, brought)
 }
 
 // ProposeRemove proposes removing the packages names name, and with
@@ -758,8 +763,17 @@ func (o *Orbital) Nuke() error { return o.destroyed(o.tree.MayNuke, o.tree.Nuke)
 // without a publisher is resolved among what the tree has to install.
 func (o *Orbital) Fetch(dir string, platform *orbital.Platform, requests ...orbital.Request) ([]string, error) {
 	var requirements []orbital.Requirement
+	// read once, and only if a name has to be looked for
+	var catalog *Catalog
 	for _, request := range requests {
-		name, err := Resolve(o.tree, request.Reference, o.chooser)
+		if catalog == nil && request.Reference.Publisher.IsZero() {
+			read, err := CatalogOf(o.tree)
+			if err != nil {
+				return nil, err
+			}
+			catalog = read
+		}
+		name, err := ResolveIn(catalog, request.Reference, o.chooser)
 		if err != nil {
 			return nil, err
 		}

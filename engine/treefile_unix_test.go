@@ -1005,3 +1005,97 @@ func TestWhatReachesOutsideIsPutTogetherFromParts(t *testing.T) {
 		t.Errorf("asked %d, reached %v", asked, outside.reached)
 	}
 }
+
+// served is a repository that is in no store: what is asked of it is asked
+// as operations, as it would be of a server, and written down.
+type served struct {
+	*outside
+	asked *[]string
+}
+
+func (s served) Store(entry tree.TrustEntry) (repository.Store, error) {
+	return nil, &orbital.Error{Code: orbital.CodeInvalidRepository, Message: entry.Repository().String() + " is in no store"}
+}
+
+func (s served) Operations(entry tree.TrustEntry) (repository.Operations, error) {
+	return asked{name: entry.Repository().String(), asked: s.asked}, nil
+}
+
+type asked struct {
+	name  string
+	asked *[]string
+}
+
+func (a asked) note(format string, args ...any) {
+	*a.asked = append(*a.asked, a.name+" "+fmt.Sprintf(format, args...))
+}
+
+func (a asked) Init() error  { a.note("init"); return nil }
+func (a asked) Reset() error { a.note("reset"); return nil }
+func (a asked) Publish(archives []string, channels []repository.Channel, prune uint32) ([]repository.Published, error) {
+	a.note("publish %d keeping %d", len(archives), prune)
+	return nil, nil
+}
+func (a asked) Yank(id orbital.ID, _ []orbital.Platform) ([]repository.Changed, error) {
+	a.note("yank %s", id)
+	return nil, nil
+}
+func (a asked) AddToChannel(id orbital.ID, channel repository.Channel, _ []orbital.Platform) ([]repository.Changed, error) {
+	a.note("add %s to %s", id, channel)
+	return nil, nil
+}
+func (a asked) RemoveFromChannel(id orbital.ID, channel repository.Channel, _ []orbital.Platform) ([]repository.Changed, error) {
+	a.note("remove %s from %s", id, channel)
+	return nil, nil
+}
+func (a asked) Prune(count uint32, _ []orbital.Platform) ([]repository.Changed, error) {
+	a.note("prune to %d", count)
+	return nil, nil
+}
+func (a asked) Check(platform orbital.Platform) (*repository.Check, error) {
+	a.note("check %s", platform)
+	return &repository.Check{}, nil
+}
+func (a asked) Repair(_ []orbital.Platform) ([]repository.Changed, error) {
+	a.note("repair")
+	return nil, nil
+}
+func (a asked) GC(platform orbital.Platform, _ time.Time) ([]string, error) {
+	a.note("gc %s", platform)
+	return nil, nil
+}
+
+func TestARepositoryThatIsInNoStoreIsChangedByOperations(t *testing.T) {
+	outside := publisherOnly(t)
+	var noted []string
+	remote := tree.Provided{TrustLookup: outside, Backends: served{outside, &noted}, Fetcher: outside}
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	// it is read as any repository is: from the copies a tree keeps
+	if report := mustGet[*tree.RefreshReport](t)(opened.Refresh()); !report.IsComplete() {
+		t.Errorf("%+v", report.Failures())
+	}
+	mustGet[*engine.Applied](t)(opened.Install(engine.Package(requestOf(t, "app"))))
+	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
+
+	// and changed by what it is asked, with no store reached
+	main := entryOf(t, "a.example").Repository()
+	handle := mustGet[*engine.TrustedRepository](t)(opened.Repository(main))
+	lib, edge := idOf(t, "lib@1.0.0"), mustGet[repository.Channel](t)(repository.ParseChannel("edge"))
+	mustGet[[]repository.Changed](t)(handle.AddToChannel(lib, edge))
+	mustGet[[]repository.Changed](t)(handle.RemoveFromChannel(lib, edge))
+	mustGet[[]repository.Changed](t)(handle.Yank(lib))
+	mustGet[[]repository.Changed](t)(handle.Repair())
+	mustGet[*repository.Check](t)(handle.Check(linuxTree(t).Platform))
+	expect(t, "asked", noted,
+		"a.example/main add "+lib.String()+" to edge",
+		"a.example/main remove "+lib.String()+" from edge",
+		"a.example/main yank "+lib.String(),
+		"a.example/main repair",
+		"a.example/main check linux-arm64")
+}

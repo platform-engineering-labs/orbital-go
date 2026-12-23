@@ -862,16 +862,12 @@ func (r *Repository) Publish(archives []string, channels []Channel, prune uint32
 }
 
 func (r *Repository) publishTo(platform orbital.Platform, packages []offered, channels []Channel, prune uint32) (*Published, error) {
-	for try := 0; try < tries; try++ {
-		draft, err := r.draft(platform, true)
-		if err != nil {
-			return nil, err
-		}
-		var added, had []orbital.ID
+	var added, had []orbital.ID
+	_, done, err := r.attempt(platform, true, false, func(metadata *Metadata) (*step, error) {
+		added, had = nil, nil
 		for _, pkg := range packages {
-			isNew, err := draft.metadata.Add(pkg.header, pkg.signatures, pkg.size, channels)
+			isNew, err := metadata.Add(pkg.header, pkg.signatures, pkg.size, channels)
 			if err != nil {
-				draft.discard()
 				return nil, err
 			}
 			switch {
@@ -881,14 +877,12 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 				had = append(had, pkg.id)
 			}
 		}
-		pruned, err := draft.metadata.Prune(prune)
+		pruned, err := metadata.Prune(prune)
 		if err != nil {
-			draft.discard()
 			return nil, err
 		}
-		removed := pruned.Removed
 		for _, pkg := range packages {
-			if hasID(removed, pkg.id) {
+			if hasID(pruned.Removed, pkg.id) {
 				continue
 			}
 			key := ArchiveKey(pkg.id, platform)
@@ -899,31 +893,25 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 				err = r.store.Write(key, pkg.path)
 			}
 			if err != nil {
-				draft.discard()
 				return nil, err
 			}
 		}
-		written, err := r.commit(platform, draft)
-		if err != nil {
-			return nil, err
-		}
-		if !written {
-			continue
-		}
-		r.sweep(platform)
-		kept := func(ids []orbital.ID) []orbital.ID {
-			out := []orbital.ID{}
-			for _, id := range ids {
-				if !hasID(removed, id) {
-					out = append(out, id)
-				}
-			}
-			inOrder(out)
-			return out
-		}
-		return &Published{Platform: platform, Added: kept(added), Had: kept(had), Removed: removed}, nil
+		return &step{wrote: true, removed: pruned.Removed}, nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return nil, r.busy(platform)
+	kept := func(ids []orbital.ID) []orbital.ID {
+		out := []orbital.ID{}
+		for _, id := range ids {
+			if !hasID(done.removed, id) {
+				out = append(out, id)
+			}
+		}
+		inOrder(out)
+		return out
+	}
+	return &Published{Platform: platform, Added: kept(added), Had: kept(had), Removed: done.removed}, nil
 }
 
 // each makes a change to the metadata of each of platforms, or of every
@@ -944,56 +932,103 @@ func (r *Repository) each(platforms []orbital.Platform, about *orbital.ID, delet
 		platforms = allPlatforms()
 	}
 	changed := []Changed{}
-platforms:
 	for _, platform := range platforms {
-		for try := 0; try < tries; try++ {
-			draft, err := r.draft(platform, false)
-			if err != nil {
+		ended, done, err := r.attempt(platform, false, deleteNow, func(metadata *Metadata) (*step, error) {
+			wrote, removed, err := change(platform, metadata)
+			switch {
+			// a platform that does not have what the change is about is
+			// passed over when none is named
+			case err != nil && every && errors.Is(err, orbital.CodeNoSuchPackage):
+				return nil, nil
+			case err != nil:
 				return nil, err
 			}
-			if draft == nil {
-				if about != nil && !every {
-					return nil, noSuchPackage(*about)
-				}
-				continue platforms
-			}
-			wrote, removed, err := change(platform, draft.metadata)
-			if err != nil {
-				draft.discard()
-				if every && errors.Is(err, orbital.CodeNoSuchPackage) {
-					continue platforms
-				}
-				return nil, err
-			}
-			if !wrote {
-				draft.discard()
-			} else {
-				written, err := r.commit(platform, draft)
-				if err != nil {
-					return nil, err
-				}
-				if !written {
-					continue
-				}
-			}
-			// the archives of what is removed are deleted now only for
-			// what cannot be published again
-			if deleteNow {
-				if err := r.deleteArchives(platform, removed); err != nil {
-					return nil, err
-				}
-			} else {
-				r.sweep(platform)
-			}
-			changed = append(changed, Changed{Platform: platform, Changed: wrote, Removed: removed})
-			continue platforms
+			return &step{wrote: wrote, removed: removed}, nil
+		})
+		switch {
+		case err != nil:
+			return nil, err
+		case ended == attemptDone:
+			changed = append(changed, Changed{Platform: platform, Changed: done.wrote, Removed: done.removed})
+		case ended == attemptAbsent && about != nil && !every:
+			return nil, noSuchPackage(*about)
 		}
-		return nil, r.busy(platform)
 	}
 	if about != nil && len(changed) == 0 {
 		return nil, noSuchPackage(*about)
 	}
 	return changed, nil
+}
+
+// step is what one try at a change did to a copy of a platform's metadata:
+// whether the copy was changed, and is to be written back, and the packages
+// the change removed from it.
+type step struct {
+	wrote   bool
+	removed []orbital.ID
+}
+
+// How a change to a platform's metadata ended: the platform has no metadata
+// and none was to be made, the change passed the platform over, or the
+// change was made, and written if it changed anything.
+const (
+	attemptAbsent = iota
+	attemptPassed
+	attemptDone
+)
+
+// attempt makes one change to one platform's metadata, as every change is
+// made: read it with its version, make the change to a copy, write the copy
+// back on the condition that the store's is still what was read, and do it
+// over if it was not, tries times at most. Then clear up after it.
+// Publishing and every other change are this.
+//
+// work makes the change to the copy, and writes whatever archives it adds.
+// It returns what it did, or nil to pass the platform over. It is run again
+// each time the work is done over, so it starts from the metadata as it then
+// is.
+//
+// With make, a platform that has no metadata starts with empty metadata;
+// without, it is attemptAbsent. The archives of what was removed are deleted
+// now only with deleteNow, which is for what cannot be published again;
+// otherwise they are left, and what has been unlisted for [Grace] is
+// deleted. It fails with [orbital.CodeBusy] if others changed the platform
+// each time.
+func (r *Repository) attempt(platform orbital.Platform, make, deleteNow bool, work func(*Metadata) (*step, error)) (int, *step, error) {
+	for try := 0; try < tries; try++ {
+		draft, err := r.draft(platform, make)
+		if err != nil {
+			return 0, nil, err
+		}
+		if draft == nil {
+			return attemptAbsent, nil, nil
+		}
+		done, err := work(draft.metadata)
+		if err != nil || done == nil {
+			draft.discard()
+			return attemptPassed, nil, err
+		}
+		if !done.wrote {
+			draft.discard()
+		} else {
+			written, err := r.commit(platform, draft)
+			if err != nil {
+				return 0, nil, err
+			}
+			if !written {
+				continue
+			}
+		}
+		if deleteNow {
+			if err := r.deleteArchives(platform, done.removed); err != nil {
+				return 0, nil, err
+			}
+		} else {
+			r.sweep(platform)
+		}
+		return attemptDone, done, nil
+	}
+	return 0, nil, r.busy(platform)
 }
 
 // AddToChannel puts a package in a channel, for each of platforms, or for
@@ -1198,3 +1233,36 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 	}
 	return deleted, nil
 }
+
+// Operations is what changes a repository and keeps it in order, as
+// operations and not as objects of a store.
+//
+// A repository in a store does each by reading and writing the store's
+// objects, which is [Repository]. A repository behind a server would do each
+// by asking the server, and need never be made to look like a store. What a
+// repository has is read the same way whichever it is: from the copies of
+// its metadata that a tree keeps.
+type Operations interface {
+	// Init: see [Repository.Init].
+	Init() error
+	// Reset: see [Repository.Reset].
+	Reset() error
+	// Publish: see [Repository.Publish].
+	Publish(archives []string, channels []Channel, prune uint32) ([]Published, error)
+	// Yank: see [Repository.Yank].
+	Yank(id orbital.ID, platforms []orbital.Platform) ([]Changed, error)
+	// AddToChannel: see [Repository.AddToChannel].
+	AddToChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error)
+	// RemoveFromChannel: see [Repository.RemoveFromChannel].
+	RemoveFromChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error)
+	// Prune: see [Repository.Prune].
+	Prune(count uint32, platforms []orbital.Platform) ([]Changed, error)
+	// Check: see [Repository.Check].
+	Check(platform orbital.Platform) (*Check, error)
+	// Repair: see [Repository.Repair].
+	Repair(platforms []orbital.Platform) ([]Changed, error)
+	// GC: see [Repository.GC].
+	GC(platform orbital.Platform, before time.Time) ([]string, error)
+}
+
+var _ Operations = (*Repository)(nil)

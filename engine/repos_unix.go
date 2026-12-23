@@ -166,13 +166,9 @@ func (r *TrustedRepository) Name() repository.RepositoryName { return r.entry.Re
 // Entry returns its entry in the trust list, as it was when this was had.
 func (r *TrustedRepository) Entry() tree.TrustEntry { return r.entry }
 
-// published opens the repository where it is published to, to change.
-func (r *TrustedRepository) published() (*repository.Repository, error) {
-	store, err := r.remote.Store(r.entry)
-	if err != nil {
-		return nil, err
-	}
-	return repository.New(store, r.entry.Address.Publisher, r.entry.Address.Name), nil
+// published returns what changes the repository, where it is published to.
+func (r *TrustedRepository) published() (repository.Operations, error) {
+	return tree.Operations(r.remote, r.entry)
 }
 
 // Contents returns what it has, in the order of the platforms, and then as
@@ -266,7 +262,7 @@ func (r *TrustedRepository) Publish(archives []string, channels ...repository.Ch
 
 // changed does one thing to the repository where it is published to, and
 // logs it.
-func (r *TrustedRepository) changed(what string, id orbital.ID, change func(*repository.Repository) ([]repository.Changed, error)) ([]repository.Changed, error) {
+func (r *TrustedRepository) changed(what string, id orbital.ID, change func(repository.Operations) ([]repository.Changed, error)) ([]repository.Changed, error) {
 	opened, err := r.published()
 	if err != nil {
 		return nil, err
@@ -280,7 +276,7 @@ func (r *TrustedRepository) changed(what string, id orbital.ID, change func(*rep
 
 // Yank yanks a package from it, for every platform that has it.
 func (r *TrustedRepository) Yank(id orbital.ID) ([]repository.Changed, error) {
-	return r.changed("yanked a package", id, func(opened *repository.Repository) ([]repository.Changed, error) {
+	return r.changed("yanked a package", id, func(opened repository.Operations) ([]repository.Changed, error) {
 		return opened.Yank(id, nil)
 	})
 }
@@ -288,7 +284,7 @@ func (r *TrustedRepository) Yank(id orbital.ID) ([]repository.Changed, error) {
 // AddToChannel puts a package of it in a channel, for every platform that
 // has it.
 func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
-	return r.changed("put a package in a channel", id, func(opened *repository.Repository) ([]repository.Changed, error) {
+	return r.changed("put a package in a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
 		return opened.AddToChannel(id, channel, nil)
 	})
 }
@@ -296,7 +292,7 @@ func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Chann
 // RemoveFromChannel takes a package of it from a channel, for every platform
 // that has it. One that is taken from its last channel is removed.
 func (r *TrustedRepository) RemoveFromChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
-	return r.changed("took a package from a channel", id, func(opened *repository.Repository) ([]repository.Changed, error) {
+	return r.changed("took a package from a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
 		return opened.RemoveFromChannel(id, channel, nil)
 	})
 }

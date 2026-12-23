@@ -48,42 +48,66 @@ type verifying struct {
 	policy opki.VerifyPolicy
 }
 
-// check reports whether the archive at path is the package id, made by its
-// publisher and whole: its manifest verifies against the trust, and its
-// payload holds every file the manifest describes. The trust is first made
-// to cover the keys that signed it.
-func (v *verifying) check(path string, id orbital.ID) error {
+// verify verifies the archive at path: that it is a package its publisher
+// made, and whole. Its manifest verifies against the trust, and its payload
+// holds every file the manifest describes. The trust is first made to cover
+// the keys that signed it, with cover, where there is one. With expected, it
+// is also that package and no other. It returns the package it is, and the
+// trust as it now is.
+//
+// This is the one check of an archive: of one that is in the cache, of one
+// that was fetched to install or to keep, and of one that was given as a
+// file.
+func verify(path string, expected *orbital.ID, trust *opki.DomainTrust, policy opki.VerifyPolicy,
+	cover func(*opki.DomainTrust, []opki.KeyID) (*opki.DomainTrust, error)) (orbital.ID, *opki.DomainTrust, error) {
+	var none orbital.ID
 	file, err := os.Open(path)
 	if err != nil {
-		return ioAt(path, err)
+		return none, trust, ioAt(path, err)
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return ioAt(path, err)
+		return none, trust, ioAt(path, err)
 	}
 	opened, err := archive.Open(file, info.Size())
 	if err != nil {
-		return err
+		return none, trust, err
 	}
-	if held, err := opened.Manifest().Header().ID(); err != nil || held != id {
-		return errorf(orbital.CodeInvalidArchive, "%s is not the package %s", path, id)
+	id, err := opened.Manifest().Header().ID()
+	if expected != nil && (err != nil || id != *expected) {
+		return none, trust, errorf(orbital.CodeInvalidArchive, "%s is not the package %s", path, *expected)
 	}
-	var signers []opki.KeyID
-	for _, signature := range opened.Manifest().Signatures() {
-		signers = append(signers, signature.KeyID())
-	}
-	more, err := v.tree.Cover(v.remote, v.trust, signers)
 	if err != nil {
-		return err
+		return none, trust, err
 	}
-	if more != nil {
-		v.trust = more
+	if cover != nil {
+		var signers []opki.KeyID
+		for _, signature := range opened.Manifest().Signatures() {
+			signers = append(signers, signature.KeyID())
+		}
+		more, err := cover(trust, signers)
+		if err != nil {
+			return none, trust, err
+		}
+		if more != nil {
+			trust = more
+		}
 	}
-	if _, err := opened.Manifest().Verify(v.trust, v.policy); err != nil {
-		return err
+	if _, err := opened.Manifest().Verify(trust, policy); err != nil {
+		return none, trust, err
 	}
-	return opened.CheckContents()
+	return id, trust, opened.CheckContents()
+}
+
+// check is [verify], of an archive that is to be the package id, with the
+// trust kept as it grows.
+func (v *verifying) check(path string, id orbital.ID) error {
+	_, trust, err := verify(path, &id, v.trust, v.policy, func(trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
+		return v.tree.Cover(v.remote, trust, signers)
+	})
+	v.trust = trust
+	return err
 }
 
 func discard(path string) error {

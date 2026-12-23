@@ -41,6 +41,29 @@ type Backends interface {
 	Store(entry TrustEntry) (repository.Store, error)
 }
 
+// Operator is what a [Backends] also is where a repository of its is not
+// in a store, as one behind a server is not: it says what changes the
+// repository and keeps it in order itself, and has no store to give.
+type Operator interface {
+	// Operations returns what changes the repository of a trust list entry
+	// and keeps it in order, as operations.
+	Operations(entry TrustEntry) (repository.Operations, error)
+}
+
+// Operations returns what changes the repository of a trust list entry and
+// keeps it in order, as operations: what backends says, where it is an
+// [Operator], and otherwise the repository in the store it is published to.
+func Operations(backends Backends, entry TrustEntry) (repository.Operations, error) {
+	if operator, is := backends.(Operator); is {
+		return operator.Operations(entry)
+	}
+	store, err := backends.Store(entry)
+	if err != nil {
+		return nil, err
+	}
+	return repository.New(store, entry.Address.Publisher, entry.Address.Name), nil
+}
+
 // Fetcher is what fetches a file that is in no repository, by where it is.
 type Fetcher interface {
 	// Fetch writes the file at a URL to to: a package that was given by
@@ -65,6 +88,12 @@ type Provided struct {
 	TrustLookup
 	Backends
 	Fetcher
+}
+
+// Operations returns what its backends say changes the repository: see
+// [Operations].
+func (p Provided) Operations(entry TrustEntry) (repository.Operations, error) {
+	return Operations(p.Backends, entry)
 }
 
 // hasChain reports whether a trust has the certificates from a key that
