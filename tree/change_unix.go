@@ -29,17 +29,6 @@ func checkPackage(manifest *orbital.Manifest, transaction TransactionID, id orbi
 	return nil
 }
 
-// State opens the tree's database, as the tree is opened. Whoever opens it
-// closes it.
-func (t *Tree) State() (*State, error) { return OpenState(t.StatePath(), t.access) }
-
-func (t *Tree) writable() error {
-	if t.access != Writable {
-		return errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.root)
-	}
-	return nil
-}
-
 // owners returns who the users and groups a package names are: the
 // machine's, in a tree that root owns, and nil in any other, where they are
 // not applied.

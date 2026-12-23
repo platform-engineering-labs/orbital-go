@@ -1,0 +1,456 @@
+[
+  {
+    "name": "the-archives-of-what-is-installed-are-kept",
+    "reversible": 5,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/lib@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/tool@1.0.0_20261221T093000Z all-all"
+        ],
+        "done": 2,
+        "end": "done"
+      }
+    ],
+    "files": [
+      "packages/a.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/lib@0.9.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/lib@1.0.0_20261221T093000Z-linux-x8664.opkg",
+      "packages/a.example/tool@1.0.0_20261221T093000Z-all-all.opkg",
+      "packages/b.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "packages/a.example/lib@0.9.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/lib@1.0.0_20261221T093000Z-linux-x8664.opkg",
+        "packages/b.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ],
+      "bytes": 30,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/tool@1.0.0_20261221T093000Z-all-all.opkg"
+      ]
+    }
+  },
+  {
+    "name": "what-the-last-transactions-removed-is-kept",
+    "reversible": 2,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/b@1.0.0_20261221T093000Z all-all",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 3,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/a@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7jnkquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/b@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/b@1.0.0_20261221T093000Z-all-all.opkg",
+      "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [],
+      "bytes": 0,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/b@1.0.0_20261221T093000Z-all-all.opkg",
+        "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ]
+    }
+  },
+  {
+    "name": "and-not-what-one-before-them-removed",
+    "reversible": 1,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/b@1.0.0_20261221T093000Z all-all",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 3,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/a@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7jnkquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/b@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/b@1.0.0_20261221T093000Z-all-all.opkg",
+      "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ],
+      "bytes": 10,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/b@1.0.0_20261221T093000Z-all-all.opkg",
+        "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ]
+    }
+  },
+  {
+    "name": "with-none-reversible-only-what-is-installed-is-kept",
+    "reversible": 0,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/b@1.0.0_20261221T093000Z all-all",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 3,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/a@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7jnkquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/b@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/b@1.0.0_20261221T093000Z-all-all.opkg",
+      "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/b@1.0.0_20261221T093000Z-all-all.opkg"
+      ],
+      "bytes": 20,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ]
+    }
+  },
+  {
+    "name": "what-was-removed-is-kept-for-any-platform-the-tree-takes",
+    "reversible": 5,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/b@1.0.0_20261221T093000Z all-all",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 3,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/a@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7jnkquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/b@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-all.opkg",
+      "packages/a.example/a@1.0.0_20261221T093000Z-all-all.opkg",
+      "packages/a.example/a@1.0.0_20261221T093000Z-darwin-arm64.opkg",
+      "packages/a.example/a@2.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "packages/a.example/a@1.0.0_20261221T093000Z-darwin-arm64.opkg",
+        "packages/a.example/a@2.0.0_20261221T093000Z-linux-arm64.opkg"
+      ],
+      "bytes": 20,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/a@1.0.0_20261221T093000Z-all-all.opkg",
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-all.opkg"
+      ]
+    }
+  },
+  {
+    "name": "every-package-of-an-open-transaction-is-kept",
+    "reversible": 0,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 1,
+        "end": "open"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "packages/a.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ],
+      "bytes": 10,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ]
+    }
+  },
+  {
+    "name": "one-that-was-abandoned-is-one-of-the-last",
+    "reversible": 1,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 2,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/a@1.0.0_20261221T093000Z",
+          "remove a.example/c@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "abandoned"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "packages/a.example/lib@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ],
+      "bytes": 10,
+      "left": [
+        "packages/",
+        "packages/a.example/",
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg"
+      ]
+    }
+  },
+  {
+    "name": "the-metadata-of-the-repositories-in-the-trust-list-is-kept",
+    "reversible": 5,
+    "repositories": [
+      "https://r.example/a.example/main"
+    ],
+    "files": [
+      "metadata/a.example/main/linux-arm64.db",
+      "metadata/a.example/main/linux-arm64.db.tag",
+      "metadata/a.example/main/all-all.db",
+      "metadata/a.example/main/linux-all.db.tag",
+      "metadata/a.example/main/darwin-arm64.db",
+      "metadata/a.example/old/linux-arm64.db",
+      "metadata/a.example/old/linux-arm64.db.tag",
+      "metadata/b.example/main/linux-arm64.db"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "metadata/a.example/main/darwin-arm64.db",
+        "metadata/a.example/old/linux-arm64.db",
+        "metadata/a.example/old/linux-arm64.db.tag",
+        "metadata/b.example/main/linux-arm64.db"
+      ],
+      "bytes": 40,
+      "left": [
+        "metadata/",
+        "metadata/a.example/",
+        "metadata/a.example/main/",
+        "metadata/a.example/main/all-all.db",
+        "metadata/a.example/main/linux-all.db.tag",
+        "metadata/a.example/main/linux-arm64.db",
+        "metadata/a.example/main/linux-arm64.db.tag"
+      ]
+    }
+  },
+  {
+    "name": "whatever-else-is-in-the-cache-goes",
+    "reversible": 5,
+    "repositories": [
+      "https://r.example/a.example/main"
+    ],
+    "files": [
+      "stray",
+      "packages/.tmpAbC123",
+      "packages/a.example/sub/deep/file",
+      "other/thing",
+      "metadata/a.example/main/linux-arm64.db"
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [
+        "other/thing",
+        "packages/.tmpAbC123",
+        "packages/a.example/sub/deep/file",
+        "stray"
+      ],
+      "bytes": 40,
+      "left": [
+        "metadata/",
+        "metadata/a.example/",
+        "metadata/a.example/main/",
+        "metadata/a.example/main/linux-arm64.db"
+      ]
+    }
+  },
+  {
+    "name": "a-cache-with-nothing-in-it",
+    "reversible": 5,
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/b@1.0.0_20261221T093000Z all-all",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 3,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7hukquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/a@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      },
+      {
+        "id": "3NnzQ7jnkquUC5KuGBoKjcxB2D9",
+        "operations": [
+          "remove a.example/b@1.0.0_20261221T093000Z"
+        ],
+        "done": 1,
+        "end": "done"
+      }
+    ],
+    "op": "clean",
+    "expect": {
+      "removed": [],
+      "bytes": 0,
+      "left": []
+    }
+  },
+  {
+    "name": "clearing-keeps-nothing",
+    "reversible": 5,
+    "repositories": [
+      "https://r.example/a.example/main"
+    ],
+    "transactions": [
+      {
+        "id": "3NnzQ7g1lKPBDW6SDpUWZGSOIGd",
+        "operations": [
+          "install a.example/a@1.0.0_20261221T093000Z linux-arm64",
+          "install a.example/c@1.0.0_20261221T093000Z linux-arm64"
+        ],
+        "done": 1,
+        "end": "open"
+      }
+    ],
+    "files": [
+      "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg",
+      "metadata/a.example/main/linux-arm64.db",
+      "metadata/a.example/main/linux-arm64.db.tag",
+      "stray"
+    ],
+    "op": "clear",
+    "expect": {
+      "removed": [
+        "metadata/a.example/main/linux-arm64.db",
+        "metadata/a.example/main/linux-arm64.db.tag",
+        "packages/a.example/a@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "packages/a.example/c@1.0.0_20261221T093000Z-linux-arm64.opkg",
+        "stray"
+      ],
+      "bytes": 50,
+      "left": []
+    }
+  }
+]

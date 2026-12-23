@@ -225,3 +225,14 @@ func (t *Tree) IsPrivileged() (bool, error) {
 	owner, err := ownerOf(t.root)
 	return owner == 0, err
 }
+
+// State opens the tree's database, as the tree is opened. Whoever opens it
+// closes it.
+func (t *Tree) State() (*State, error) { return OpenState(t.StatePath(), t.access) }
+
+func (t *Tree) writable() error {
+	if t.access != Writable {
+		return errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.root)
+	}
+	return nil
+}
