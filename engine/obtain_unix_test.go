@@ -1031,7 +1031,7 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	making := open()
-	making.Repositories = []tree.TrustEntry{entryOf(t, "a.example")}
+	making.ManagedRepositories = []tree.TrustEntry{entryOf(t, "a.example")}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	if !open().Ready() || made.Path() != root {
 		t.Errorf("ready %v, at %s", open().Ready(), made.Path())
@@ -1130,7 +1130,7 @@ func TestTheTrustListIsMadeToBeWhatAProgramSays(t *testing.T) {
 		return engine.Open{Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
 	}
 	making := open()
-	making.Repositories = []tree.TrustEntry{entryOf(t, "a.example")}
+	making.ManagedRepositories = []tree.TrustEntry{entryOf(t, "a.example")}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	// the user adds one
 	if err := made.AddRepository(entryOf(t, "b.example")); err != nil {
@@ -1154,7 +1154,7 @@ func TestTheTrustListIsMadeToBeWhatAProgramSays(t *testing.T) {
 	changed := entryOf(t, "a.example")
 	changed.Priority = 7
 	mine := open()
-	mine.Repositories, mine.Declared = []tree.TrustEntry{entryOf(t, "c.example"), changed}, true
+	mine.ManagedRepositories, mine.Managed = []tree.TrustEntry{entryOf(t, "c.example"), changed}, true
 	expect(t, "to read", listed(mine), "a.example/main", "b.example/main")
 
 	// and opened to be changed, the list is made to be what it says: one is

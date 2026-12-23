@@ -247,8 +247,8 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 
 	making := engine.Open{
 		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
-		Repositories: []tree.TrustEntry{entryOf(t, "a.example")},
-		Clock:        func() time.Time { return refreshNow },
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
 	}
 	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	defer opened.Close()
@@ -374,8 +374,8 @@ func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
 	next.Priority = 1
 	making := engine.Open{
 		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
-		Repositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example"), next},
-		Clock:        func() time.Time { return refreshNow },
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example"), next},
+		Clock:               func() time.Time { return refreshNow },
 	}
 	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	defer opened.Close()
@@ -479,7 +479,7 @@ func TestAPackageIsFetchedWithoutBeingInstalledAndAnArchiveChecked(t *testing.T)
 	remote.publish("a.example", "mac@1.0.0", "darwin-arm64")
 	forged := remote.build("a.example", "forged@1.0.0", "all-all", remote.keys["c.example"])
 	open := engine.Open{
-		Which: engine.At(root), Remote: remote, Repositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Which: engine.At(root), Remote: remote, ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock: func() time.Time { return refreshNow },
 	}
 	mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
@@ -532,7 +532,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	remote := publisherOnly(t)
 	var logged bytes.Buffer
 	open := engine.Open{
-		Which: engine.At(root), Remote: remote, Repositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Which: engine.At(root), Remote: remote, ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:  func() time.Time { return refreshNow },
 		Logger: slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
@@ -719,7 +719,7 @@ func TestATrustListThatIsRefusedChangesNothing(t *testing.T) {
 	remote.publisher("b.example")
 	open := engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
 	making := open
-	making.Repositories = []tree.TrustEntry{entryOf(t, "a.example")}
+	making.ManagedRepositories = []tree.TrustEntry{entryOf(t, "a.example")}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	mustGet[[]tree.Refreshed](t)(made.Refresh())
 	publisher := opki.MustParseDomain("a.example")
@@ -742,13 +742,13 @@ func TestATrustListThatIsRefusedChangesNothing(t *testing.T) {
 		"invalid-repository": {entryOf(t, "b.example"), entryOf(t, "b.example")},
 	} {
 		declaring := open
-		declaring.Writable, declaring.Declared, declaring.Repositories = true, true, declared
+		declaring.Writable, declaring.Managed, declaring.ManagedRepositories = true, true, declared
 		if _, err := declaring.Open(t.Context()); codeOf(err) != code {
 			t.Errorf("%s: %v", code, err)
 		}
 	}
 	alone := open
-	alone.Writable, alone.Declared, alone.Repositories = true, true, []tree.TrustEntry{bad}
+	alone.Writable, alone.Managed, alone.ManagedRepositories = true, true, []tree.TrustEntry{bad}
 	if _, err := alone.Open(t.Context()); codeOf(err) != "invalid-channel" {
 		t.Errorf("%v", err)
 	}
@@ -816,8 +816,8 @@ func TestTwoPackagesAreNotFetchedToOneFile(t *testing.T) {
 	remote.publish("b.example", "tool@1.0.0", "all-all")
 	making := engine.Open{
 		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
-		Repositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example")},
-		Clock:        func() time.Time { return refreshNow },
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example")},
+		Clock:               func() time.Time { return refreshNow },
 	}
 	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
 	defer opened.Close()
@@ -848,4 +848,40 @@ func TestTwoPackagesAreNotFetchedToOneFile(t *testing.T) {
 		t.Errorf("%v", again)
 	}
 	mustGet[[]string](t)(opened.Fetch(filepath.Join(t.TempDir(), "other"), nil, theirs))
+}
+
+func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	// made and changed with what reaches outside it given
+	making := engine.Open{
+		Which: engine.At(root), Remote: publisherOnly(t),
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	mustGet[[]tree.Refreshed](t)(made.Refresh())
+	mustGet[*tree.TransactionID](t)(made.Install(requestOf(t, "app")))
+	made.Close()
+
+	// and then opened with none: what only reads the tree needs none
+	opened := mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(root)}.Open(t.Context()))
+	defer opened.Close()
+	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
+	expect(t, "listed", listedIn(t, opened), "a.example/main")
+	if all := mustGet[[]engine.PackageStatus](t)(opened.Available()); len(all) != 3 {
+		t.Errorf("%d names", len(all))
+	}
+	if status := mustGet[*engine.PackageStatus](t)(opened.Status(requestOf(t, "lib"))); status.Installed == nil {
+		t.Error("lib is installed, and is not said to be")
+	}
+	main := mustGet[repository.RepositoryName](t)(repository.ParseRepositoryName("a.example/main"))
+	had := mustGet[*engine.TrustedRepository](t)(opened.Repository(main))
+	if listed := mustGet[[]engine.Listed](t)(had.Contents(engine.Subscribed)); len(listed) != 3 {
+		t.Errorf("%d listed", len(listed))
+	}
+	// what has to reach outside says that nothing was given to
+	linux := mustGet[orbital.Platform](t)(orbital.ParsePlatform("linux-arm64"))
+	if _, err := had.Check(linux); codeOf(err) != "invalid-request" {
+		t.Errorf("%v", err)
+	}
 }

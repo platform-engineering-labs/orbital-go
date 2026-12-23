@@ -4,11 +4,13 @@ package engine
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"syscall"
 	"time"
 
+	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
@@ -56,17 +58,25 @@ func OfProgram() Which { return Which{kind: 2} }
 type Open struct {
 	// Which is the tree to open.
 	Which Which
-	// Remote is what reaches outside the tree.
+	// Remote is what reaches outside the tree: the lookup of a publisher's
+	// trust, and the stores repositories are in. It may be nil: what only
+	// reads the tree needs none, and what has to reach outside is then
+	// [orbital.CodeInvalidRequest], and says that one is to be given.
+	// [NewOnline] makes the standard one.
 	Remote tree.Remote
 	// Writable is to change the tree, and not only to read it.
 	Writable bool
-	// Repositories is the repositories of the program that embeds the
-	// library, when Declared is set. Each time the tree is opened to be
-	// changed, its trust list is made to be these: what is missing is added,
-	// what differs is changed, and what is not among them is removed. ops
-	// declares none, and the list is the user's.
-	Repositories []tree.TrustEntry
-	Declared     bool
+	// ManagedRepositories is the repositories of a program that manages the
+	// tree's trust list itself, when Managed is set: all of them. Each time
+	// the tree is opened to be changed, its trust list is made to be these,
+	// whole: what is missing is added, what differs is changed, and what is
+	// not among them is removed. ops sets neither, and the list is the
+	// user's.
+	//
+	// For a tree that is made, they are the repositories it begins with,
+	// whether Managed is set or not.
+	ManagedRepositories []tree.TrustEntry
+	Managed             bool
 	// SwitchUser is to switch user where a tree that is opened to be changed
 	// is another user's: a user on a tree that root owns runs the program
 	// again under sudo, and root on a user's tree becomes that user.
@@ -143,7 +153,11 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 	}
 	opened.SetProgress(o.Progress)
 	opened.SetLogger(o.Logger)
-	return &Orbital{tree: opened, remote: o.Remote, chooser: o.Chooser, clock: clock, registry: o.Registry}
+	remote := o.Remote
+	if remote == nil {
+		remote = noRemote{}
+	}
+	return &Orbital{tree: opened, remote: remote, chooser: o.Chooser, clock: clock, registry: o.Registry}
 }
 
 // Init makes the tree, with config, and opens it to be changed. The
@@ -174,7 +188,7 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	opened.Logger().Info("made a tree", "tree", root, "platform", config.Platform.String())
 	state, err := opened.State()
 	if err == nil {
-		for _, entry := range o.Repositories {
+		for _, entry := range o.ManagedRepositories {
 			if err = state.AddRepository(entry); err != nil {
 				break
 			}
@@ -230,8 +244,8 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 	if err != nil {
 		return nil, err
 	}
-	if o.Writable && o.Declared {
-		if err := reconcile(opened, o.Repositories); err != nil {
+	if o.Writable && o.Managed {
+		if err := reconcile(opened, o.ManagedRepositories); err != nil {
 			opened.Close()
 			return nil, err
 		}
@@ -281,10 +295,10 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		if err != nil {
 			return nil, err
 		}
-		o.Repositories, o.Declared = file.Repositories, true
+		o.ManagedRepositories, o.Managed = file.Repositories, true
 		return o.Init(config)
 	}
-	o.Repositories, o.Declared = nil, false
+	o.ManagedRepositories, o.Managed = nil, false
 	opened, err := o.Open(ctx)
 	if err != nil {
 		return nil, err
@@ -759,3 +773,24 @@ func (o *Orbital) Validate(path string) (orbital.ID, error) {
 func (o *Orbital) Repository(name repository.RepositoryName) (*TrustedRepository, error) {
 	return trustedRepository(o.tree, o.remote, name, o.clock())
 }
+
+// noRemote is what reaches outside a tree where nothing was given to: it
+// reaches nothing, and says so.
+type noRemote struct{}
+
+func (noRemote) none() error {
+	return errorf(orbital.CodeInvalidRequest,
+		"what reaches outside the tree: none was given when the tree was opened. NewOnline makes the standard one")
+}
+
+func (n noRemote) Trust(opki.Domain, *opki.DomainTrust) (*opki.DomainTrust, error) {
+	return nil, n.none()
+}
+
+func (n noRemote) Chain(opki.Domain, opki.KeyID) (*opki.DomainTrust, error) { return nil, n.none() }
+
+func (n noRemote) Source(tree.TrustEntry) (repository.Source, error) { return nil, n.none() }
+
+func (n noRemote) Store(tree.TrustEntry) (repository.Store, error) { return nil, n.none() }
+
+func (n noRemote) Fetch(string, io.Writer) error { return n.none() }
