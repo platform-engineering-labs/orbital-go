@@ -143,6 +143,9 @@ type Reason struct {
 	Kind ReasonKind
 	// Job is the place of the job, for ReasonJob.
 	Job int
+	// Asked is what the job asks, in words, for ReasonJob: "a.example/app is
+	// to be installed".
+	Asked string
 	// Name is the installed name, for ReasonInstalled.
 	Name PackageName
 	// ID is the frozen package, the package that depends or conflicts, or
@@ -173,6 +176,31 @@ func (r Reason) String() string {
 		return fmt.Sprintf("conflicts %s with %s", r.ID, r.Other)
 	case ReasonOneVersion:
 		return fmt.Sprintf("one-version %s %s", r.ID, r.Other)
+	}
+	return string(r.Kind)
+}
+
+// Explain returns the reason in words, for a person: what [Reason.String]
+// gives is one form for programs and the test vectors, and names a job by
+// its place, which says nothing to whoever asked.
+func (r Reason) Explain() string {
+	switch r.Kind {
+	case ReasonJob:
+		return r.Asked
+	case ReasonFrozen:
+		return r.ID.String() + " is frozen, and stays as it is"
+	case ReasonInstalled:
+		return r.Name.String() + " is installed, and stays unless it is removed"
+	case ReasonDepends:
+		text := fmt.Sprintf("%s needs %s", r.ID, r.Requirement.Name)
+		if r.Requirement.Version != nil {
+			text += fmt.Sprintf(" %s %s", r.Requirement.Operator, r.Requirement.Version)
+		}
+		return text
+	case ReasonConflicts:
+		return fmt.Sprintf("%s cannot be in a tree with %s", r.ID, r.Other)
+	case ReasonOneVersion:
+		return fmt.Sprintf("a tree has one version of a package, and %s and %s are two", r.ID, r.Other)
 	}
 	return string(r.Kind)
 }

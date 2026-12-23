@@ -181,3 +181,30 @@ func TestAJobToInstallIsHeldToTheRulesOfARequirement(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestWhatCannotBeSolvedIsSaidInWords(t *testing.T) {
+	host, err := orbital.ParsePlatform("linux-arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := solve.NewPool(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := orbital.ParsePackageName("a.example/ghost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// nothing has the name: the job is said as what it asks, and not by its place
+	asked := orbital.Requirement{Name: name, Method: orbital.Depends, Operator: orbital.Any}
+	_, err = solve.Solve(pool, nil, []solve.Job{solve.Install(asked)}, solve.DefaultOptions())
+	want := "there is no solution: a.example/ghost is to be installed, and no package there is does that"
+	if err == nil || err.Error() != want {
+		t.Fatalf("got %v", err)
+	}
+	// the form a program reads is as it was
+	var failure *orbital.Error
+	if !errors.As(err, &failure) || len(failure.Reasons) != 1 || failure.Reasons[0].String() != "job 0" {
+		t.Fatalf("%+v", failure)
+	}
+}

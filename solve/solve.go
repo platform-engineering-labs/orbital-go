@@ -333,6 +333,23 @@ type candidate struct {
 	installed bool
 }
 
+// said returns what a job asks, in words, for what is said where it cannot
+// be done.
+func said(job Job) string {
+	switch job.Kind {
+	case JobInstall:
+		if job.Requirement.Version != nil {
+			return fmt.Sprintf("%s %s %s is to be installed", job.Requirement.Name, job.Requirement.Operator, job.Requirement.Version)
+		}
+		return job.Requirement.Name.String() + " is to be installed"
+	case JobRemove:
+		return job.Name.String() + " is to be removed"
+	case JobUpdate:
+		return job.Name.String() + " is to be updated"
+	}
+	return "everything is to be updated"
+}
+
 // Solve says what to install and what to remove, so that the jobs are done.
 //
 // It fails with:
@@ -457,7 +474,7 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 	removedNames := sortedNames(removed)
 	// 1. the jobs
 	for place, job := range jobs {
-		reason := orbital.Reason{Kind: orbital.ReasonJob, Job: place}
+		reason := orbital.Reason{Kind: orbital.ReasonJob, Job: place, Asked: said(job)}
 		switch job.Kind {
 		case JobInstall:
 			var any []osat.Lit
@@ -611,13 +628,18 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 		texts := make([]string, len(why))
 		for index, at := range report.Core.Clauses {
 			why[index] = reasons[at]
-			texts[index] = why[index].String()
+			texts[index] = why[index].Explain()
 		}
 		more := ""
 		if !report.Core.Minimal {
 			more = " (the reasons may be more than are needed)"
 		}
-		failure := errorf(orbital.CodeUnsolvable, "there is no solution%s: %s", more, strings.Join(texts, "; "))
+		// where the one reason is a job, there is nothing that does it
+		told := strings.Join(texts, "; ")
+		if len(why) == 1 && why[0].Kind == orbital.ReasonJob {
+			told += ", and no package there is does that"
+		}
+		failure := errorf(orbital.CodeUnsolvable, "there is no solution%s: %s", more, told)
 		failure.Reasons, failure.Minimal = why, report.Core.Minimal
 		return nil, failure
 	default:
