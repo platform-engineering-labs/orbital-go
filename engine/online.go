@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/platform-engineering-labs/opki-go"
@@ -27,6 +28,60 @@ type Online struct {
 	// does not use package repository/s3store, where such a repository is
 	// [orbital.CodeInvalidRepository].
 	S3 func(ctx context.Context, url string) (repository.Store, error)
+
+	// clients is the clients that were made, each by where it reaches and
+	// whose credentials it has: one is made once and used for whatever is
+	// asked of that place after.
+	mu      sync.Mutex
+	clients map[string]repository.Source
+}
+
+// ambient is whose credentials a client has. Until credentials are designed
+// there is one answer: what the machine has.
+const ambient = "ambient"
+
+// Clients returns how many clients have been made: one for each place that
+// was reached, with each set of credentials.
+func (o *Online) Clients() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return len(o.clients)
+}
+
+// client returns the client for what is at uri, made if there is none yet.
+// One that can be written to is a [repository.Store] too.
+func (o *Online) client(uri string) (repository.Source, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	key := uri + " " + ambient
+	if client, made := o.clients[key]; made {
+		return client, nil
+	}
+	var client repository.Source
+	var err error
+	scheme, rest, _ := strings.Cut(uri, "://")
+	switch scheme {
+	case "file":
+		client = repository.NewFsStore(strings.TrimPrefix(rest, "localhost"))
+	case "https", "http":
+		client, err = repository.NewHTTPSource(uri, repository.HTTPAuth{})
+	case "s3":
+		if o.S3 == nil {
+			return nil, errorf(orbital.CodeInvalidRepository,
+				"%s is in a bucket, and this was built without the store for one", uri)
+		}
+		client, err = o.S3(o.context(), uri)
+	default:
+		return nil, errorf(orbital.CodeInvalidRepository, "%s is in no kind of store that is known", uri)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if o.clients == nil {
+		o.clients = map[string]repository.Source{}
+	}
+	o.clients[key] = client
+	return client, nil
 }
 
 // NewOnline returns what is outside a tree, with lookup to read DNS through.
@@ -63,21 +118,14 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 	if !isURL || cut < len(scheme)+3 || cut == len(url)-1 {
 		return errorf(orbital.CodeInvalidRequest, "%s: a URL to a package names a file", url)
 	}
-	base, key := url[:cut], url[cut+1:]
-	var source repository.Source
-	var err error
-	switch {
-	case scheme == "https" || scheme == "http":
-		source, err = repository.NewHTTPSource(base, repository.HTTPAuth{})
-	case scheme == "s3" && o.S3 != nil:
-		source, err = o.S3(o.context(), base)
-	default:
+	if scheme != "https" && scheme != "http" && scheme != "s3" {
 		return errorf(orbital.CodeInvalidRequest, "%s: it is not a URL a package can be fetched from", url)
 	}
+	source, err := o.client(url[:cut])
 	if err != nil {
 		return err
 	}
-	object, err := repository.ParseObjectKey(key)
+	object, err := repository.ParseObjectKey(url[cut+1:])
 	if err != nil {
 		return err
 	}
@@ -100,45 +148,20 @@ func (o *Online) Store(entry tree.TrustEntry) (repository.Store, error) {
 	if entry.Publish != nil {
 		address = *entry.Publish
 	}
-	switch address.Kind {
-	case repository.KindFile:
-		path := address.Path()
-		if path == "" {
-			return nil, errorf(orbital.CodeInvalidRepository, "%s names no directory", address)
-		}
-		return repository.NewFsStore(path), nil
-	case repository.KindHTTPS:
+	client, err := o.client(address.URI)
+	if err != nil {
+		return nil, err
+	}
+	store, writes := client.(repository.Store)
+	if !writes {
 		return nil, errorf(orbital.CodeInvalidRepository,
 			"%s is read over HTTPS, which nothing is published over: the entry says where it is published to", address)
-	case repository.KindS3:
-		if o.S3 == nil {
-			return nil, errorf(orbital.CodeInvalidRepository,
-				"%s is in a bucket, and this was built without the store for one", address)
-		}
-		return o.S3(o.context(), address.URI)
 	}
-	return nil, errorf(orbital.CodeInvalidRepository, "%s is in no kind of store that is known", address)
+	return store, nil
 }
 
 // Source returns the store that the repository of a trust list entry is in,
 // by what kind its address is.
 func (o *Online) Source(entry tree.TrustEntry) (repository.Source, error) {
-	address := entry.Address
-	switch address.Kind {
-	case repository.KindFile:
-		path := address.Path()
-		if path == "" {
-			return nil, errorf(orbital.CodeInvalidRepository, "%s names no directory", address)
-		}
-		return repository.NewFsStore(path), nil
-	case repository.KindHTTPS:
-		return repository.NewHTTPSource(address.URI, repository.HTTPAuth{})
-	case repository.KindS3:
-		if o.S3 == nil {
-			return nil, errorf(orbital.CodeInvalidRepository,
-				"%s is in a bucket, and this was built without the store for one", address)
-		}
-		return o.S3(o.context(), address.URI)
-	}
-	return nil, errorf(orbital.CodeInvalidRepository, "%s is in no kind of store that is known", address)
+	return o.client(entry.Address.URI)
 }

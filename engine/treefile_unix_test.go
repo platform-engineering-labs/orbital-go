@@ -968,3 +968,40 @@ func TestARefreshSaysWhetherItWasWhole(t *testing.T) {
 		t.Errorf("%+v", report.Repositories)
 	}
 }
+
+// countingTrust is what looks up trust, counting what it is asked: a
+// program's own, in the place of the standard one.
+type countingTrust struct {
+	tree.TrustLookup
+	asked *int
+}
+
+func (c countingTrust) Trust(publisher opki.Domain, held *opki.DomainTrust) (*opki.DomainTrust, error) {
+	*c.asked++
+	return c.TrustLookup.Trust(publisher, held)
+}
+
+func TestWhatReachesOutsideIsPutTogetherFromParts(t *testing.T) {
+	outside := publisherOnly(t)
+	asked := 0
+	// a program's own lookup of trust, with the stores and the fetching that
+	// there were
+	remote := tree.Provided{TrustLookup: countingTrust{outside, &asked}, Backends: outside, Fetcher: outside}
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		Clock:               func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+	if report := mustGet[*tree.RefreshReport](t)(opened.Refresh()); !report.IsComplete() {
+		t.Errorf("%+v", report.Failures())
+	}
+	mustGet[*engine.Applied](t)(opened.Install(engine.Package(requestOf(t, "app"))))
+	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
+	// the trust was looked up through the program's own, and the
+	// repositories were reached through the others
+	if asked == 0 || len(outside.reached) == 0 {
+		t.Errorf("asked %d, reached %v", asked, outside.reached)
+	}
+}

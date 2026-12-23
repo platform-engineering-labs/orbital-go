@@ -985,6 +985,12 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 		t.Error("the file is not the package's")
 	}
 
+	// the repository was reached two refreshes and a fetch over, with the
+	// one client that was made for it
+	if made := online.Clients(); made != 1 {
+		t.Errorf("%d clients were made", made)
+	}
+
 	// a repository in a bucket is not reached without the store for one
 	bucket := mustGet[repository.Address](t)(repository.ParseAddress("s3://bucket/repos/a.example/main"))
 	if _, err := online.Source(tree.NewTrustEntry(bucket, stable)); codeOf(err) != "invalid-repository" {

@@ -15,14 +15,10 @@ import (
 // Refreshing a tree: bringing its publishers' trust snapshots and the copies
 // of its repositories' metadata up to date.
 
-// Remote is what is outside a tree, which a refresh reaches: the publishers'
-// trust, and the repositories. Whoever refreshes a tree says how each is
-// reached.
-//
-// A publisher's trust is in two parts, as it is published. Its roots are
+// TrustLookup is what looks up a publisher's trust. A publisher's roots are
 // found by its name. The certificate of a key that signs, and of the key
 // that issued that one, are found by the key, which a signature names.
-type Remote interface {
+type TrustLookup interface {
 	// Trust returns the trust of a publisher, looked up now: its roots, and
 	// everything held, the snapshot there is of it or nil, has, looked up
 	// again. What is no longer published is not in what is returned.
@@ -32,6 +28,10 @@ type Remote interface {
 	// certificate-not-found where the publisher has no certificate for the
 	// key: that is not a failure to look it up.
 	Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainTrust, error)
+}
+
+// Backends is what opens the stores that repositories are in.
+type Backends interface {
 	// Source returns the store that the repository of a trust list entry is
 	// in, to read.
 	Source(entry TrustEntry) (repository.Source, error)
@@ -39,9 +39,32 @@ type Remote interface {
 	// published to, to change: where the entry says it publishes, or where
 	// it is.
 	Store(entry TrustEntry) (repository.Store, error)
+}
+
+// Fetcher is what fetches a file that is in no repository, by where it is.
+type Fetcher interface {
 	// Fetch writes the file at a URL to to: a package that was given by
-	// where it is, and is in no repository.
+	// where it is.
 	Fetch(url string, to io.Writer) error
+}
+
+// Remote is what reaches outside a tree: all three of what looks up trust,
+// what opens the stores of repositories, and what fetches a file by its URL.
+// Whatever is all three is this, and [Provided] makes one of three that are
+// apart, so that a program can give its own of one and keep the standard
+// ones of the rest.
+type Remote interface {
+	TrustLookup
+	Backends
+	Fetcher
+}
+
+// Provided is what reaches outside a tree, put together from three that are
+// apart.
+type Provided struct {
+	TrustLookup
+	Backends
+	Fetcher
 }
 
 // hasChain reports whether a trust has the certificates from a key that
