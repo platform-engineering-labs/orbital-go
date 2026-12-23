@@ -157,12 +157,13 @@ func (s *HTTPSource) ask(method, key string, known *Tag) (*http.Response, error)
 	return nil, failed(response.Status)
 }
 
-func (s *HTTPSource) Read(key string, to io.Writer) (bool, error) {
-	got, _, err := s.ReadVersioned(key, nil, to)
+func (s *HTTPSource) Read(named ObjectKey, to io.Writer) (bool, error) {
+	got, _, err := s.ReadVersioned(named, nil, to)
 	return got != Missing, err
 }
 
-func (s *HTTPSource) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error) {
+func (s *HTTPSource) ReadVersioned(named ObjectKey, known *Tag, to io.Writer) (Got, Tag, error) {
+	key := named.String()
 	response, err := s.ask(http.MethodGet, key, known)
 	if err != nil || response == nil {
 		return Missing, "", err
@@ -180,7 +181,8 @@ func (s *HTTPSource) ReadVersioned(key string, known *Tag, to io.Writer) (Got, T
 	return Found, tag, nil
 }
 
-func (s *HTTPSource) Size(key string) (Size, error) {
+func (s *HTTPSource) Size(named ObjectKey) (Size, error) {
+	key := named.String()
 	response, err := s.ask(http.MethodHead, key, nil)
 	if err != nil || response == nil {
 		return Size{}, err

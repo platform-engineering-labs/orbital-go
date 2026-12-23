@@ -270,7 +270,7 @@ type counted struct {
 	size uint64
 }
 
-func (c *counted) Read(key string, to io.Writer) (bool, error) {
+func (c *counted) Read(key repository.ObjectKey, to io.Writer) (bool, error) {
 	return c.Source.Read(key, &counting{to: to, of: c})
 }
 

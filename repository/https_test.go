@@ -47,7 +47,7 @@ func serve(t *testing.T, store *repository.MemoryStore, rules rules) string {
 			known = &tag
 		}
 		var body bytes.Buffer
-		got, tag, _ := store.ReadVersioned(key, known, &body)
+		got, tag, _ := store.ReadVersioned(k(key), known, &body)
 		if !rules.noTags && got != repository.Missing {
 			w.Header().Set("ETag", `"`+string(tag)+`"`)
 		}
@@ -72,7 +72,7 @@ func storeWith(t *testing.T, objects map[string]string) *repository.MemoryStore 
 	path := filepath.Join(t.TempDir(), "object")
 	for key, contents := range objects {
 		os.WriteFile(path, []byte(contents), 0o644)
-		if err := store.Write(key, path); err != nil {
+		if err := store.Write(k(key), path); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,44 +85,44 @@ func TestObjectsAreReadOverHTTPAndOnlyWhenTheyHaveChanged(t *testing.T) {
 	source := must[*repository.HTTPSource](t)(repository.NewHTTPSource(serve(t, store, rules{}), repository.HTTPAuth{}))
 
 	var out bytes.Buffer
-	if found, err := source.Read("a/big", &out); !found || err != nil || out.String() != big {
+	if found, err := source.Read(k("a/big"), &out); !found || err != nil || out.String() != big {
 		t.Errorf("a large object: %v %v", found, err)
 	}
-	if found, _ := source.Read("a/none", &out); found {
+	if found, _ := source.Read(k("a/none"), &out); found {
 		t.Error("read what is not there")
 	}
-	if size, _ := source.Size(".ops"); size != (repository.Size{State: repository.SizeKnown, Bytes: 0}) {
+	if size, _ := source.Size(k(".ops")); size != (repository.Size{State: repository.SizeKnown, Bytes: 0}) {
 		t.Errorf("the marker: %+v", size)
 	}
-	if size, _ := source.Size("a/big"); size != (repository.Size{State: repository.SizeKnown, Bytes: 3 << 20}) {
+	if size, _ := source.Size(k("a/big")); size != (repository.Size{State: repository.SizeKnown, Bytes: 3 << 20}) {
 		t.Errorf("a large object's size: %+v", size)
 	}
-	if size, _ := source.Size("a/none"); size.State != repository.SizeMissing {
+	if size, _ := source.Size(k("a/none")); size.State != repository.SizeMissing {
 		t.Error("the size of what is not there")
 	}
 
 	out.Reset()
-	got, tag, err := source.ReadVersioned("linux-arm64/metadata.db.zst", nil, &out)
+	got, tag, err := source.ReadVersioned(k("linux-arm64/metadata.db.zst"), nil, &out)
 	if got != repository.Found || err != nil || out.String() != "first" {
 		t.Fatalf("get: %v %v", got, err)
 	}
 	out.Reset()
-	if got, _, _ := source.ReadVersioned("linux-arm64/metadata.db.zst", &tag, &out); got != repository.Unchanged || out.Len() != 0 {
+	if got, _, _ := source.ReadVersioned(k("linux-arm64/metadata.db.zst"), &tag, &out); got != repository.Unchanged || out.Len() != 0 {
 		t.Errorf("get what is known: %v", got)
 	}
 	path := filepath.Join(t.TempDir(), "second")
 	os.WriteFile(path, []byte("second"), 0o644)
-	store.Write("linux-arm64/metadata.db.zst", path)
-	if got, newer, _ := source.ReadVersioned("linux-arm64/metadata.db.zst", &tag, &out); got != repository.Found || newer == tag || out.String() != "second" {
+	store.Write(k("linux-arm64/metadata.db.zst"), path)
+	if got, newer, _ := source.ReadVersioned(k("linux-arm64/metadata.db.zst"), &tag, &out); got != repository.Found || newer == tag || out.String() != "second" {
 		t.Errorf("get what has changed: %v %q", got, out.String())
 	}
-	if got, _, _ := source.ReadVersioned("a/none", &tag, &out); got != repository.Missing {
+	if got, _, _ := source.ReadVersioned(k("a/none"), &tag, &out); got != repository.Missing {
 		t.Errorf("get what is not there: %v", got)
 	}
 
 	// a server without tags is read each time
 	untagged := must[*repository.HTTPSource](t)(repository.NewHTTPSource(serve(t, store, rules{noTags: true}), repository.HTTPAuth{}))
-	if got, tag, _ := untagged.ReadVersioned("linux-arm64/metadata.db.zst", nil, &out); got != repository.Found || tag != "" {
+	if got, tag, _ := untagged.ReadVersioned(k("linux-arm64/metadata.db.zst"), nil, &out); got != repository.Found || tag != "" {
 		t.Errorf("no tag: %v %q", got, tag)
 	}
 }
@@ -133,7 +133,7 @@ func TestAReaderSaysWhoItIs(t *testing.T) {
 	read := func(url string, auth repository.HTTPAuth, key string) string {
 		source := must[*repository.HTTPSource](t)(repository.NewHTTPSource(url, auth))
 		var out bytes.Buffer
-		found, err := source.Read(key, &out)
+		found, err := source.Read(k(key), &out)
 		if err != nil {
 			return code(err)
 		}
@@ -180,7 +180,7 @@ func TestAURLIsHTTPSAndHoldsNoSecret(t *testing.T) {
 	}
 	// nothing is listening
 	source := must[*repository.HTTPSource](t)(repository.NewHTTPSource("http://127.0.0.1:9/r", repository.HTTPAuth{}))
-	if _, err := source.Read("a", &bytes.Buffer{}); code(err) != "io" {
+	if _, err := source.Read(k("a"), &bytes.Buffer{}); code(err) != "io" {
 		t.Errorf("nothing listening: %v", err)
 	}
 }

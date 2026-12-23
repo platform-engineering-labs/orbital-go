@@ -77,7 +77,11 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 	if err != nil {
 		return err
 	}
-	found, err := source.Read(key, to)
+	object, err := repository.ParseObjectKey(key)
+	if err != nil {
+		return err
+	}
+	found, err := source.Read(object, to)
 	if err != nil {
 		return err
 	}

@@ -64,7 +64,7 @@ func store(t *testing.T, test string) *s3store.Store {
 }
 
 func empty(t *testing.T, store *s3store.Store) {
-	objects, err := store.List("")
+	objects, err := store.List(under(""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func empty(t *testing.T, store *s3store.Store) {
 			t.Fatal(err)
 		}
 	}
-	if left, _ := store.List(""); len(left) != 0 {
+	if left, _ := store.List(under("")); len(left) != 0 {
 		t.Errorf("left in the bucket: %v", left)
 	}
 }
@@ -92,14 +92,14 @@ func TestAStoreInABucket(t *testing.T) {
 	}
 	get := func(key string, known *repository.Tag) (repository.Got, repository.Tag, []byte) {
 		var out bytes.Buffer
-		got, tag, err := store.ReadVersioned(key, known, &out)
+		got, tag, err := store.ReadVersioned(k(key), known, &out)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return got, tag, out.Bytes()
 	}
 	put := func(key, contents string, when repository.When) (repository.Tag, bool) {
-		wrote, err := store.WriteIf(key, file([]byte(contents)), when)
+		wrote, err := store.WriteIf(k(key), file([]byte(contents)), when)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,20 +114,20 @@ func TestAStoreInABucket(t *testing.T) {
 	if got, _, _ := get("a/one", nil); got != repository.Missing {
 		t.Error("an object that is not there")
 	}
-	if size, _ := store.Size("a/one"); size.State != repository.SizeMissing {
+	if size, _ := store.Size(k("a/one")); size.State != repository.SizeMissing {
 		t.Error("the size of an object that is not there")
 	}
-	if err := store.Delete("a/one"); err != nil {
+	if err := store.Delete(k("a/one")); err != nil {
 		t.Error(err)
 	}
-	if err := store.Write("a/one", file([]byte("first"))); err != nil {
+	if err := store.Write(k("a/one"), file([]byte("first"))); err != nil {
 		t.Fatal(err)
 	}
 	var plain bytes.Buffer
-	if found, _ := store.Read("a/one", &plain); !found || plain.String() != "first" {
+	if found, _ := store.Read(k("a/one"), &plain); !found || plain.String() != "first" {
 		t.Errorf("read: %q", plain.String())
 	}
-	if size, _ := store.Size("a/one"); size != (repository.Size{State: repository.SizeKnown, Bytes: 5}) {
+	if size, _ := store.Size(k("a/one")); size != (repository.Size{State: repository.SizeKnown, Bytes: 5}) {
 		t.Errorf("size: %d", size)
 	}
 	got, first, contents := get("a/one", nil)
@@ -168,15 +168,15 @@ func TestAStoreInABucket(t *testing.T) {
 
 	// an object that is written in parts
 	big := bytes.Repeat([]byte{9}, 70<<20+17)
-	if err := store.Write("a/big", file(big)); err != nil {
+	if err := store.Write(k("a/big"), file(big)); err != nil {
 		t.Fatal(err)
 	}
 	var back bytes.Buffer
-	if found, err := store.Read("a/big", &back); !found || err != nil || !bytes.Equal(back.Bytes(), big) {
+	if found, err := store.Read(k("a/big"), &back); !found || err != nil || !bytes.Equal(back.Bytes(), big) {
 		t.Errorf("a large object: %v %v", found, err)
 	}
 	var listed []string
-	objects, _ := store.List("")
+	objects, _ := store.List(under(""))
 	for _, object := range objects {
 		listed = append(listed, fmt.Sprintf("%s %d", object.Key, object.Size))
 	}
@@ -295,12 +295,12 @@ func TestARepositoryInABucket(t *testing.T) {
 	if len(yanked) != 1 || len(yanked[0].Removed) != 1 {
 		t.Errorf("yanked: %+v", yanked)
 	}
-	if left, _ := store.List("linux-arm64/"); len(left) != 1 {
+	if left, _ := store.List(under("linux-arm64/")); len(left) != 1 {
 		t.Errorf("after the yank: %v", left)
 	}
 	// initialising a repository that is there empties it
 	fatal(repo.Init())
-	if left, _ := store.List(""); len(left) != 1 {
+	if left, _ := store.List(under("")); len(left) != 1 {
 		t.Errorf("after initialising: %v", left)
 	}
 }
@@ -319,20 +319,38 @@ func TestWithoutCredentialsABucketIsReadAsAnybodyMayAndNotWritten(t *testing.T) 
 	path := filepath.Join(t.TempDir(), "file")
 	os.WriteFile(path, []byte("contents"), 0o644)
 	// what the bucket does not let anybody read is, to anybody, not there
-	if size, err := store.Size(".ops"); size.State != repository.SizeMissing || err != nil {
+	if size, err := store.Size(k(".ops")); size.State != repository.SizeMissing || err != nil {
 		t.Errorf("size: %+v %v", size, err)
 	}
-	if found, err := store.Read("a/one", &bytes.Buffer{}); found || err != nil {
+	if found, err := store.Read(k("a/one"), &bytes.Buffer{}); found || err != nil {
 		t.Errorf("read: %v %v", found, err)
 	}
 	// and nothing is written
-	if err := store.Write("a/one", path); code(err) != "access-denied" {
+	if err := store.Write(k("a/one"), path); code(err) != "access-denied" {
 		t.Errorf("write: %v", err)
 	}
-	if _, err := store.WriteIf("a/one", path, repository.Absent); code(err) != "access-denied" {
+	if _, err := store.WriteIf(k("a/one"), path, repository.Absent); code(err) != "access-denied" {
 		t.Errorf("put: %v", err)
 	}
-	if err := store.Delete("a/one"); code(err) != "access-denied" {
+	if err := store.Delete(k("a/one")); code(err) != "access-denied" {
 		t.Errorf("delete: %v", err)
 	}
+}
+
+// k is a key of a store.
+func k(text string) repository.ObjectKey {
+	key, err := repository.ParseObjectKey(text)
+	if err != nil {
+		panic(err)
+	}
+	return key
+}
+
+// under is how keys begin, to list them by.
+func under(text string) repository.Prefix {
+	prefix, err := repository.ParsePrefix(text)
+	if err != nil {
+		panic(err)
+	}
+	return prefix
 }

@@ -232,12 +232,13 @@ func cacheControl(key string) *string {
 	return aws.String(changes)
 }
 
-func (s *Store) Read(key string, to io.Writer) (bool, error) {
-	got, _, err := s.ReadVersioned(key, nil, to)
+func (s *Store) Read(named repository.ObjectKey, to io.Writer) (bool, error) {
+	got, _, err := s.ReadVersioned(named, nil, to)
 	return got != repository.Missing, err
 }
 
-func (s *Store) ReadVersioned(key string, known *repository.Tag, to io.Writer) (repository.Got, repository.Tag, error) {
+func (s *Store) ReadVersioned(named repository.ObjectKey, known *repository.Tag, to io.Writer) (repository.Got, repository.Tag, error) {
+	key := named.String()
 	input := &s3.GetObjectInput{Bucket: &s.bucket, Key: s.key(key)}
 	if known != nil {
 		input.IfNoneMatch = aws.String(string(*known))
@@ -256,7 +257,8 @@ func (s *Store) ReadVersioned(key string, known *repository.Tag, to io.Writer) (
 	return repository.Found, repository.Tag(aws.ToString(found.ETag)), nil
 }
 
-func (s *Store) Size(key string) (repository.Size, error) {
+func (s *Store) Size(named repository.ObjectKey) (repository.Size, error) {
+	key := named.String()
 	found, err := s.client.HeadObject(context.Background(), &s3.HeadObjectInput{Bucket: &s.bucket, Key: s.key(key)})
 	if err != nil {
 		return repository.Size{}, s.failed(key, err)
@@ -267,7 +269,8 @@ func (s *Store) Size(key string) (repository.Size, error) {
 	return repository.Size{State: repository.SizeKnown, Bytes: uint64(*found.ContentLength)}, nil
 }
 
-func (s *Store) Write(key, from string) error {
+func (s *Store) Write(named repository.ObjectKey, from string) error {
+	key := named.String()
 	if err := s.writable(); err != nil {
 		return err
 	}
@@ -291,7 +294,8 @@ func (s *Store) Write(key, from string) error {
 	return nil
 }
 
-func (s *Store) WriteIf(key, from string, when repository.When) (repository.Wrote, error) {
+func (s *Store) WriteIf(named repository.ObjectKey, from string, when repository.When) (repository.Wrote, error) {
+	key := named.String()
 	if err := s.writable(); err != nil {
 		return repository.Conflict, err
 	}
@@ -319,7 +323,8 @@ func (s *Store) WriteIf(key, from string, when repository.When) (repository.Wrot
 	return repository.Written, nil
 }
 
-func (s *Store) Delete(key string) error {
+func (s *Store) Delete(named repository.ObjectKey) error {
+	key := named.String()
 	if err := s.writable(); err != nil {
 		return err
 	}
@@ -330,7 +335,8 @@ func (s *Store) Delete(key string) error {
 	return nil
 }
 
-func (s *Store) List(prefix string) ([]repository.Object, error) {
+func (s *Store) List(under repository.Prefix) ([]repository.Object, error) {
+	prefix := under.String()
 	objects := []repository.Object{}
 	pages := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{Bucket: &s.bucket, Prefix: s.key(prefix)})
 	for pages.HasMorePages() {
@@ -342,8 +348,14 @@ func (s *Store) List(prefix string) ([]repository.Object, error) {
 			break
 		}
 		for _, object := range page.Contents {
-			key, ok := strings.CutPrefix(aws.ToString(object.Key), s.prefix)
+			text, ok := strings.CutPrefix(aws.ToString(object.Key), s.prefix)
 			if !ok {
+				continue
+			}
+			// what the bucket has under a name that is no key is no object
+			// of the store
+			key, err := repository.ParseObjectKey(text)
+			if err != nil {
 				continue
 			}
 			objects = append(objects, repository.Object{
@@ -351,7 +363,7 @@ func (s *Store) List(prefix string) ([]repository.Object, error) {
 			})
 		}
 	}
-	slices.SortFunc(objects, func(a, b repository.Object) int { return strings.Compare(a.Key, b.Key) })
+	slices.SortFunc(objects, func(a, b repository.Object) int { return strings.Compare(a.Key.String(), b.Key.String()) })
 	return objects, nil
 }
 

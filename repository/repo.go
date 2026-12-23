@@ -5,7 +5,6 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -26,12 +25,6 @@ import (
 // that stops half way leaves a repository that reads as it did before.
 
 const (
-	// Marker is the empty object at a repository's root that says a
-	// repository is there.
-	Marker = ".ops"
-	// MetadataFile is the name of a platform's metadata, in its directory.
-	MetadataFile = "metadata.db.zst"
-
 	// maxMetadata is the largest that metadata may be once it is unpacked.
 	// More is refused, so that a small object cannot fill a disk.
 	maxMetadata = 1 << 30
@@ -55,14 +48,6 @@ func allPlatforms() []orbital.Platform {
 		platforms = append(platforms, platform)
 	}
 	return platforms
-}
-
-func metadataKey(platform orbital.Platform) string {
-	return platform.String() + "/" + MetadataFile
-}
-
-func packageKey(id orbital.ID, platform orbital.Platform) string {
-	return fmt.Sprintf("%s/%s@%s-%s-%s.opkg", platform, id.Name.Name, id.Version, platform.OS, platform.Arch)
 }
 
 // Refresh is what refreshing a platform's metadata found.
@@ -218,7 +203,7 @@ func unpack(from string, to io.Writer) error {
 
 // Exists reports whether there is a repository in the store.
 func (r *Repository) Exists() (bool, error) {
-	size, err := r.source.Size(Marker)
+	size, err := r.source.Size(MarkerKey())
 	found := size.State != SizeMissing
 	return found, err
 }
@@ -361,7 +346,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 		return nil, ioAt(dir, err)
 	}
 	defer os.Remove(packed.Name())
-	got, tag, err := r.source.ReadVersioned(metadataKey(platform), known, packed)
+	got, tag, err := r.source.ReadVersioned(MetadataKey(platform), known, packed)
 	if closing := packed.Close(); err == nil && closing != nil {
 		err = ioAt(packed.Name(), closing)
 	}
@@ -574,7 +559,7 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 		return "", ioAt(dir, err)
 	}
 	defer os.Remove(fetched.Name())
-	found, err := r.source.Read(packageKey(id, entry.Header.Platform()), fetched)
+	found, err := r.source.Read(ArchiveKey(id, entry.Header.Platform()), fetched)
 	if err == nil {
 		err = fetched.Sync()
 	}
@@ -630,7 +615,7 @@ func (r *Repository) Init() error {
 	if there {
 		return errorf(orbital.CodeRepositoryExists, "there is a repository %s/%s already", r.publisher, r.name)
 	}
-	objects, err := store.List("")
+	objects, err := store.List(AllKeys())
 	if err != nil {
 		return err
 	}
@@ -645,7 +630,7 @@ func (r *Repository) Init() error {
 	}
 	empty.Close()
 	defer os.Remove(empty.Name())
-	return store.Write(Marker, empty.Name())
+	return store.Write(MarkerKey(), empty.Name())
 }
 
 // Reset empties the repository that is in the store: everything in it is
@@ -662,12 +647,12 @@ func (r *Repository) Reset() error {
 	if err := r.require(); err != nil {
 		return err
 	}
-	objects, err := store.List("")
+	objects, err := store.List(AllKeys())
 	if err != nil {
 		return err
 	}
 	for _, object := range objects {
-		if object.Key == Marker {
+		if object.Key == MarkerKey() {
 			continue
 		}
 		if err := store.Delete(object.Key); err != nil {
@@ -719,7 +704,7 @@ func (r *Repository) draft(platform orbital.Platform, make bool) (made *draft, e
 	if err != nil {
 		return nil, ioAt(packed, err)
 	}
-	got, tag, err := r.source.ReadVersioned(metadataKey(platform), nil, out)
+	got, tag, err := r.source.ReadVersioned(MetadataKey(platform), nil, out)
 	if closing := out.Close(); err == nil && closing != nil {
 		err = ioAt(packed, closing)
 	}
@@ -780,7 +765,7 @@ func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, erro
 		}
 		when = Is(*draft.tag)
 	}
-	wrote, err := r.store.WriteIf(metadataKey(platform), packed, when)
+	wrote, err := r.store.WriteIf(MetadataKey(platform), packed, when)
 	return wrote == Written, err
 }
 
@@ -790,7 +775,7 @@ func (r *Repository) busy(platform orbital.Platform) error {
 
 func (r *Repository) deleteArchives(platform orbital.Platform, removed []orbital.ID) error {
 	for _, id := range removed {
-		if err := r.store.Delete(packageKey(id, platform)); err != nil {
+		if err := r.store.Delete(ArchiveKey(id, platform)); err != nil {
 			return err
 		}
 	}
@@ -906,7 +891,7 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 			if hasID(removed, pkg.id) {
 				continue
 			}
-			key := packageKey(pkg.id, platform)
+			key := ArchiveKey(pkg.id, platform)
 			// one that was listed is not about to be deleted: any other is
 			// written again, which makes it new
 			size, err := r.store.Size(key)
@@ -1068,11 +1053,11 @@ func (r *Repository) Prune(count uint32, platforms []orbital.Platform) ([]Change
 // package taken out this way was not yanked, and can be published again.
 func (r *Repository) Repair(platforms []orbital.Platform) ([]Changed, error) {
 	return r.each(platforms, nil, false, func(platform orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
-		objects, err := r.store.List(platform.String() + "/")
+		objects, err := r.store.List(PlatformPrefix(platform))
 		if err != nil {
 			return false, nil, err
 		}
-		sizes := map[string]uint64{}
+		sizes := map[ObjectKey]uint64{}
 		for _, object := range objects {
 			sizes[object.Key] = object.Size
 		}
@@ -1086,7 +1071,7 @@ func (r *Repository) Repair(platforms []orbital.Platform) ([]Changed, error) {
 			if err != nil {
 				return false, nil, err
 			}
-			if size, found := sizes[packageKey(id, platform)]; !found || size != entry.Size {
+			if size, found := sizes[ArchiveKey(id, platform)]; !found || size != entry.Size {
 				if err := metadata.forget(id); err != nil {
 					return false, nil, err
 				}
@@ -1116,7 +1101,7 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 		id   orbital.ID
 		size uint64
 	}
-	listed := map[string]listing{}
+	listed := map[ObjectKey]listing{}
 	draft, err := r.draft(platform, false)
 	if err != nil {
 		return nil, err
@@ -1132,10 +1117,10 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 			if err != nil {
 				return nil, err
 			}
-			listed[packageKey(id, platform)] = listing{id, entry.Size}
+			listed[ArchiveKey(id, platform)] = listing{id, entry.Size}
 		}
 	}
-	objects, err := store.List(platform.String() + "/")
+	objects, err := store.List(PlatformPrefix(platform))
 	if err != nil {
 		return nil, err
 	}
@@ -1146,8 +1131,8 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 		switch {
 		case found && entry.size != object.Size:
 			check.Missing = append(check.Missing, entry.id)
-		case !found && strings.HasSuffix(object.Key, ".opkg"):
-			check.Unlisted = append(check.Unlisted, object.Key)
+		case !found && object.Key.IsArchive():
+			check.Unlisted = append(check.Unlisted, object.Key.String())
 		}
 	}
 	for _, entry := range listed {
@@ -1171,7 +1156,7 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 	if err := r.require(); err != nil {
 		return nil, err
 	}
-	listed := map[string]bool{}
+	listed := map[ObjectKey]bool{}
 	draft, err := r.draft(platform, false)
 	if err != nil {
 		return nil, err
@@ -1183,21 +1168,21 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 			return nil, err
 		}
 		for _, id := range ids {
-			listed[packageKey(id, platform)] = true
+			listed[ArchiveKey(id, platform)] = true
 		}
 	}
-	objects, err := store.List(platform.String() + "/")
+	objects, err := store.List(PlatformPrefix(platform))
 	if err != nil {
 		return nil, err
 	}
 	deleted := []string{}
 	for _, object := range objects {
-		if !strings.HasSuffix(object.Key, ".opkg") || listed[object.Key] || !object.Modified.Before(before) {
+		if !object.Key.IsArchive() || listed[object.Key] || !object.Modified.Before(before) {
 			continue
 		}
 		// looked at again just before it goes: one that was written since
 		// is somebody's who is publishing it
-		still, err := store.List(object.Key)
+		still, err := store.List(object.Key.Prefix())
 		if err != nil {
 			return nil, err
 		}
@@ -1208,7 +1193,7 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 			if err := store.Delete(object.Key); err != nil {
 				return nil, err
 			}
-			deleted = append(deleted, object.Key)
+			deleted = append(deleted, object.Key.String())
 		}
 	}
 	return deleted, nil

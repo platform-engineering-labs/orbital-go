@@ -370,7 +370,7 @@ func TestWhatARepositorySwappedIsRefused(t *testing.T) {
 	other, _ := signer(t, "a.example")
 	forged := o.build("a.example", "lib@1.0.0", "linux-arm64", other)
 	key := "linux-arm64/lib@1.0.0_" + built + "-linux-arm64.opkg"
-	if err := o.stores["a.example/main"].Write(key, forged); err != nil {
+	if err := o.stores["a.example/main"].Write(k(key), forged); err != nil {
 		t.Fatal(err)
 	}
 	// It has the header that was listed, so it is told apart by its size, or
@@ -457,7 +457,7 @@ func written(operations []tree.Operation) []string {
 func sizeOf(t *testing.T, o *outside, pkg, on string) uint64 {
 	t.Helper()
 	name, version, _ := strings.Cut(pkg, "@")
-	size, err := o.stores["a.example/main"].Size(on + "/" + name + "@" + version + "_" + built + "-" + on + ".opkg")
+	size, err := o.stores["a.example/main"].Size(k(on + "/" + name + "@" + version + "_" + built + "-" + on + ".opkg"))
 	if err != nil || size.State != repository.SizeKnown {
 		t.Fatalf("%+v %v", size, err)
 	}
@@ -1191,4 +1191,22 @@ func TestTheProgramIsRunAgainUnderSudoAsItWasRun(t *testing.T) {
 	}
 	command := engine.SudoCommand(named, "/opt/pel/bin/ops", []string{"install", "a b"})
 	expect(t, "command", command, named, engine.NoBanner+"=true", "/opt/pel/bin/ops", "install", "a b")
+}
+
+// k is a key of a store.
+func k(text string) repository.ObjectKey {
+	key, err := repository.ParseObjectKey(text)
+	if err != nil {
+		panic(err)
+	}
+	return key
+}
+
+// under is how keys begin, to list them by.
+func under(text string) repository.Prefix {
+	prefix, err := repository.ParsePrefix(text)
+	if err != nil {
+		panic(err)
+	}
+	return prefix
 }

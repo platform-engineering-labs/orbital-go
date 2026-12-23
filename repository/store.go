@@ -97,7 +97,7 @@ type Size struct {
 
 // Object is an object as a listing has it.
 type Object struct {
-	Key  string
+	Key  ObjectKey
 	Size uint64
 	// Modified is when it was last written.
 	Modified time.Time
@@ -107,7 +107,7 @@ type Object struct {
 type Source interface {
 	// Read writes the object under key to to, and reports whether there is
 	// one.
-	Read(key string, to io.Writer) (bool, error)
+	Read(key ObjectKey, to io.Writer) (bool, error)
 	// ReadVersioned writes the object under key to to, and says which
 	// version it is. With known, an object that is that version is not
 	// read. This is for an object that changes: metadata. An archive is
@@ -116,39 +116,26 @@ type Source interface {
 	// The tag of what was found is "" where the store does not say which
 	// version it is: see [Tag.Said]. Such an object is read each time, and
 	// is not written on a condition.
-	ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error)
+	ReadVersioned(key ObjectKey, known *Tag, to io.Writer) (Got, Tag, error)
 	// Size says whether there is an object under key, and its size.
-	Size(key string) (Size, error)
+	Size(key ObjectKey) (Size, error)
 }
 
 // Store is a store that is read and written.
 type Store interface {
 	Source
 	// Write writes the file at from under key, whatever is there.
-	Write(key, from string) error
+	Write(key ObjectKey, from string) error
 	// WriteIf writes the file at from under key if when holds, and says
 	// whether it did. This is for an object that changes: metadata. The
 	// version it then is is not said: whoever wants it reads it.
-	WriteIf(key, from string, when When) (Wrote, error)
+	WriteIf(key ObjectKey, from string, when When) (Wrote, error)
 	// Delete deletes the object under key. One that is not there is no
 	// error.
-	Delete(key string) error
+	Delete(key ObjectKey) error
 	// List returns the objects whose keys start with prefix, in the order
 	// of their keys.
-	List(prefix string) ([]Object, error)
-}
-
-// checkKey checks that a key is parts with / between them, none of them
-// empty, "." or "..".
-func checkKey(key string) error {
-	sound := key != "" && !strings.ContainsAny(key, "\\\x00")
-	for part := range strings.SplitSeq(key, "/") {
-		sound = sound && part != "" && part != "." && part != ".."
-	}
-	if !sound {
-		return ioAt(strconv.Quote(key), errors.New("is not a key of a store"))
-	}
-	return nil
+	List(prefix Prefix) ([]Object, error)
 }
 
 // lockName is the name of the file a directory's writers lock. It is never
@@ -173,9 +160,6 @@ func NewFsStore(root string) *FsStore { return &FsStore{root: root} }
 func (s *FsStore) Root() string { return s.root }
 
 func (s *FsStore) path(key string) (string, error) {
-	if err := checkKey(key); err != nil {
-		return "", err
-	}
 	return filepath.Join(s.root, filepath.FromSlash(key)), nil
 }
 
@@ -184,7 +168,8 @@ func tagOf(file io.Reader) (Tag, error) {
 	return Tag(digest.String()), err
 }
 
-func (s *FsStore) Read(key string, to io.Writer) (bool, error) {
+func (s *FsStore) Read(named ObjectKey, to io.Writer) (bool, error) {
+	key := named.String()
 	path, err := s.path(key)
 	if err != nil {
 		return false, err
@@ -203,7 +188,8 @@ func (s *FsStore) Read(key string, to io.Writer) (bool, error) {
 	return true, nil
 }
 
-func (s *FsStore) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error) {
+func (s *FsStore) ReadVersioned(named ObjectKey, known *Tag, to io.Writer) (Got, Tag, error) {
+	key := named.String()
 	path, err := s.path(key)
 	if err != nil {
 		return Missing, "", err
@@ -234,7 +220,8 @@ func (s *FsStore) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag,
 	return Found, tag, nil
 }
 
-func (s *FsStore) Size(key string) (Size, error) {
+func (s *FsStore) Size(named ObjectKey) (Size, error) {
+	key := named.String()
 	path, err := s.path(key)
 	if err != nil {
 		return Size{}, err
@@ -285,7 +272,8 @@ func place(from, path string) error {
 	return nil
 }
 
-func (s *FsStore) Write(key, from string) error {
+func (s *FsStore) Write(named ObjectKey, from string) error {
+	key := named.String()
 	path, err := s.path(key)
 	if err != nil {
 		return err
@@ -293,7 +281,8 @@ func (s *FsStore) Write(key, from string) error {
 	return place(from, path)
 }
 
-func (s *FsStore) WriteIf(key, from string, when When) (Wrote, error) {
+func (s *FsStore) WriteIf(named ObjectKey, from string, when When) (Wrote, error) {
+	key := named.String()
 	path, err := s.path(key)
 	if err != nil {
 		return Conflict, err
@@ -338,7 +327,8 @@ func (s *FsStore) WriteIf(key, from string, when When) (Wrote, error) {
 	return Written, nil
 }
 
-func (s *FsStore) Delete(key string) error {
+func (s *FsStore) Delete(named ObjectKey) error {
+	key := named.String()
 	path, err := s.path(key)
 	if err != nil {
 		return err
@@ -349,7 +339,8 @@ func (s *FsStore) Delete(key string) error {
 	return nil
 }
 
-func (s *FsStore) List(prefix string) ([]Object, error) {
+func (s *FsStore) List(under Prefix) ([]Object, error) {
+	prefix := under.String()
 	objects := []Object{}
 	err := filepath.WalkDir(s.root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -373,13 +364,17 @@ func (s *FsStore) List(prefix string) ([]Object, error) {
 		if err != nil {
 			return ioAt(path, err)
 		}
-		objects = append(objects, Object{Key: key, Size: uint64(info.Size()), Modified: info.ModTime()})
+		// what is in the directory under a name that is no key is no object
+		// of the store
+		if object, err := ParseObjectKey(key); err == nil {
+			objects = append(objects, Object{Key: object, Size: uint64(info.Size()), Modified: info.ModTime()})
+		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	slices.SortFunc(objects, func(a, b Object) int { return strings.Compare(a.Key, b.Key) })
+	slices.SortFunc(objects, func(a, b Object) int { return strings.Compare(a.Key.String(), b.Key.String()) })
 	return objects, nil
 }
 
@@ -402,7 +397,8 @@ func NewMemoryStore() *MemoryStore { return &MemoryStore{held: map[string]memory
 
 // SetModified sets when the object under key was last written, if there is
 // one.
-func (s *MemoryStore) SetModified(key string, modified time.Time) {
+func (s *MemoryStore) SetModified(named ObjectKey, modified time.Time) {
+	key := named.String()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if object, ok := s.held[key]; ok {
@@ -413,10 +409,8 @@ func (s *MemoryStore) SetModified(key string, modified time.Time) {
 
 func memoryTag(version uint64) Tag { return Tag(strconv.FormatUint(version, 10)) }
 
-func (s *MemoryStore) Read(key string, to io.Writer) (bool, error) {
-	if err := checkKey(key); err != nil {
-		return false, err
-	}
+func (s *MemoryStore) Read(named ObjectKey, to io.Writer) (bool, error) {
+	key := named.String()
 	s.mu.Lock()
 	object, ok := s.held[key]
 	s.mu.Unlock()
@@ -429,10 +423,8 @@ func (s *MemoryStore) Read(key string, to io.Writer) (bool, error) {
 	return true, nil
 }
 
-func (s *MemoryStore) ReadVersioned(key string, known *Tag, to io.Writer) (Got, Tag, error) {
-	if err := checkKey(key); err != nil {
-		return Missing, "", err
-	}
+func (s *MemoryStore) ReadVersioned(named ObjectKey, known *Tag, to io.Writer) (Got, Tag, error) {
+	key := named.String()
 	s.mu.Lock()
 	object, ok := s.held[key]
 	s.mu.Unlock()
@@ -449,10 +441,8 @@ func (s *MemoryStore) ReadVersioned(key string, known *Tag, to io.Writer) (Got, 
 	return Found, tag, nil
 }
 
-func (s *MemoryStore) Size(key string) (Size, error) {
-	if err := checkKey(key); err != nil {
-		return Size{}, err
-	}
+func (s *MemoryStore) Size(named ObjectKey) (Size, error) {
+	key := named.String()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	object, ok := s.held[key]
@@ -469,10 +459,8 @@ func (s *MemoryStore) store(key string, bytes []byte) Tag {
 	return memoryTag(s.writes)
 }
 
-func (s *MemoryStore) Write(key, from string) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
+func (s *MemoryStore) Write(named ObjectKey, from string) error {
+	key := named.String()
 	bytes, err := os.ReadFile(from)
 	if err != nil {
 		return ioAt(from, err)
@@ -483,10 +471,8 @@ func (s *MemoryStore) Write(key, from string) error {
 	return nil
 }
 
-func (s *MemoryStore) WriteIf(key, from string, when When) (Wrote, error) {
-	if err := checkKey(key); err != nil {
-		return Conflict, err
-	}
+func (s *MemoryStore) WriteIf(named ObjectKey, from string, when When) (Wrote, error) {
+	key := named.String()
 	bytes, err := os.ReadFile(from)
 	if err != nil {
 		return Conflict, ioAt(from, err)
@@ -501,26 +487,25 @@ func (s *MemoryStore) WriteIf(key, from string, when When) (Wrote, error) {
 	return Written, nil
 }
 
-func (s *MemoryStore) Delete(key string) error {
-	if err := checkKey(key); err != nil {
-		return err
-	}
+func (s *MemoryStore) Delete(named ObjectKey) error {
+	key := named.String()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.held, key)
 	return nil
 }
 
-func (s *MemoryStore) List(prefix string) ([]Object, error) {
+func (s *MemoryStore) List(under Prefix) ([]Object, error) {
+	prefix := under.String()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	objects := []Object{}
 	for key, object := range s.held {
 		if strings.HasPrefix(key, prefix) {
-			objects = append(objects, Object{Key: key, Size: uint64(len(object.bytes)), Modified: object.modified})
+			objects = append(objects, Object{Key: ObjectKey{key}, Size: uint64(len(object.bytes)), Modified: object.modified})
 		}
 	}
-	slices.SortFunc(objects, func(a, b Object) int { return strings.Compare(a.Key, b.Key) })
+	slices.SortFunc(objects, func(a, b Object) int { return strings.Compare(a.Key.String(), b.Key.String()) })
 	return objects, nil
 }
 
