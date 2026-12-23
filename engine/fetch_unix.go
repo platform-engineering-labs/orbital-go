@@ -189,7 +189,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 		publisher := at.entry.Address.Publisher
 		counted := &counted{Source: source, tree: t, id: id, size: at.found.Size}
 		t.Report(tree.Event{Kind: tree.EventFetching, ID: id, Size: at.found.Size})
-		path, err := repository.New(counted, publisher, at.entry.Address.Name).Fetch(at.found, dir)
+		path, err := repository.New(counted, at.entry.Repository()).Fetch(at.found, dir)
 		if err != nil {
 			return nil, err
 		}

@@ -87,7 +87,7 @@ func (c solveCase) solve() (*solve.Solution, error) {
 				return nil, err
 			}
 			if asked.Job == "remove" {
-				jobs = append(jobs, solve.Remove(name, asked.Dependents))
+				jobs = append(jobs, solve.Remove(name, solve.Dependents(asked.Dependents)))
 			} else {
 				jobs = append(jobs, solve.Update(name))
 			}

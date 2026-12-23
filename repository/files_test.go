@@ -47,7 +47,7 @@ func TestMetadataFiles(t *testing.T) {
 		os.Remove(path)
 		whose, _ := orbital.ParsePackageName("a.example/main")
 		platform, _ := orbital.ParsePlatform("linux-arm64")
-		metadata, err := repository.CreateMetadata(path, whose.Publisher, whose.Name, platform)
+		metadata, err := repository.CreateMetadata(path, repository.RepositoryName{Publisher: whose.Publisher, Name: whose.Name}, platform)
 		if err != nil {
 			t.Fatal(err)
 		}

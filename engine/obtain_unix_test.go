@@ -84,7 +84,7 @@ func newOutside(t testing.TB) *outside {
 
 func (o *outside) repo(publisher string) *repository.Repository {
 	name, _ := orbital.ParseName("main")
-	return repository.New(o.stores[publisher+"/main"], opki.MustParseDomain(publisher), name)
+	return repository.New(o.stores[publisher+"/main"], repository.RepositoryName{Publisher: opki.MustParseDomain(publisher), Name: name})
 }
 
 // signer returns a key that signs for publisher, and the trust that says so.
@@ -548,10 +548,10 @@ func TestAChangeIsProposedAndThenApplied(t *testing.T) {
 	}
 
 	// what another needs is not removed alone, and with it goes first
-	if _, err := engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), false)}); codeOf(err) != "unsolvable" {
+	if _, err := engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), solve.KeepDependents)}); codeOf(err) != "unsolvable" {
 		t.Errorf("%v", err)
 	}
-	both := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), true)}))
+	both := mustGet[*engine.Proposal](t)(engine.Propose(opened, []solve.Job{solve.Remove(nameOf(t, "lib"), solve.RemoveDependents)}))
 	// whether what is removed was asked for is filled in when it begins
 	expect(t, "removal", written(both.Operations()), "-app@1.0.0", "-lib@1.0.0")
 	if len(both.Fetch()) != 0 {
@@ -931,7 +931,7 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, "repos", "a.example", "main")
 	name, _ := orbital.ParseName("main")
-	repo := repository.New(repository.NewFsStore(root), publisher, name)
+	repo := repository.New(repository.NewFsStore(root), repository.RepositoryName{Publisher: publisher, Name: name})
 	if err := repo.Init(); err != nil {
 		t.Fatal(err)
 	}

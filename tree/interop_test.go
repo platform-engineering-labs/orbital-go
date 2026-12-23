@@ -62,7 +62,7 @@ func TestInterop(t *testing.T) {
 		t.Errorf("a key Rust wrote: %v", err)
 	}
 	certificate, key := pair("a-second")
-	_, err = store.Import(certificate, key, true)
+	_, err = store.Import(certificate, key, tree.ReplaceExisting)
 	fatal(err)
 	fatal(store.Close())
 
@@ -88,7 +88,7 @@ func TestInterop(t *testing.T) {
 	fatal(err)
 	for _, name := range []string{"b-signer", "a-signer"} {
 		certificate, key := pair(name)
-		_, err := store.Import(certificate, key, false)
+		_, err := store.Import(certificate, key, tree.KeepExisting)
 		fatal(err)
 	}
 	fatal(store.Close())

@@ -67,7 +67,7 @@ func (s keyStep) run(t *testing.T, store *tree.KeyStore) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		info, err := store.Import(certificate, key, s.Replace)
+		info, err := store.Import(certificate, key, tree.Existing(s.Replace))
 		if err != nil {
 			return "", err
 		}
@@ -196,7 +196,7 @@ func TestAStoredKeyIsNotWrittenOut(t *testing.T) {
 	certificate, _ := opki.ParseCertificatePEM(fixture(t, "a-signer.cert.pem"))
 	pem := fixture(t, "a-signer.key.pem")
 	key, _ := opki.ParsePrivateKeyPEM(pem)
-	if _, err := store.Import(certificate, key, false); err != nil {
+	if _, err := store.Import(certificate, key, tree.KeepExisting); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := store.Get(opki.MustParseDomain("a.example"))

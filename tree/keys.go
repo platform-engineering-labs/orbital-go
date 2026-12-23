@@ -206,14 +206,25 @@ func (s *KeyStore) Close() error {
 	return nil
 }
 
+// Existing is what becomes of a key a publisher has already, when another is
+// kept for it.
+type Existing bool
+
+const (
+	// KeepExisting is that it stays, and the other is refused.
+	KeepExisting Existing = false
+	// ReplaceExisting is that it is replaced.
+	ReplaceExisting Existing = true
+)
+
 // Import keeps a key and its certificate, for the publisher the certificate
-// names. With replace, a key the publisher has is replaced.
+// names. With [ReplaceExisting], a key the publisher has is replaced.
 //
 // It fails with [orbital.CodeInvalidKey] if the certificate is not a
 // signer's, or the key is not the certificate's, and with
 // [orbital.CodeKeyExists] if the publisher has a key, and it is not to be
 // replaced: a publisher has one key in the store.
-func (s *KeyStore) Import(certificate *opki.Certificate, key *opki.PrivateKey, replace bool) (KeyInfo, error) {
+func (s *KeyStore) Import(certificate *opki.Certificate, key *opki.PrivateKey, existing Existing) (KeyInfo, error) {
 	if err := checkKey(certificate, key); err != nil {
 		return KeyInfo{}, err
 	}
@@ -231,7 +242,7 @@ func (s *KeyStore) Import(certificate *opki.Certificate, key *opki.PrivateKey, r
 	if err := tx.QueryRow("SELECT EXISTS (SELECT 1 FROM key WHERE publisher = ?)", publisher).Scan(&held); err != nil {
 		return KeyInfo{}, dbError(err)
 	}
-	if held && !replace {
+	if held && existing == KeepExisting {
 		return KeyInfo{}, errorf(orbital.CodeKeyExists, "there is a key for %s already", publisher)
 	}
 	_, err = tx.Exec("INSERT OR REPLACE INTO key (publisher, certificate, key) VALUES (?, ?, ?)",

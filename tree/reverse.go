@@ -162,7 +162,7 @@ func (s *State) Reversal(id TransactionID) (*Reversal, error) {
 			put.Change, put.Done = ChangeInstall, false
 			reversal.Operations = append(reversal.Operations, put)
 		} else {
-			reversal.Jobs = append(reversal.Jobs, solve.Remove(name, false))
+			reversal.Jobs = append(reversal.Jobs, solve.Remove(name, solve.KeepDependents))
 		}
 		if one.after != nil {
 			left, err := orbital.NewID(name, *one.after)

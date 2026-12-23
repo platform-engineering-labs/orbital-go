@@ -142,7 +142,7 @@ func TestMetadataVectors(t *testing.T) {
 				t.Fatal(err)
 			}
 			path := filepath.Join(t.TempDir(), "metadata.db")
-			metadata, err := repository.CreateMetadata(path, whose.Publisher, whose.Name, platform)
+			metadata, err := repository.CreateMetadata(path, repository.RepositoryName{Publisher: whose.Publisher, Name: whose.Name}, platform)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -230,12 +230,12 @@ func TestMetadataIsNotChangedWhenItIsReadOnly(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "metadata.db")
 	whose, _ := orbital.ParsePackageName("a.example/main")
 	platform, _ := orbital.ParsePlatform("linux-arm64")
-	metadata, err := repository.CreateMetadata(path, whose.Publisher, whose.Name, platform)
+	metadata, err := repository.CreateMetadata(path, repository.RepositoryName{Publisher: whose.Publisher, Name: whose.Name}, platform)
 	if err != nil {
 		t.Fatal(err)
 	}
 	metadata.Close()
-	if _, err := repository.CreateMetadata(path, whose.Publisher, whose.Name, platform); !errors.Is(err, orbital.CodeIO) {
+	if _, err := repository.CreateMetadata(path, repository.RepositoryName{Publisher: whose.Publisher, Name: whose.Name}, platform); !errors.Is(err, orbital.CodeIO) {
 		t.Errorf("made over a file: %v", err)
 	}
 	if _, err := repository.OpenMetadata(filepath.Join(t.TempDir(), "missing")); !errors.Is(err, orbital.CodeIO) {

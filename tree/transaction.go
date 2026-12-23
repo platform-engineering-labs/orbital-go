@@ -207,7 +207,7 @@ func (s *State) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, r
 				kind = "upgrade"
 			}
 			if _, err := tx.Exec("INSERT INTO tx_job (tx, seq, kind, target, dependents) VALUES (?1, ?2, ?3, ?4, ?5)",
-				id.String(), seq, kind, target, job.Kind == solve.JobRemove && job.Dependents); err != nil {
+				id.String(), seq, kind, target, job.Kind == solve.JobRemove && bool(job.Dependents)); err != nil {
 				return stateError(err)
 			}
 		}
@@ -337,7 +337,7 @@ func (s *State) Transaction(id TransactionID) (*Transaction, error) {
 				return nil, bad("%v", err)
 			}
 			if kind == "remove" {
-				job = solve.Remove(name, dependents)
+				job = solve.Remove(name, solve.Dependents(dependents))
 			} else {
 				job = solve.Update(name)
 			}

@@ -209,7 +209,7 @@ func TestWhereThingsAreInACache(t *testing.T) {
 	}
 	name, _ := orbital.ParseName("main")
 	want = filepath.Join(cache, "metadata", "a.example", "main", "linux-arm64.db")
-	if got := opened.MetadataPath(header.Publisher, name, config.Platform); got != want {
+	if got := opened.MetadataPath(repository.RepositoryName{Publisher: header.Publisher, Name: name}, config.Platform); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }

@@ -57,7 +57,7 @@ func newOutside(t testing.TB) *outside {
 
 func (o *outside) repo(publisher string) *repository.Repository {
 	name, _ := orbital.ParseName("main")
-	return repository.New(o.stores[publisher+"/main"], opki.MustParseDomain(publisher), name)
+	return repository.New(o.stores[publisher+"/main"], repository.RepositoryName{Publisher: opki.MustParseDomain(publisher), Name: name})
 }
 
 // publisher adds a publisher, with a repository main that has nothing in it.
@@ -207,7 +207,7 @@ func keptIn(t *testing.T, opened *tree.Tree, publisher, on string) []string {
 	name, _ := orbital.ParseName("main")
 	platform := mustGet[orbital.Platform](t)(orbital.ParsePlatform(on))
 	metadata := mustGet[*repository.Metadata](t)(repository.OpenMetadataReadOnly(
-		opened.MetadataPath(opki.MustParseDomain(publisher), name, platform)))
+		opened.MetadataPath(repository.RepositoryName{Publisher: opki.MustParseDomain(publisher), Name: name}, platform)))
 	defer metadata.Close()
 	stable := mustGet[repository.Channel](t)(repository.ParseChannel("stable"))
 	names := []string{}

@@ -1072,7 +1072,7 @@ func (a asked) Repair(_ []orbital.Platform) ([]repository.Changed, error) {
 	a.note("repair")
 	return nil, nil
 }
-func (a asked) GC(platform orbital.Platform, _ time.Time) ([]string, error) {
+func (a asked) GC(platform orbital.Platform, _ time.Time) ([]repository.ObjectKey, error) {
 	a.note("gc %s", platform)
 	return nil, nil
 }

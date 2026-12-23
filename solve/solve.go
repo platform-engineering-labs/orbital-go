@@ -221,19 +221,30 @@ type Job struct {
 	Requirement orbital.Requirement
 	// Name is what to remove or update.
 	Name orbital.PackageName
-	// Dependents, for JobRemove, takes what needs the package too. Without
-	// it, removing a package that another needs has no solution.
-	Dependents bool
+	// Dependents, for JobRemove, is whether what needs the package is taken
+	// too.
+	Dependents Dependents
 }
+
+// Dependents is whether removing a package takes what needs it too.
+type Dependents bool
+
+const (
+	// KeepDependents is that what needs it stays, so a package that
+	// something needs is not removed: that has no solution.
+	KeepDependents Dependents = false
+	// RemoveDependents is that what needs it is removed with it.
+	RemoveDependents Dependents = true
+)
 
 // Install asks for a package that meets the requirement.
 func Install(requirement orbital.Requirement) Job {
 	return Job{Kind: JobInstall, Requirement: requirement}
 }
 
-// Remove asks that no version of name be installed, and with dependents,
-// nothing that needs it either.
-func Remove(name orbital.PackageName, dependents bool) Job {
+// Remove asks that no version of name be installed, and with
+// [RemoveDependents], nothing that needs it either.
+func Remove(name orbital.PackageName, dependents Dependents) Job {
 	return Job{Kind: JobRemove, Name: name, Dependents: dependents}
 }
 
@@ -777,7 +788,7 @@ func removals(held map[orbital.PackageName]*Installed, heldNames []orbital.Packa
 			if _, already := removed[job.Name]; !already {
 				removed[job.Name] = place
 			}
-			if !job.Dependents {
+			if job.Dependents == KeepDependents {
 				continue
 			}
 			// Whatever has a requirement that only what is removed meets

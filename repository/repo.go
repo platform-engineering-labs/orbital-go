@@ -111,7 +111,7 @@ type Changed struct {
 type Check struct {
 	// Unlisted is the keys of the archives that the metadata does not list,
 	// in order.
-	Unlisted []string
+	Unlisted []ObjectKey
 	// Missing is the packages the metadata lists that have no archive, or
 	// one of another size, in order.
 	Missing []orbital.ID
@@ -129,7 +129,8 @@ type Repository struct {
 // New returns the repository publisher/name in a store, whose root is the
 // repository's. A store that is only a [Source] gives a repository that is
 // only read.
-func New(source Source, publisher opki.Domain, name orbital.Name) *Repository {
+func New(source Source, named RepositoryName) *Repository {
+	publisher, name := named.Publisher, named.Name
 	store, _ := source.(Store)
 	return &Repository{source: source, store: store, publisher: publisher, name: name}
 }
@@ -139,6 +140,11 @@ func (r *Repository) Publisher() opki.Domain { return r.publisher }
 
 // Name returns the repository's name, without its publisher.
 func (r *Repository) Name() orbital.Name { return r.name }
+
+// Repository returns which repository it is.
+func (r *Repository) Repository() RepositoryName {
+	return RepositoryName{Publisher: r.publisher, Name: r.name}
+}
 
 func (r *Repository) String() string { return r.publisher.String() + "/" + r.name.String() }
 
@@ -733,7 +739,7 @@ func (r *Repository) draft(platform orbital.Platform, make bool) (made *draft, e
 	case !make:
 		return nil, nil
 	default:
-		if metadata, err = CreateMetadata(path, r.publisher, r.name, platform); err != nil {
+		if metadata, err = CreateMetadata(path, r.Repository(), platform); err != nil {
 			return nil, err
 		}
 	}
@@ -1164,7 +1170,7 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 	if err != nil {
 		return nil, err
 	}
-	check := &Check{Unlisted: []string{}, Missing: []orbital.ID{}}
+	check := &Check{Unlisted: []ObjectKey{}, Missing: []orbital.ID{}}
 	for _, object := range objects {
 		entry, found := listed[object.Key]
 		delete(listed, object.Key)
@@ -1172,7 +1178,7 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 		case found && entry.size != object.Size:
 			check.Missing = append(check.Missing, entry.id)
 		case !found && object.Key.IsArchive():
-			check.Unlisted = append(check.Unlisted, object.Key.String())
+			check.Unlisted = append(check.Unlisted, object.Key)
 		}
 	}
 	for _, entry := range listed {
@@ -1188,7 +1194,7 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 // An archive is written before the metadata that lists it, so one that is
 // not listed may be a publisher's that has not finished: before is to be
 // long enough ago that none is.
-func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, error) {
+func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]ObjectKey, error) {
 	store, err := r.writable()
 	if err != nil {
 		return nil, err
@@ -1215,7 +1221,7 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 	if err != nil {
 		return nil, err
 	}
-	deleted := []string{}
+	deleted := []ObjectKey{}
 	for _, object := range objects {
 		if !object.Key.IsArchive() || listed[object.Key] || !object.Modified.Before(before) {
 			continue
@@ -1233,7 +1239,7 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 			if err := store.Delete(object.Key); err != nil {
 				return nil, err
 			}
-			deleted = append(deleted, object.Key.String())
+			deleted = append(deleted, object.Key)
 		}
 	}
 	return deleted, nil
@@ -1267,7 +1273,7 @@ type Operations interface {
 	// Repair: see [Repository.Repair].
 	Repair(platforms []orbital.Platform) ([]Changed, error)
 	// GC: see [Repository.GC].
-	GC(platform orbital.Platform, before time.Time) ([]string, error)
+	GC(platform orbital.Platform, before time.Time) ([]ObjectKey, error)
 }
 
 var _ Operations = (*Repository)(nil)

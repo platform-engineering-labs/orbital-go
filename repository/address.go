@@ -222,7 +222,8 @@ func ParseNamed(text string) (Named, error) {
 // and with [orbital.CodeInvalidRepository] if the record's URI is not where
 // a repository can be, or does not end in the publisher and the name: a
 // publisher's records say where its own repositories are, and no others.
-func Find(publisher opki.Domain, name orbital.Name, records []opki.Repo) (Address, error) {
+func Find(named RepositoryName, records []opki.Repo) (Address, error) {
+	publisher, name := named.Publisher, named.Name
 	for _, record := range records {
 		if record.Name != name.String() {
 			continue

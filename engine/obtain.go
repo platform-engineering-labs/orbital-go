@@ -235,7 +235,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 			continue
 		}
 		for _, platform := range accepts {
-			listed, err := listedIn(t.MetadataPath(publisher, entry.Address.Name, platform), id)
+			listed, err := listedIn(t.MetadataPath(entry.Repository(), platform), id)
 			if err != nil {
 				return nil, err
 			}
@@ -250,7 +250,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 			}
 			counted := &counted{Source: source, tree: t, id: id, size: listed.Size}
 			t.Report(tree.Event{Kind: tree.EventFetching, ID: id, Size: listed.Size})
-			path, err := repository.New(counted, publisher, entry.Address.Name).Fetch(*listed, dir)
+			path, err := repository.New(counted, entry.Repository()).Fetch(*listed, dir)
 			if err != nil {
 				return nil, err
 			}

@@ -102,7 +102,7 @@ func (a *Applied) IsNoop() bool { return a.Transaction == nil && len(a.Marked) =
 // order of the platforms the tree takes, and gives each to use.
 func copies(t *tree.Tree, entry tree.TrustEntry, use func(*repository.Metadata) (bool, error)) error {
 	for _, platform := range t.Config().Platform.Accepts() {
-		kept := t.MetadataPath(entry.Address.Publisher, entry.Address.Name, platform)
+		kept := t.MetadataPath(entry.Repository(), platform)
 		if !isFile(kept) {
 			continue
 		}

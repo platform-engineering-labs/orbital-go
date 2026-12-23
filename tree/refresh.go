@@ -61,7 +61,7 @@ func Operations(backends Backends, entry TrustEntry) (repository.Operations, err
 	if err != nil {
 		return nil, err
 	}
-	return repository.New(store, entry.Address.Publisher, entry.Address.Name), nil
+	return repository.New(store, entry.Repository()), nil
 }
 
 // Fetcher is what fetches a file that is in no repository, by where it is.
@@ -288,15 +288,14 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 // with them the trust they were verified against.
 func (t *Tree) refreshOne(state *State, remote Remote, entry TrustEntry, trust *opki.DomainTrust,
 	policy opki.VerifyPolicy) ([]PlatformRefreshed, *opki.DomainTrust, error) {
-	publisher, name := entry.Address.Publisher, entry.Address.Name
 	source, err := remote.Source(entry)
 	if err != nil {
 		return nil, trust, err
 	}
-	repo := repository.New(source, publisher, name)
+	repo := repository.New(source, entry.Repository())
 	var platforms []PlatformRefreshed
 	for _, platform := range t.config.Platform.Accepts() {
-		kept := t.MetadataPath(publisher, name, platform)
+		kept := t.MetadataPath(entry.Repository(), platform)
 		refreshed, err := repo.RefreshCovering(platform, kept, trust, policy, func(signers []opki.KeyID) (*opki.DomainTrust, error) {
 			more, err := t.cover(state, remote, trust, signers)
 			if more != nil {

@@ -241,7 +241,7 @@ func TestARepositoryInABucket(t *testing.T) {
 	fatal(os.WriteFile(built, signed.Bytes(), 0o644))
 
 	name, _ := orbital.ParseName("main")
-	repo := repository.New(store, domain, name)
+	repo := repository.New(store, repository.RepositoryName{Publisher: domain, Name: name})
 	stable := []repository.Channel{"stable"}
 	if found, _ := repo.Exists(); found {
 		t.Fatal("a repository where none was made")

@@ -123,15 +123,16 @@ func ResolveInstalled(t *tree.Tree, request orbital.Reference, chooser Chooser) 
 	return settle(request, found, chooser, errorf(orbital.CodeNotInstalled, "%s is not installed", request))
 }
 
-// Dependents is whether removing a package takes what needs it too.
-type Dependents bool
+// Dependents is whether removing a package takes what needs it too: see
+// [solve.Dependents].
+type Dependents = solve.Dependents
 
 const (
 	// KeepDependents is that what needs it stays, so a package that
 	// something needs is not removed: that has no solution.
-	KeepDependents Dependents = false
+	KeepDependents = solve.KeepDependents
 	// RemoveDependents is that what needs it is removed with it.
-	RemoveDependents Dependents = true
+	RemoveDependents = solve.RemoveDependents
 )
 
 // InstallJobs returns the jobs that install what requests ask for, in order.
@@ -165,7 +166,7 @@ func RemoveJobs(t *tree.Tree, names []orbital.Reference, dependents Dependents, 
 		if err != nil {
 			return nil, err
 		}
-		jobs = append(jobs, solve.Remove(name, bool(dependents)))
+		jobs = append(jobs, solve.Remove(name, dependents))
 	}
 	return jobs, nil
 }

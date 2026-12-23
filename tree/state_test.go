@@ -126,9 +126,9 @@ func jobOf(t *testing.T, text string) solve.Job {
 		}
 		return solve.Install(requirement)
 	case "remove":
-		return solve.Remove(name(), false)
+		return solve.Remove(name(), solve.KeepDependents)
 	case "remove-with-dependents":
-		return solve.Remove(name(), true)
+		return solve.Remove(name(), solve.RemoveDependents)
 	case "update":
 		return solve.Update(name())
 	case "upgrade":

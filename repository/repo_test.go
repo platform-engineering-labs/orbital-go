@@ -127,7 +127,7 @@ func newWorld(t testing.TB) *world {
 
 func repositoryIn(source repository.Source) *repository.Repository {
 	name, _ := orbital.ParseName("main")
-	return repository.New(source, opki.MustParseDomain("a.example"), name)
+	return repository.New(source, repository.RepositoryName{Publisher: opki.MustParseDomain("a.example"), Name: name})
 }
 
 func (w *world) repo() *repository.Repository { return repositoryIn(w.store) }
@@ -189,6 +189,15 @@ func (w *world) read(on string, from ...repository.Channel) []string {
 		listed = append(listed, fmt.Sprintf("%s@%s %s", entry.Header.Name, version, strings.Join(strings_(entry.Channels), ",")))
 	}
 	return listed
+}
+
+// keyTexts is keys as they are written.
+func keyTexts(keys []repository.ObjectKey) []string {
+	texts := []string{}
+	for _, key := range keys {
+		texts = append(texts, key.String())
+	}
+	return texts
 }
 
 func equal(t testing.TB, what string, got, want []string) {
@@ -299,7 +308,7 @@ func TestABuildThatIsPublishedAgainWhileItIsRemovedKeepsItsArchive(t *testing.T)
 	equal(t, "read", w.read("linux-arm64", "dev"), []string{"app@1.0.0 dev"})
 	check := must[*repository.Check](t)(w.repo().Check(linux))
 	equal(t, "missing", strings_(check.Missing), []string{})
-	equal(t, "unlisted", check.Unlisted, []string{})
+	equal(t, "unlisted", keyTexts(check.Unlisted), []string{})
 	w.sweep()
 	check = must[*repository.Check](t)(w.repo().Check(linux))
 	equal(t, "missing", strings_(check.Missing), []string{})
@@ -407,7 +416,7 @@ func TestWhatCannotBePublishedChangesNothing(t *testing.T) {
 	_, err = w.repo().Publish([]string{signed}, nil, 0)
 	equal(t, "no channel", []string{code(err)}, []string{"invalid-channel"})
 	name, _ := orbital.ParseName("main")
-	other := repository.New(w.store, opki.MustParseDomain("b.example"), name)
+	other := repository.New(w.store, repository.RepositoryName{Publisher: opki.MustParseDomain("b.example"), Name: name})
 	_, err = other.Publish([]string{signed}, stable, 0)
 	equal(t, "another publisher's repository", []string{code(err)}, []string{"invalid-metadata"})
 	// a package under the id of another, which the second archive is
@@ -542,11 +551,11 @@ func TestCheckRepairAndGC(t *testing.T) {
 	w.store.Write(k(key("tool@1.0.0")), short)
 
 	check := must[*repository.Check](t)(repo.Check(linux))
-	equal(t, "unlisted", check.Unlisted, []string{key("old@1.0.0"), key("stray@1.0.0")})
+	equal(t, "unlisted", keyTexts(check.Unlisted), []string{key("old@1.0.0"), key("stray@1.0.0")})
 	equal(t, "missing", strings_(check.Missing), []string{idText("lib", "1.0.0"), idText("tool", "1.0.0")})
 
 	// gc deletes what is not listed and is old
-	deleted := must[[]string](t)(repo.GC(linux, time.Now().Add(-24*time.Hour)))
+	deleted := keyTexts(must[[]repository.ObjectKey](t)(repo.GC(linux, time.Now().Add(-24*time.Hour))))
 	equal(t, "deleted", deleted, []string{key("old@1.0.0")})
 	// repair takes out what has no archive, and goes one way
 	repaired := must[[]repository.Changed](t)(repo.Repair(nil))
@@ -554,7 +563,7 @@ func TestCheckRepairAndGC(t *testing.T) {
 	equal(t, "read", w.read("linux-arm64", "stable"), []string{"app@1.0.0 stable"})
 	check = must[*repository.Check](t)(repo.Check(linux))
 	// what is not listed is left for gc, as the archive that was cut off is
-	equal(t, "unlisted", check.Unlisted, []string{key("stray@1.0.0"), key("tool@1.0.0")})
+	equal(t, "unlisted", keyTexts(check.Unlisted), []string{key("stray@1.0.0"), key("tool@1.0.0")})
 	equal(t, "missing", strings_(check.Missing), []string{})
 	// what was taken out was not yanked, and is published again
 	w.publish("linux-arm64", 0, dev, "lib@1.0.0")

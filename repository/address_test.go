@@ -72,7 +72,7 @@ func (c addressCase) run() (addressOutcome, error) {
 		for _, record := range c.Records {
 			records = append(records, opki.Repo{Name: record.Name, URI: record.URI})
 		}
-		address, err := repository.Find(wanted.Publisher, wanted.Name, records)
+		address, err := repository.Find(repository.RepositoryName{Publisher: wanted.Publisher, Name: wanted.Name}, records)
 		if err != nil {
 			return addressOutcome{}, err
 		}

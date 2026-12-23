@@ -66,7 +66,7 @@ func fresh(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry, of []orbital
 		return nil, trust, err
 	}
 	publisher, name := entry.Address.Publisher, entry.Address.Name
-	opened := repository.New(source, publisher, name)
+	opened := repository.New(source, entry.Repository())
 	var copies []copied
 	for _, platform := range of {
 		kept := filepath.Join(dir, publisher.String()+"-"+name.String()+"-"+platform.String()+".db")
@@ -201,11 +201,11 @@ func (r *TrustedRepository) published() (repository.Operations, error) {
 // trust and reading the repository do.
 func (r *TrustedRepository) Contents(view View) ([]Listed, error) {
 	t, entry := r.tree, r.entry
-	publisher, name := entry.Address.Publisher, entry.Address.Name
+	publisher := entry.Address.Publisher
 	listed := []Listed{}
 	if view == Subscribed {
 		for _, platform := range t.Config().Platform.Accepts() {
-			kept := t.MetadataPath(publisher, name, platform)
+			kept := t.MetadataPath(entry.Repository(), platform)
 			if !isFile(kept) {
 				continue
 			}
@@ -353,7 +353,7 @@ func (r *TrustedRepository) Repair() ([]repository.Changed, error) {
 
 // GC deletes the archives of a platform that nothing lists and that were
 // last written before before: see [repository.Repository.GC].
-func (r *TrustedRepository) GC(platform orbital.Platform, before time.Time) ([]string, error) {
+func (r *TrustedRepository) GC(platform orbital.Platform, before time.Time) ([]repository.ObjectKey, error) {
 	opened, err := r.published()
 	if err != nil {
 		return nil, err

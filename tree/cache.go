@@ -8,6 +8,7 @@ import (
 	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/archive"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 )
 
 // A tree's cache: the copies of its repositories' metadata, and the archives
@@ -88,8 +89,8 @@ func sweep(dir, within string, kept map[string]bool, cleaned *Cleaned) (bool, er
 // MetadataPath returns where the copy of a repository's metadata for
 // platform is kept. Which version it is, is kept beside it: see
 // [repository.Repository.Refresh].
-func (t *Tree) MetadataPath(publisher opki.Domain, repository orbital.Name, platform orbital.Platform) string {
-	return filepath.Join(t.CacheDir(), filepath.FromSlash(metadataKey(publisher, repository, platform)))
+func (t *Tree) MetadataPath(named repository.RepositoryName, platform orbital.Platform) string {
+	return filepath.Join(t.CacheDir(), filepath.FromSlash(metadataKey(named.Publisher, named.Name, platform)))
 }
 
 // ArchiveDir returns the directory the archives of a publisher's packages

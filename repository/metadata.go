@@ -122,7 +122,8 @@ func ioAt(path string, err error) error {
 // CreateMetadata makes the metadata of platform for the repository
 // publisher/name, with no packages, in a new file at path. It fails with
 // [orbital.CodeIO] if there is a file at path already.
-func CreateMetadata(path string, publisher opki.Domain, name orbital.Name, platform orbital.Platform) (*Metadata, error) {
+func CreateMetadata(path string, named RepositoryName, platform orbital.Platform) (*Metadata, error) {
+	publisher, name := named.Publisher, named.Name
 	if _, err := os.Lstat(path); err == nil {
 		return nil, ioAt(path, os.ErrExist)
 	}

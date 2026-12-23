@@ -306,9 +306,22 @@ func (s *State) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
 type RepositoryChange struct {
 	// Repository is which repository.
 	Repository repository.RepositoryName
-	// Done is "added", "changed" or "removed".
-	Done string
+	// Done is what was done to it.
+	Done TrustChange
 }
+
+// TrustChange is what making the trust list be what was said did to a
+// repository.
+type TrustChange string
+
+const (
+	// TrustAdded is that it was not in the list, and is.
+	TrustAdded TrustChange = "added"
+	// TrustChanged is that it was in the list, and its entry is another.
+	TrustChanged TrustChange = "changed"
+	// TrustRemoved is that it was in the list, and is not.
+	TrustRemoved TrustChange = "removed"
+)
 
 // SetRepositories makes the trust list be entries, whole or not at all: what
 // is missing is added, what differs is changed, and what is not among them
@@ -353,7 +366,7 @@ func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error
 				entry.Address.Publisher.String(), entry.Address.Name.String()); err != nil {
 				return stateError(err)
 			}
-			done = append(done, RepositoryChange{entry.Repository(), "removed"})
+			done = append(done, RepositoryChange{entry.Repository(), TrustRemoved})
 		}
 		for name, entry := range wanted {
 			before, there := was[name]
@@ -361,9 +374,9 @@ func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error
 			case there && reflect.DeepEqual(before, entry):
 				continue
 			case there:
-				done = append(done, RepositoryChange{name, "changed"})
+				done = append(done, RepositoryChange{name, TrustChanged})
 			default:
-				done = append(done, RepositoryChange{name, "added"})
+				done = append(done, RepositoryChange{name, TrustAdded})
 			}
 			if err := writeEntry(tx, entry); err != nil {
 				return err
@@ -377,7 +390,7 @@ func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error
 		return nil, err
 	}
 	slices.SortFunc(done, func(a, b RepositoryChange) int {
-		return strings.Compare(a.Repository.String()+a.Done, b.Repository.String()+b.Done)
+		return strings.Compare(a.Repository.String()+string(a.Done), b.Repository.String()+string(b.Done))
 	})
 	return done, nil
 }
