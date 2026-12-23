@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/engine"
 	"github.com/platform-engineering-labs/orbital-go/repository"
@@ -634,4 +635,183 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	if err := reader.Destroy(); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)
 	}
+}
+
+func TestATreeThatMayNotBeDestroyedIsNotForgotten(t *testing.T) {
+	root, second := filepath.Join(t.TempDir(), "tree"), filepath.Join(t.TempDir(), "second")
+	kept := filepath.Join(t.TempDir(), "registry")
+	remote := publisherOnly(t)
+	open := func(root string) engine.Open {
+		return engine.Open{Which: engine.At(root), Remote: remote, Registry: kept}
+	}
+	mustGet[*engine.Orbital](t)(open(root).Init(linuxTree(t))).Close()
+	mustGet[*engine.Orbital](t)(open(second).Init(linuxTree(t))).Close()
+	registry := mustGet[*tree.Registry](t)(tree.OpenOrCreateRegistry(kept))
+	defer registry.Close()
+	for name, path := range map[string]string{"mine": root, "other": second} {
+		if err := registry.Add(mustGet[orbital.Name](t)(orbital.ParseName(name)), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := registry.Switch(mustGet[orbital.Name](t)(orbital.ParseName("other"))); err != nil {
+		t.Fatal(err)
+	}
+
+	// opened to read, neither the one that is current nor the one that is
+	// not is destroyed, and the registry is as it was
+	for _, which := range []string{root, second} {
+		for _, everything := range []bool{false, true} {
+			reader := mustGet[*engine.Orbital](t)(open(which).Open(t.Context()))
+			destroy := reader.Destroy
+			if everything {
+				destroy = reader.Nuke
+			}
+			if err := destroy(); codeOf(err) != "read-only" {
+				t.Errorf("%v", err)
+			}
+			reader.Close()
+			current := mustGet[*tree.Registered](t)(registry.Current())
+			listed := mustGet[[]tree.Listed](t)(registry.List())
+			if !open(which).Ready() || len(listed) != 2 || current == nil || current.Name.String() != "other" {
+				t.Errorf("%v %v", listed, current)
+			}
+		}
+	}
+}
+
+func TestATrustListThatIsRefusedChangesNothing(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	remote := publisherOnly(t)
+	remote.publisher("b.example")
+	open := engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
+	making := open
+	making.Repositories = []tree.TrustEntry{entryOf(t, "a.example")}
+	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	mustGet[[]tree.Refreshed](t)(made.Refresh())
+	publisher := opki.MustParseDomain("a.example")
+	snapshot := func(opened *engine.Orbital) bool {
+		t.Helper()
+		return mustGet[*tree.Snapshot](t)(opened.Tree().Snapshot(publisher, refreshNow)) != nil
+	}
+	if !snapshot(made) {
+		t.Fatal("there is no snapshot to lose")
+	}
+	made.Close()
+
+	// another in its place, which is no entry: it has no channel. One that
+	// is good beside it changes nothing either, and nor does a repository
+	// that is said twice.
+	bad := entryOf(t, "b.example")
+	bad.Channels = nil
+	for code, declared := range map[string][]tree.TrustEntry{
+		"invalid-channel":    {entryOf(t, "b.example"), bad},
+		"invalid-repository": {entryOf(t, "b.example"), entryOf(t, "b.example")},
+	} {
+		declaring := open
+		declaring.Writable, declaring.Declared, declaring.Repositories = true, true, declared
+		if _, err := declaring.Open(t.Context()); codeOf(err) != code {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+	alone := open
+	alone.Writable, alone.Declared, alone.Repositories = true, true, []tree.TrustEntry{bad}
+	if _, err := alone.Open(t.Context()); codeOf(err) != "invalid-channel" {
+		t.Errorf("%v", err)
+	}
+
+	// the list is as it was, and so is the snapshot of its publisher
+	reader := mustGet[*engine.Orbital](t)(open.Open(t.Context()))
+	defer reader.Close()
+	expect(t, "listed", listedIn(t, reader), "a.example/main")
+	if !snapshot(reader) {
+		t.Error("the snapshot is gone")
+	}
+}
+
+func TestATreefileThatAProgramMadeIsLookedAtBeforeItIsUsed(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "tree")
+	remote := publisherOnly(t)
+	open := engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
+	good := treefileOf(t, "", "app")
+	opened := mustGet[*engine.Orbital](t)(open.WithTreefile(t.Context(), good))
+	mustGet[*tree.TransactionID](t)(opened.ApplyTreefile(good))
+	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
+
+	// one that lists a package without its publisher: it is not left out,
+	// which would remove what is installed
+	made := *good
+	made.Packages = []orbital.Request{requestOf(t, "app")}
+	if err := made.Validate(); codeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	if _, err := made.Requirements(); codeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	if _, err := opened.ProposeTreefile(&made); codeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	if _, err := opened.ApplyTreefile(&made); codeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	opened.Close()
+	if _, err := open.WithTreefile(t.Context(), &made); codeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+
+	// and one whose repositories are not ones: the tree's are as they were
+	made = *good
+	made.Repositories = []tree.TrustEntry{good.Repositories[0]}
+	made.Repositories[0].Channels = nil
+	if _, err := open.WithTreefile(t.Context(), &made); codeOf(err) != "invalid-channel" {
+		t.Errorf("%v", err)
+	}
+	made = *good
+	made.Repositories = []tree.TrustEntry{good.Repositories[0], good.Repositories[0]}
+	if _, err := open.WithTreefile(t.Context(), &made); codeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	reader := mustGet[*engine.Orbital](t)(open.Open(t.Context()))
+	defer reader.Close()
+	expect(t, "listed", listedIn(t, reader), "a.example/main")
+	expect(t, "installed", installedOf(t, reader.Tree()), "app@1.0.0!", "lib@1.0.0")
+}
+
+func TestTwoPackagesAreNotFetchedToOneFile(t *testing.T) {
+	remote := publisherOnly(t)
+	remote.publisher("b.example")
+	remote.publish("b.example", "tool@1.0.0", "all-all")
+	making := engine.Open{
+		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		Repositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example")},
+		Clock:        func() time.Time { return refreshNow },
+	}
+	opened := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
+	defer opened.Close()
+
+	// a tool of each publisher, of one version, built at one time, for one
+	// platform: their archives have one name
+	to := filepath.Join(t.TempDir(), "fetched")
+	ours, theirs := requestOf(t, "a.example/tool"), requestOf(t, "b.example/tool")
+	if _, err := opened.Fetch(to, nil, ours, theirs); codeOf(err) != "invalid-request" {
+		t.Errorf("%v", err)
+	}
+	// nothing was written
+	if _, err := os.Stat(to); !os.IsNotExist(err) {
+		t.Errorf("%v", err)
+	}
+
+	// one, and then the other where the first is: it is not written over
+	got := mustGet[[]string](t)(opened.Fetch(to, nil, ours))
+	first := mustGet[[]byte](t)(os.ReadFile(got[0]))
+	if _, err := opened.Fetch(to, nil, theirs); codeOf(err) != "invalid-request" {
+		t.Errorf("%v", err)
+	}
+	if !bytes.Equal(mustGet[[]byte](t)(os.ReadFile(got[0])), first) {
+		t.Error("the archive that was there was written over")
+	}
+	// the same again is the same file, and to another directory is well
+	if again := mustGet[[]string](t)(opened.Fetch(to, nil, ours)); !slices.Equal(again, got) {
+		t.Errorf("%v", again)
+	}
+	mustGet[[]string](t)(opened.Fetch(filepath.Join(t.TempDir(), "other"), nil, theirs))
 }

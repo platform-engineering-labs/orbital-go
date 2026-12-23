@@ -112,7 +112,13 @@ type Published struct {
 // Changed is what a change did to one platform of a repository.
 type Changed struct {
 	Platform orbital.Platform
-	// Removed is the packages that were removed, in order.
+	// Changed is whether the platform's metadata was changed. It may be
+	// with nothing removed: a package that is taken from one channel and is
+	// still in another stays.
+	Changed bool
+	// Removed is the packages that were removed from the metadata, in
+	// order. Their archives are deleted later, but for one that was yanked:
+	// see [Repository.GC].
 	Removed []orbital.ID
 }
 
@@ -616,14 +622,21 @@ func (r *Repository) Init() error {
 	if err != nil {
 		return err
 	}
+	there, err := r.Exists()
+	if err != nil {
+		return err
+	}
+	if there {
+		return errorf(orbital.CodeRepositoryExists, "there is a repository %s/%s already", r.publisher, r.name)
+	}
 	objects, err := store.List("")
 	if err != nil {
 		return err
 	}
-	for _, object := range objects {
-		if err := store.Delete(object.Key); err != nil {
-			return err
-		}
+	if len(objects) > 0 {
+		return errorf(orbital.CodeInvalidRepository,
+			"the store that %s/%s is to be made in has %s in it, and is no repository: one is made in a store that has nothing in it",
+			r.publisher, r.name, objects[0].Key)
 	}
 	empty, err := os.CreateTemp("", "orbital-*")
 	if err != nil {
@@ -632,6 +645,47 @@ func (r *Repository) Init() error {
 	empty.Close()
 	defer os.Remove(empty.Name())
 	return store.Write(Marker, empty.Name())
+}
+
+// Reset empties the repository that is in the store: everything in it is
+// deleted, for every platform, and it is a repository with nothing in it.
+// What was yanked may be published again.
+//
+// It fails with [orbital.CodeNoSuchRepository] if the store has no
+// repository: what is in a store that is not one is never deleted.
+func (r *Repository) Reset() error {
+	store, err := r.writable()
+	if err != nil {
+		return err
+	}
+	if err := r.require(); err != nil {
+		return err
+	}
+	objects, err := store.List("")
+	if err != nil {
+		return err
+	}
+	for _, object := range objects {
+		if object.Key == Marker {
+			continue
+		}
+		if err := store.Delete(object.Key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Grace is how long an archive that no metadata lists is left before it is
+// deleted: long enough that whoever is publishing it has finished.
+const Grace = 24 * time.Hour
+
+// sweep deletes what a change left behind for a platform: the archives its
+// metadata does not list that are older than [Grace]. A failure to do so is
+// no failure of the change: what is not listed harms no reader, and is
+// deleted the next time.
+func (r *Repository) sweep(platform orbital.Platform) {
+	_, _ = r.GC(platform, time.Now().Add(-Grace))
 }
 
 // draft is a copy of a platform's metadata that is being changed.
@@ -836,18 +890,21 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 				had = append(had, pkg.id)
 			}
 		}
-		removed, err := draft.metadata.Prune(prune)
+		pruned, err := draft.metadata.Prune(prune)
 		if err != nil {
 			draft.discard()
 			return nil, err
 		}
+		removed := pruned.Removed
 		for _, pkg := range packages {
 			if hasID(removed, pkg.id) {
 				continue
 			}
 			key := packageKey(pkg.id, platform)
+			// one that was listed is not about to be deleted: any other is
+			// written again, which makes it new
 			size, found, err := r.store.Size(key)
-			if err == nil && (!found || size != pkg.size) {
+			if err == nil && !(hasID(had, pkg.id) && found && size == pkg.size) {
 				err = r.store.Write(key, pkg.path)
 			}
 			if err != nil {
@@ -862,9 +919,7 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 		if !written {
 			continue
 		}
-		if err := r.deleteArchives(platform, removed); err != nil {
-			return nil, err
-		}
+		r.sweep(platform)
 		kept := func(ids []orbital.ID) []orbital.ID {
 			out := []orbital.ID{}
 			for _, id := range ids {
@@ -886,7 +941,7 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 // change says whether it changed anything, and what it removed. For a change
 // that is about one package, about, a platform that does not have it is
 // passed over when no platform is named, and at least one must have it.
-func (r *Repository) each(platforms []orbital.Platform, about *orbital.ID, change func(orbital.Platform, *Metadata) (bool, []orbital.ID, error)) ([]Changed, error) {
+func (r *Repository) each(platforms []orbital.Platform, about *orbital.ID, deleteNow bool, change func(orbital.Platform, *Metadata) (bool, []orbital.ID, error)) ([]Changed, error) {
 	if _, err := r.writable(); err != nil {
 		return nil, err
 	}
@@ -930,10 +985,16 @@ platforms:
 					continue
 				}
 			}
-			if err := r.deleteArchives(platform, removed); err != nil {
-				return nil, err
+			// the archives of what is removed are deleted now only for
+			// what cannot be published again
+			if deleteNow {
+				if err := r.deleteArchives(platform, removed); err != nil {
+					return nil, err
+				}
+			} else {
+				r.sweep(platform)
 			}
-			changed = append(changed, Changed{Platform: platform, Removed: removed})
+			changed = append(changed, Changed{Platform: platform, Changed: wrote, Removed: removed})
 			continue platforms
 		}
 		return nil, r.busy(platform)
@@ -951,7 +1012,7 @@ platforms:
 // It fails with [orbital.CodeNoSuchPackage] if a platform that is named does
 // not have the package, or none has it.
 func (r *Repository) AddToChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error) {
-	return r.each(platforms, &id, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+	return r.each(platforms, &id, false, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
 		added, err := metadata.AddToChannel(id, channel)
 		return added, []orbital.ID{}, err
 	})
@@ -961,7 +1022,7 @@ func (r *Repository) AddToChannel(id orbital.ID, channel Channel, platforms []or
 // puts it in one. A package taken from its last channel is removed, and its
 // archive deleted.
 func (r *Repository) RemoveFromChannel(id orbital.ID, channel Channel, platforms []orbital.Platform) ([]Changed, error) {
-	return r.each(platforms, &id, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+	return r.each(platforms, &id, false, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
 		removed, err := metadata.RemoveFromChannel(id, channel)
 		return true, removed, err
 	})
@@ -974,7 +1035,9 @@ func (r *Repository) RemoveFromChannel(id orbital.ID, channel Channel, platforms
 // It fails with [orbital.CodeNoSuchPackage] if a platform that is named does
 // not have the package, or none has it.
 func (r *Repository) Yank(id orbital.ID, platforms []orbital.Platform) ([]Changed, error) {
-	return r.each(platforms, &id, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+	// what is yanked is not published again, so nobody is about to rely on
+	// its archive
+	return r.each(platforms, &id, true, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
 		removed, err := metadata.Yank(id)
 		return true, removed, err
 	})
@@ -983,9 +1046,9 @@ func (r *Repository) Yank(id orbital.ID, platforms []orbital.Platform) ([]Change
 // Prune prunes each of platforms, or every platform the repository has when
 // platforms is nil, to count versions of a name in a channel.
 func (r *Repository) Prune(count uint32, platforms []orbital.Platform) ([]Changed, error) {
-	return r.each(platforms, nil, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
-		removed, err := metadata.Prune(count)
-		return len(removed) > 0, removed, err
+	return r.each(platforms, nil, false, func(_ orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+		pruned, err := metadata.Prune(count)
+		return pruned.Taken > 0, pruned.Removed, err
 	})
 }
 
@@ -998,7 +1061,7 @@ func (r *Repository) Prune(count uint32, platforms []orbital.Platform) ([]Change
 // no metadata lists is not put in: nothing says which channels it was in. A
 // package taken out this way was not yanked, and can be published again.
 func (r *Repository) Repair(platforms []orbital.Platform) ([]Changed, error) {
-	return r.each(platforms, nil, func(platform orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
+	return r.each(platforms, nil, false, func(platform orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
 		objects, err := r.store.List(platform.String() + "/")
 		if err != nil {
 			return false, nil, err
@@ -1123,7 +1186,19 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]string, 
 	}
 	deleted := []string{}
 	for _, object := range objects {
-		if strings.HasSuffix(object.Key, ".opkg") && !listed[object.Key] && object.Modified.Before(before) {
+		if !strings.HasSuffix(object.Key, ".opkg") || listed[object.Key] || !object.Modified.Before(before) {
+			continue
+		}
+		// looked at again just before it goes: one that was written since
+		// is somebody's who is publishing it
+		still, err := store.List(object.Key)
+		if err != nil {
+			return nil, err
+		}
+		old := slices.ContainsFunc(still, func(now Object) bool {
+			return now.Key == object.Key && now.Modified.Before(before)
+		})
+		if old {
 			if err := store.Delete(object.Key); err != nil {
 				return nil, err
 			}

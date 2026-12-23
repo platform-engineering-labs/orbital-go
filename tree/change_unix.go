@@ -393,23 +393,44 @@ func (t *Tree) Destroy() error {
 // and with [orbital.CodeInvalidRequest] for a tree whose directory is /,
 // which is never deleted: with nothing deleted.
 func (t *Tree) Nuke() error {
-	if err := t.writable(); err != nil {
-		return err
-	}
-	real, err := filepath.EvalSymlinks(t.root)
-	if err == nil {
-		real, err = filepath.Abs(real)
-	}
+	real, err := t.nukeable()
 	if err != nil {
-		return ioAt(t.root, err)
-	}
-	if filepath.Dir(real) == real {
-		return errorf(orbital.CodeInvalidRequest,
-			"%s: the root of the file system is not deleted: destroy the tree without that", t.root)
+		return err
 	}
 	if err := os.RemoveAll(real); err != nil {
 		return ioAt(real, err)
 	}
 	t.Logger().Info("destroyed a tree, with everything in it", "tree", t.root)
 	return t.Close()
+}
+
+// MayDestroy reports whether the tree may be destroyed: it was opened to be
+// changed.
+func (t *Tree) MayDestroy() error { return t.writable() }
+
+// MayNuke reports whether the tree may be destroyed with everything in it:
+// it was opened to be changed, and its directory is not /.
+func (t *Tree) MayNuke() error {
+	_, err := t.nukeable()
+	return err
+}
+
+// nukeable returns the directory that destroying the tree with everything in
+// it would delete, where that may be done.
+func (t *Tree) nukeable() (string, error) {
+	if err := t.writable(); err != nil {
+		return "", err
+	}
+	real, err := filepath.EvalSymlinks(t.root)
+	if err == nil {
+		real, err = filepath.Abs(real)
+	}
+	if err != nil {
+		return "", ioAt(t.root, err)
+	}
+	if filepath.Dir(real) == real {
+		return "", errorf(orbital.CodeInvalidRequest,
+			"%s: the root of the file system is not deleted: destroy the tree without that", t.root)
+	}
+	return real, nil
 }

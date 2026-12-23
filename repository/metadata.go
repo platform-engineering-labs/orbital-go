@@ -528,10 +528,10 @@ func (m *Metadata) Yank(id orbital.ID) ([]orbital.ID, error) {
 // Prune keeps, in each channel, the newest count versions of each name, and
 // takes the rest from it. It returns the packages that are then in no
 // channel, which are removed. A count of 0 keeps everything.
-func (m *Metadata) Prune(count uint32) ([]orbital.ID, error) {
-	removed := []orbital.ID{}
+func (m *Metadata) Prune(count uint32) (Pruned, error) {
+	pruned := Pruned{Removed: []orbital.ID{}}
 	if count == 0 {
-		return removed, nil
+		return pruned, nil
 	}
 	err := m.change(func(tx *sql.Tx) error {
 		rows, err := tx.Query("SELECT c.channel, p.name, p.version, p.id FROM channel c JOIN package p ON p.id = c.package")
@@ -569,15 +569,30 @@ func (m *Metadata) Prune(count uint32) ([]orbital.ID, error) {
 				continue
 			}
 			for _, old := range versions[count:] {
-				if _, err := tx.Exec("DELETE FROM channel WHERE channel = ? AND package = ?", key.channel, old.row); err != nil {
+				done, err := tx.Exec("DELETE FROM channel WHERE channel = ? AND package = ?", key.channel, old.row)
+				if err != nil {
 					return err
+				}
+				if taken, err := done.RowsAffected(); err == nil {
+					pruned.Taken += int(taken)
 				}
 			}
 		}
-		removed, err = m.removeUnlisted(tx)
+		pruned.Removed, err = m.removeUnlisted(tx)
 		return err
 	})
-	return removed, err
+	return pruned, err
+}
+
+// Pruned is what pruning did to a platform's metadata.
+type Pruned struct {
+	// Taken is how many places in channels were taken away. A package that
+	// is taken from one channel and is still in another is not removed, and
+	// the metadata is changed all the same.
+	Taken int
+	// Removed is the packages that are then in no channel, which were
+	// removed, in order.
+	Removed []orbital.ID
 }
 
 // forget takes a package out with no record that it was there: out of a copy

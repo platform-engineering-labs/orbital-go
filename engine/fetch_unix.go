@@ -4,6 +4,7 @@ package engine
 
 import (
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/platform-engineering-labs/opki-go"
@@ -156,10 +157,14 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 			}
 		}
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, ioAt(dir, err)
+	// which package each is, and where its archive would go: said for all
+	// of them before any is written
+	type choice struct {
+		id   orbital.ID
+		at   place
+		path string
 	}
-	var fetched []string
+	var chosen []choice
 	for _, requirement := range requirements {
 		var best *orbital.Header
 		for _, header := range pool.Candidates(requirement.Name) {
@@ -179,6 +184,34 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 		if !isListed {
 			return nil, noSuchPackage(id)
 		}
+		path := filepath.Join(dir, archive.FileName(at.found.Header))
+		// an archive's name does not say whose it is
+		for _, other := range chosen {
+			if other.path == path && other.id != id {
+				return nil, errorf(orbital.CodeInvalidRequest,
+					"%s and %s: their archives have one name, and would be one file: fetch them to two directories", id, other.id)
+			}
+		}
+		if isFile(path) {
+			there, err := headerIn(path)
+			same := false
+			if err == nil {
+				held, err := there.ID()
+				same = err == nil && held == id
+			}
+			if !same {
+				return nil, errorf(orbital.CodeInvalidRequest,
+					"%s: it is there already, and is not the package that would be fetched to it", path)
+			}
+		}
+		chosen = append(chosen, choice{id, at, path})
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, ioAt(dir, err)
+	}
+	var fetched []string
+	for _, one := range chosen {
+		id, at := one.id, one.at
 		source, err := remote.Source(at.entry)
 		if err != nil {
 			return nil, err

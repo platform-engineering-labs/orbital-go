@@ -88,7 +88,8 @@ func (s metadataStep) run(metadata *repository.Metadata) (string, error) {
 		}
 		return "had", nil
 	case "prune":
-		removed, err := metadata.Prune(s.Count)
+		pruned, err := metadata.Prune(s.Count)
+		removed := pruned.Removed
 		return removedText(removed), err
 	}
 	id, err := orbital.ParseID(s.ID)

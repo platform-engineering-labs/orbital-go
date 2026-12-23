@@ -132,6 +132,17 @@ func repositoryIn(source repository.Source) *repository.Repository {
 
 func (w *world) repo() *repository.Repository { return repositoryIn(w.store) }
 
+// sweep deletes the archives that nothing lists, however new: what is done
+// to them once they have been unlisted for long enough.
+func (w *world) sweep() {
+	w.t.Helper()
+	for _, on := range []string{"linux-arm64", "darwin-arm64", "all-all"} {
+		if _, err := w.repo().GC(platformOf(on), time.Now().Add(time.Minute)); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+}
+
 func (w *world) build(short, on string) string { return build(w.t, w.dir, short, on, w.key, "") }
 
 func (w *world) publish(on string, prune uint32, to []repository.Channel, shorts ...string) {
@@ -217,11 +228,139 @@ func TestARepositoryIsInitialisedBeforeItIsUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "keys", keysOf(t, bare), []string{"linux-arm64/app@1.0.0-linux-arm64.opkg", "linux-arm64/metadata.db.zst"})
-	// initialising a repository that is there empties it
-	if err := repo.Init(); err != nil {
+	// a repository that is there is not made again, and nothing of it is
+	// deleted: emptying it is asked for apart
+	equal(t, "made again", []string{code(repo.Init())}, []string{"repository-exists"})
+	if len(keysOf(t, bare)) != 2 {
+		t.Errorf("keys: %q", keysOf(t, bare))
+	}
+	if err := repo.Reset(); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "keys", keysOf(t, bare), []string{})
+	must[[]repository.Published](t)(repo.Publish([]string{built}, stable, 0))
+}
+
+func TestAStoreThatIsNoRepositoryIsLeftAsItIs(t *testing.T) {
+	w := newWorld(t)
+	theirs := repository.NewMemoryStore()
+	other := filepath.Join(w.dir, "somebody-elses")
+	if err := os.WriteFile(other, []byte("not ours"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := theirs.Write("backups/2026.tar", other); err != nil {
+		t.Fatal(err)
+	}
+	repo := repositoryIn(theirs)
+	// one is not made over what is in it, and it is not emptied either
+	equal(t, "made", []string{code(repo.Init())}, []string{"invalid-repository"})
+	equal(t, "emptied", []string{code(repo.Reset())}, []string{"no-such-repository"})
+	equal(t, "keys", keysOf(t, theirs), []string{"backups/2026.tar"})
+}
+
+// between is a store in which something else happens once, straight after
+// the next change to metadata is written: what another publisher does in
+// between.
+type between struct {
+	*repository.MemoryStore
+	then func()
+}
+
+func (b *between) Put(key, from string, when repository.When) (repository.Tag, bool, error) {
+	tag, written, err := b.MemoryStore.Put(key, from, when)
+	if err == nil && written && b.then != nil {
+		then := b.then
+		b.then = nil
+		then()
+	}
+	return tag, written, err
+}
+
+func TestABuildThatIsPublishedAgainWhileItIsRemovedKeepsItsArchive(t *testing.T) {
+	w := newWorld(t)
+	linux := platformOf("linux-arm64")
+	built := w.build("app@1.0.0", "linux-arm64")
+	must[[]repository.Published](t)(w.repo().Publish([]string{built}, stable, 0))
+
+	// one takes the build from its last channel. Between its metadata being
+	// written and whatever it does next, another publishes the same build
+	// to another channel.
+	store := &between{MemoryStore: w.store, then: func() {
+		published := must[[]repository.Published](t)(w.repo().Publish([]string{built}, dev, 0))
+		equal(t, "added", strings_(published[0].Added), []string{idText("app", "1.0.0")})
+	}}
+	removed := must[[]repository.Changed](t)(repositoryIn(store).RemoveFromChannel(idOf("app@1.0.0"), "stable", nil))
+	equal(t, "removed", strings_(removed[0].Removed), []string{idText("app", "1.0.0")})
+	if store.then != nil {
+		t.Fatal("nothing happened in between")
+	}
+
+	// both were done, and what was published is there to be fetched
+	equal(t, "read", w.read("linux-arm64", "dev"), []string{"app@1.0.0 dev"})
+	check := must[*repository.Check](t)(w.repo().Check(linux))
+	equal(t, "missing", strings_(check.Missing), []string{})
+	equal(t, "unlisted", check.Unlisted, []string{})
+	w.sweep()
+	check = must[*repository.Check](t)(w.repo().Check(linux))
+	equal(t, "missing", strings_(check.Missing), []string{})
+	metadata := must[*repository.Metadata](t)(repository.OpenMetadataReadOnly(filepath.Join(w.dir, "cache", "linux-arm64.db")))
+	defer metadata.Close()
+	entry := must[*repository.Entry](t)(metadata.Get(idOf("app@1.0.0")))
+	must[string](t)(w.repo().Fetch(*entry, filepath.Join(w.dir, "fetched")))
+}
+
+func TestAnArchiveThatIsNotListedIsWrittenAgainAndNotReliedOn(t *testing.T) {
+	w := newWorld(t)
+	built := w.build("app@1.0.0", "linux-arm64")
+	must[[]repository.Published](t)(w.repo().Publish([]string{built}, stable, 0))
+	must[[]repository.Changed](t)(w.repo().RemoveFromChannel(idOf("app@1.0.0"), "stable", nil))
+	modified := func() time.Time {
+		t.Helper()
+		objects := must[[]repository.Object](t)(w.store.List("linux-arm64/app"))
+		if len(objects) != 1 {
+			t.Fatalf("%v", objects)
+		}
+		return objects[0].Modified
+	}
+	// its archive is there still
+	old := modified()
+
+	// published again, it is written again: it is as new as its publishing
+	time.Sleep(20 * time.Millisecond)
+	must[[]repository.Published](t)(w.repo().Publish([]string{built}, stable, 0))
+	written := modified()
+	if !written.After(old) {
+		t.Errorf("the archive was not written again: %v then %v", old, written)
+	}
+	// one that is listed is left as it is
+	must[[]repository.Published](t)(w.repo().Publish([]string{built}, dev, 0))
+	if !modified().Equal(written) {
+		t.Error("an archive that was listed was written again")
+	}
+}
+
+func TestPruningThatOnlyTakesFromAChannelIsKept(t *testing.T) {
+	w := newWorld(t)
+	w.publish("linux-arm64", 0, []repository.Channel{"stable", "dev"}, "app@1.0.0")
+	w.publish("linux-arm64", 0, stable, "app@2.0.0")
+
+	// the older is taken from stable and is in dev still: nothing is
+	// removed, and the metadata is changed all the same
+	pruned := must[[]repository.Changed](t)(w.repo().Prune(1, nil))
+	if len(pruned) != 1 || !pruned[0].Changed || len(pruned[0].Removed) != 0 {
+		t.Errorf("%+v", pruned)
+	}
+	equal(t, "stable", w.read("linux-arm64", "stable"), []string{"app@2.0.0 stable"})
+	equal(t, "dev", w.read("linux-arm64", "dev"), []string{"app@1.0.0 dev"})
+	w.sweep()
+	if len(w.keys()) != 3 {
+		t.Errorf("keys: %q", w.keys())
+	}
+	// and with nothing to take, nothing is changed
+	again := must[[]repository.Changed](t)(w.repo().Prune(1, nil))
+	if again[0].Changed || len(again[0].Removed) != 0 {
+		t.Errorf("%+v", again)
+	}
 }
 
 func TestPackagesArePublishedByPlatform(t *testing.T) {
@@ -284,6 +423,12 @@ func TestPruningDeletesTheArchivesOfWhatItRemoves(t *testing.T) {
 	w := newWorld(t)
 	w.publish("linux-arm64", 0, stable, "app@1.0.0", "app@2.0.0")
 	w.publish("linux-arm64", 2, stable, "app@3.0.0")
+	// what was pruned is not listed, and its archive is there until it has
+	// been unlisted for long enough
+	if len(w.read("linux-arm64", "stable")) != 2 || len(w.keys()) != 4 {
+		t.Errorf("keys: %q", w.keys())
+	}
+	w.sweep()
 	equal(t, "keys", w.keys(), []string{
 		"linux-arm64/app@2.0.0-linux-arm64.opkg", "linux-arm64/app@3.0.0-linux-arm64.opkg", "linux-arm64/metadata.db.zst",
 	})
@@ -301,6 +446,7 @@ func TestPruningDeletesTheArchivesOfWhatItRemoves(t *testing.T) {
 		removed = append(removed, changed.Platform.String()+": "+strings.Join(strings_(changed.Removed), " "))
 	}
 	equal(t, "pruned", removed, []string{"darwin-arm64: " + idText("app", "1.0.0"), "linux-arm64: " + idText("app", "2.0.0")})
+	w.sweep()
 	equal(t, "keys", w.keys(), []string{
 		"darwin-arm64/app@2.0.0-darwin-arm64.opkg", "darwin-arm64/metadata.db.zst",
 		"linux-arm64/app@3.0.0-linux-arm64.opkg", "linux-arm64/metadata.db.zst",
@@ -338,6 +484,7 @@ func TestChannelsAndYankingAreForEveryPlatformOrTheOnesNamed(t *testing.T) {
 	equal(t, "linux", w.read("linux-arm64", "dev", "stable"), []string{"app@1.0.0 stable"})
 	changed := must[[]repository.Changed](t)(repo.RemoveFromChannel(app, "stable", linux))
 	equal(t, "removed", strings_(changed[0].Removed), []string{app.String()})
+	w.sweep()
 
 	// yanked from the platform that still has it, and not published again
 	changed = must[[]repository.Changed](t)(repo.Yank(app, nil))
@@ -396,7 +543,8 @@ func TestCheckRepairAndGC(t *testing.T) {
 	equal(t, "repaired", strings_(repaired[0].Removed), []string{idText("lib", "1.0.0"), idText("tool", "1.0.0")})
 	equal(t, "read", w.read("linux-arm64", "stable"), []string{"app@1.0.0 stable"})
 	check = must[*repository.Check](t)(repo.Check(linux))
-	equal(t, "unlisted", check.Unlisted, []string{key("stray@1.0.0")})
+	// what is not listed is left for gc, as the archive that was cut off is
+	equal(t, "unlisted", check.Unlisted, []string{key("stray@1.0.0"), key("tool@1.0.0")})
 	equal(t, "missing", strings_(check.Missing), []string{})
 	// what was taken out was not yanked, and is published again
 	w.publish("linux-arm64", 0, dev, "lib@1.0.0")

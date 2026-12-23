@@ -230,6 +230,17 @@ func InitRepository(remote tree.Remote, entry tree.TrustEntry) error {
 	return opened.Init()
 }
 
+// ResetRepository empties the repository of a trust list entry, where it is
+// published to: everything in it is deleted. A store that has no repository
+// is left as it is.
+func ResetRepository(remote tree.Remote, entry tree.TrustEntry) error {
+	opened, err := storeOf(remote, entry)
+	if err != nil {
+		return err
+	}
+	return opened.Reset()
+}
+
 // Publish publishes archives to the repository of a trust list entry, in
 // channels, and prunes it to as many versions as the entry says. It fails as
 // [tree.Remote] does to give the store, and as

@@ -6,7 +6,6 @@ import (
 	"context"
 	"log/slog"
 	"os"
-	"reflect"
 	"syscall"
 	"time"
 
@@ -260,6 +259,10 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 // [orbital.CodeUnfinishedTransaction] where the tree has a transaction open,
 // with nothing changed.
 func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error) {
+	// said before a tree is made or anything of one is changed
+	if err := file.Validate(); err != nil {
+		return nil, err
+	}
 	root, err := o.Root()
 	if err != nil {
 		return nil, err
@@ -355,7 +358,9 @@ func SudoCommand(sudo, program string, arguments []string) []string {
 	return append([]string{sudo, NoBanner + "=true", program}, arguments...)
 }
 
-// reconcile makes the trust list be declared, unless a transaction is open.
+// reconcile makes the trust list be declared, whole or not at all: see
+// [tree.State.SetRepositories]. A tree with a transaction open is left as it
+// is.
 func reconcile(opened *tree.Tree, declared []tree.TrustEntry) error {
 	state, err := opened.State()
 	if err != nil {
@@ -365,45 +370,11 @@ func reconcile(opened *tree.Tree, declared []tree.TrustEntry) error {
 	if open, err := state.Unfinished(); err != nil || open != nil {
 		return err
 	}
-	held, err := state.Repositories()
-	if err != nil {
-		return err
+	done, err := state.SetRepositories(declared)
+	for _, one := range done {
+		opened.Logger().Info("the trust list was changed", "repository", one.Repository, "done", one.Done)
 	}
-	same := func(a, b tree.TrustEntry) bool {
-		return a.Address.Publisher == b.Address.Publisher && a.Address.Name == b.Address.Name
-	}
-	for _, entry := range held {
-		stays := false
-		for _, other := range declared {
-			stays = stays || same(entry, other)
-		}
-		if !stays {
-			if _, err := state.RemoveRepository(entry.Address.Publisher, entry.Address.Name); err != nil {
-				return err
-			}
-			opened.Logger().Info("took a repository out of the trust list", "repository", entry.Repository())
-		}
-	}
-	for _, entry := range declared {
-		var was *tree.TrustEntry
-		for index := range held {
-			if same(held[index], entry) {
-				was = &held[index]
-			}
-		}
-		switch {
-		case was == nil:
-			err = state.AddRepository(entry)
-			opened.Logger().Info("added a repository to the trust list", "repository", entry.Repository())
-		case !reflect.DeepEqual(*was, entry):
-			err = state.UpdateRepository(entry)
-			opened.Logger().Info("changed a repository in the trust list", "repository", entry.Repository())
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return err
 }
 
 // Orbital is Orbital on one tree. Whoever opens one closes it.
@@ -511,7 +482,11 @@ func (o *Orbital) ProposeReversal(id tree.TransactionID) (*Proposal, error) {
 // Treefile lists and what they need: see [ProposeExactly]. Nothing is
 // refreshed.
 func (o *Orbital) ProposeTreefile(file *Treefile) (*Proposal, error) {
-	return ProposeExactly(o.tree, file.Requirements())
+	requirements, err := file.Requirements()
+	if err != nil {
+		return nil, err
+	}
+	return ProposeExactly(o.tree, requirements)
 }
 
 // ApplyTreefile makes the tree's packages be what a Treefile lists:
@@ -709,7 +684,11 @@ func registryDir(said string) (string, error) {
 // destroyed forgets the tree in the registry, where the registry has it,
 // and then destroys it with destroy. It is forgotten while it is there, so
 // that which tree is current is known and another can be made current.
-func (o *Orbital) destroyed(destroy func() error) error {
+func (o *Orbital) destroyed(may func() error, destroy func() error) error {
+	// whether the tree may be destroyed is said before it is forgotten
+	if err := may(); err != nil {
+		return err
+	}
 	dir, err := registryDir(o.registry)
 	if err != nil {
 		return err
@@ -744,12 +723,12 @@ func (o *Orbital) destroyed(destroy func() error) error {
 // where it is the current tree, the first of the rest is made current, and
 // the current tree that is the only one is not destroyed, which is
 // [orbital.CodeInvalidRequest], with nothing deleted. It is closed.
-func (o *Orbital) Destroy() error { return o.destroyed(o.tree.Destroy) }
+func (o *Orbital) Destroy() error { return o.destroyed(o.tree.MayDestroy, o.tree.Destroy) }
 
 // Nuke destroys the tree and everything in its directory: see
 // [tree.Tree.Nuke]. It is forgotten in the registry as [Orbital.Destroy]
 // forgets it. It is closed.
-func (o *Orbital) Nuke() error { return o.destroyed(o.tree.Nuke) }
+func (o *Orbital) Nuke() error { return o.destroyed(o.tree.MayNuke, o.tree.Nuke) }
 
 // Fetch fetches the package each of requests asks for into dir, for
 // platform, or with nil for what the tree is for: see [FetchPackages]. A name
@@ -796,6 +775,20 @@ func (o *Orbital) InitRepository(named string) error {
 		return err
 	}
 	o.tree.Logger().Info("made a repository", "repository", entry.Repository())
+	return nil
+}
+
+// ResetRepository empties a repository of the trust list: everything in it
+// is deleted. It is asked for apart from making one, which deletes nothing.
+func (o *Orbital) ResetRepository(named string) error {
+	entry, err := RepositoryNamed(o.tree, named)
+	if err != nil {
+		return err
+	}
+	if err := ResetRepository(o.remote, *entry); err != nil {
+		return err
+	}
+	o.tree.Logger().Info("emptied a repository", "repository", entry.Repository())
 	return nil
 }
 

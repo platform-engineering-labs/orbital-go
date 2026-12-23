@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"database/sql"
 	"errors"
+	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
@@ -294,4 +296,82 @@ func (s *State) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
 		return nil, invalidState("the trust snapshot of %s is of another publisher", publisher)
 	}
 	return trust, nil
+}
+
+// RepositoryChange is what [State.SetRepositories] did to one repository.
+type RepositoryChange struct {
+	// Repository is the repository, as publisher/reponame.
+	Repository string
+	// Done is "added", "changed" or "removed".
+	Done string
+}
+
+// SetRepositories makes the trust list be entries, whole or not at all: what
+// is missing is added, what differs is changed, and what is not among them
+// is taken out, with the trust snapshot of a publisher whose last repository
+// goes. It says what was done to each repository that was touched, in the
+// order of their names.
+//
+// Every entry is looked at before anything is changed, and the change is one
+// transaction of the database: where it is refused, the list and the
+// snapshots are as they were.
+//
+// It fails as [TrustEntry.Validate] does, for any entry; with
+// [orbital.CodeInvalidRepository] if a repository is among them twice; and
+// with [orbital.CodeUnfinishedTransaction] while a transaction is open.
+func (s *State) SetRepositories(entries []TrustEntry) ([]RepositoryChange, error) {
+	wanted := map[string]TrustEntry{}
+	for _, entry := range entries {
+		if err := entry.Validate(); err != nil {
+			return nil, err
+		}
+		if _, twice := wanted[entry.Repository()]; twice {
+			return nil, errorf(orbital.CodeInvalidRepository, "%s is listed more than once", entry.Repository())
+		}
+		wanted[entry.Repository()] = entry
+	}
+	if err := s.settled(); err != nil {
+		return nil, err
+	}
+	held, err := s.Repositories()
+	if err != nil {
+		return nil, err
+	}
+	var done []RepositoryChange
+	err = s.within(func(tx *sql.Tx) error {
+		was := map[string]TrustEntry{}
+		for _, entry := range held {
+			was[entry.Repository()] = entry
+			if _, stays := wanted[entry.Repository()]; stays {
+				continue
+			}
+			if _, err := tx.Exec("DELETE FROM repository WHERE publisher = ?1 AND name = ?2",
+				entry.Address.Publisher.String(), entry.Address.Name.String()); err != nil {
+				return stateError(err)
+			}
+			done = append(done, RepositoryChange{entry.Repository(), "removed"})
+		}
+		for name, entry := range wanted {
+			before, there := was[name]
+			switch {
+			case there && reflect.DeepEqual(before, entry):
+				continue
+			case there:
+				done = append(done, RepositoryChange{name, "changed"})
+			default:
+				done = append(done, RepositoryChange{name, "added"})
+			}
+			if err := writeEntry(tx, entry); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec("DELETE FROM trust WHERE NOT EXISTS " +
+			"(SELECT 1 FROM repository WHERE repository.publisher = trust.publisher)")
+		return wrapState(err)
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(done, func(a, b RepositoryChange) int { return strings.Compare(a.Repository+a.Done, b.Repository+b.Done) })
+	return done, nil
 }

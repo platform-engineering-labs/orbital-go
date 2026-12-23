@@ -227,6 +227,9 @@ func LoadTreefile(ctx context.Context, path string) (*Treefile, error) {
 	if err := top.finish(); err != nil {
 		return nil, err
 	}
+	if err := file.Validate(); err != nil {
+		return nil, err
+	}
 	return file, nil
 }
 
@@ -343,13 +346,58 @@ func (f *Treefile) Config(machine orbital.Platform) (tree.Config, error) {
 	return config, nil
 }
 
+// Validate reports whether this is what a Treefile may say, by the rules a
+// file is read by. One that was read is; one that a program made may not be,
+// and is looked at before anything is done with it.
+//
+// It fails with [orbital.CodeInvalidTreefile] for a platform that is all, a
+// repository or a package that is listed twice, and a package that is named
+// without its publisher; with [orbital.CodeInvalidPlatform] for an operating
+// system and an architecture that are no platform; and as
+// [tree.TrustEntry.Validate] does.
+func (f *Treefile) Validate() error {
+	if f.OS == orbital.OSAll || f.Arch == orbital.ArchAll {
+		return invalidTreefile("a tree is for an operating system and an architecture of its own, and not all")
+	}
+	if f.OS != "" && f.Arch != "" {
+		if _, err := orbital.NewPlatform(f.OS, f.Arch); err != nil {
+			return err
+		}
+	}
+	repositories := map[string]bool{}
+	for _, entry := range f.Repositories {
+		if err := entry.Validate(); err != nil {
+			return err
+		}
+		if repositories[entry.Repository()] {
+			return invalidTreefile("the repository %s is listed more than once", entry.Repository())
+		}
+		repositories[entry.Repository()] = true
+	}
+	packages := map[string]bool{}
+	for _, request := range f.Packages {
+		if request.Reference.Publisher.IsZero() {
+			return invalidTreefile("the package %s is named without its publisher", request)
+		}
+		if packages[request.Reference.String()] {
+			return invalidTreefile("the package %s is listed more than once", request.Reference)
+		}
+		packages[request.Reference.String()] = true
+	}
+	return nil
+}
+
 // Requirements returns what the packages are as requirements, in the order
-// of the file.
-func (f *Treefile) Requirements() []orbital.Requirement {
+// of the file. It fails as [Treefile.Validate] does: nothing is left out of
+// what a Treefile lists, since what is not listed is removed.
+func (f *Treefile) Requirements() ([]orbital.Requirement, error) {
+	if err := f.Validate(); err != nil {
+		return nil, err
+	}
 	requirements := make([]orbital.Requirement, 0, len(f.Packages))
 	for _, request := range f.Packages {
 		name := orbital.PackageName{Publisher: request.Reference.Publisher, Name: request.Reference.Name}
 		requirements = append(requirements, request.Requirement(name))
 	}
-	return requirements
+	return requirements, nil
 }
