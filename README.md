@@ -66,11 +66,12 @@ documentation of `schema`.
 
 ## Use
 
-orbital-go is not released yet, and will not be until every layer is done. Until then:
+```
+go get github.com/platform-engineering-labs/orbital-go@latest
+```
 
-```
-go get github.com/platform-engineering-labs/orbital-go@main
-```
+The version is 0.x: the API may change in a minor release. Versions are numbered to match the
+orbitalv3 release they correspond to.
 
 ```go
 // what a person types, before the publisher of formae is known

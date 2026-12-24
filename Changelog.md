@@ -3,11 +3,12 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
-## Unreleased
+## v0.4.0 - 2026-12-24
 
-orbital-go is released when every layer is done. So far there is the Go implementation of the model
-and the archive of [orbitalv3](https://github.com/platform-engineering-labs/orbitalv3). It follows
-the rules in that repository's `Design.md` and passes the same test vectors.
+The first release, numbered to match [orbitalv3](https://github.com/platform-engineering-labs/orbitalv3)
+v0.4.0, whose library this is the Go implementation of. It follows the rules in that repository's
+`Design.md` and passes the same test vectors. Every layer of the library is here but credentials;
+there is no command line. While the version is 0.x the API may change in a minor release.
 
 The archive, in the package `archive`:
 
