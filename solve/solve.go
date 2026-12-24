@@ -593,6 +593,22 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 			}
 			return versions[a].id.Version.Compare(versions[b].id.Version) < 0
 		})
+		// What is older than the installed package of the name is worse
+		// than everything that is not, the installed one among it: so
+		// nothing moves a package back that was not asked to by its version.
+		if place := slices.IndexFunc(versions, func(c candidate) bool { return c.installed }); place >= 0 {
+			held := versions[place].id.Version
+			older := make([]candidate, 0, len(versions))
+			rest := make([]candidate, 0, len(versions))
+			for _, c := range versions {
+				if c.id.Version.Compare(held) < 0 {
+					older = append(older, c)
+				} else {
+					rest = append(rest, c)
+				}
+			}
+			versions = append(older, rest...)
+		}
 		if options.Policy == KeepInstalled && !upgrade && !newestFirst[name] {
 			place := slices.IndexFunc(versions, func(c candidate) bool { return c.installed })
 			if place >= 0 {

@@ -123,7 +123,8 @@ type View int
 const (
 	// Subscribed is what the tree takes from it: the packages its copies of
 	// metadata list, for the platforms the tree takes, in the channels of
-	// the entry. Nothing is fetched.
+	// the entry, or in those every repository is read in where they were
+	// said: see [tree.Tree.ChannelsOf]. Nothing is fetched.
 	Subscribed View = iota
 	// All is everything it has: its metadata is fetched for every platform,
 	// as it is now, and every package in any channel is listed. The tree's
@@ -209,7 +210,7 @@ func (r *TrustedRepository) Contents(view View) ([]Listed, error) {
 			if !isFile(kept) {
 				continue
 			}
-			entries, err := entriesOf(kept, entry.Channels, false)
+			entries, err := entriesOf(kept, t.ChannelsOf(entry), false)
 			if err != nil {
 				return nil, err
 			}

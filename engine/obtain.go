@@ -240,7 +240,7 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 				return nil, err
 			}
 			if listed == nil || !slices.ContainsFunc(listed.Channels, func(held repository.Channel) bool {
-				return slices.Contains(entry.Channels, held)
+				return slices.Contains(t.ChannelsOf(entry), held)
 			}) {
 				continue
 			}

@@ -1953,7 +1953,7 @@
     }
   },
   {
-    "name": "updated-turns-to-the-first-repository",
+    "name": "updated-keeps-what-is-newer-than-the-first-repositorys",
     "host": "linux-arm64",
     "pool": [
       {
@@ -1978,8 +1978,83 @@
     "policy": "updated",
     "expect": {
       "result": "ok",
+      "install": [],
+      "remove": []
+    }
+  },
+  {
+    "name": "updated-turns-to-what-is-newer-in-the-first-repository",
+    "host": "linux-arm64",
+    "pool": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.5.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "priority": 1
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "priority": 1
+      }
+    ],
+    "installed": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "requested": true
+      }
+    ],
+    "jobs": [
+      {
+        "job": "upgrade"
+      }
+    ],
+    "policy": "updated",
+    "expect": {
+      "result": "ok",
       "install": [
-        "a.example/app@1.0.0_20261221T093000Z"
+        "a.example/app@2.5.0_20261221T093000Z"
+      ],
+      "remove": [
+        "a.example/app@2.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "updated-passes-over-what-is-older-in-the-first-repository",
+    "host": "linux-arm64",
+    "pool": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "priority": 1
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "priority": 1
+      }
+    ],
+    "installed": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "requested": true
+      }
+    ],
+    "jobs": [
+      {
+        "job": "upgrade"
+      }
+    ],
+    "policy": "updated",
+    "expect": {
+      "result": "ok",
+      "install": [
+        "a.example/app@3.0.0_20261221T093000Z"
       ],
       "remove": [
         "a.example/app@2.0.0_20261221T093000Z"
@@ -2018,7 +2093,7 @@
     }
   },
   {
-    "name": "what-no-repository-has-gives-way",
+    "name": "what-no-repository-has-stays-above-what-is-older",
     "host": "linux-arm64",
     "pool": [
       {
@@ -2034,6 +2109,63 @@
     "jobs": [
       {
         "job": "upgrade"
+      }
+    ],
+    "policy": "updated",
+    "expect": {
+      "result": "ok",
+      "install": [],
+      "remove": []
+    }
+  },
+  {
+    "name": "what-no-repository-has-gives-way-to-what-is-newer",
+    "host": "linux-arm64",
+    "pool": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      }
+    ],
+    "installed": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "requested": true
+      }
+    ],
+    "jobs": [
+      {
+        "job": "upgrade"
+      }
+    ],
+    "policy": "updated",
+    "expect": {
+      "result": "ok",
+      "install": [
+        "a.example/app@3.0.0_20261221T093000Z"
+      ],
+      "remove": [
+        "a.example/app@2.0.0_20261221T093000Z"
+      ]
+    }
+  },
+  {
+    "name": "a-named-older-version-is-installed",
+    "host": "linux-arm64",
+    "pool": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      }
+    ],
+    "installed": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "requested": true
+      }
+    ],
+    "jobs": [
+      {
+        "job": "install",
+        "package": "a.example/app@1.0.0"
       }
     ],
     "policy": "updated",

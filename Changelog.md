@@ -3,6 +3,32 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.6.0 - 2026-12-24
+
+Numbered to match orbitalv3 v0.6.0: there is no v0.5.x of orbital-go, since nothing of the library
+changed in those releases. For a program that embeds the library, so that it needs no arithmetic
+on versions:
+
+- `(*Orbital).Releases` gives the releases of a package, the builds of one release taken together:
+  which is installed, which are newer and older, the newest, the one an update would move to, a
+  release by a version that was typed, and the newest that is at least a version.
+- `Query`, with `(*Orbital).Search` and `InstalledMatching`, finds packages by the metadata of
+  their headers and by text.
+- `(*Orbital).OwnPackage` and `OwnerOf` say which installed package a program, or any file of the
+  tree, belongs to.
+- `(*Proposal).Changes` and `(*Applied).Changes` say what a change does to each package.
+- `Open.Config` opens a tree with its configuration given, and `tree.pkl` is not evaluated.
+  `Open.Channels` reads every repository in the channels that are given, for that instance alone.
+  The module still builds only with libpkl.
+
+Changed:
+
+- **An update does not move a package to an older version.** Where all there is to install of a
+  package is older than what is installed, it stays. This is a rule of the solver, and the
+  `solve.json` vectors changed with it.
+- **A version that is named is installed**, in the place of the build that is there, whether it
+  is newer or older.
+
 ## v0.4.0 - 2026-12-24
 
 The first release, numbered to match [orbitalv3](https://github.com/platform-engineering-labs/orbitalv3)

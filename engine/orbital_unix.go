@@ -85,6 +85,33 @@ type Open struct {
 	// whether Managed is set or not.
 	ManagedRepositories []tree.TrustEntry
 	Managed             bool
+	// Config is the tree's configuration, for a program that keeps it
+	// itself: tree.pkl is then not read, and nothing is evaluated to open
+	// the tree. With nil, the file is evaluated, and says the configuration.
+	//
+	//   - A tree that is opened has this for its configuration, whatever its
+	//     file says: the file is not looked at, and is not written.
+	//   - A tree that is made is made with it: [Open.Init] is then given the
+	//     same one, and one that differs is [orbital.CodeInvalidRequest],
+	//     with nothing made. The file is written as for any tree.
+	//   - A tree that is opened with a Treefile has the Treefile's, as it
+	//     has without this, and its own file is still not read.
+	//
+	// A directory is a tree by having the file, with this or without it.
+	Config *tree.Config
+	// Channels is the channels every repository of the trust list is read
+	// in, in the place of those of its entry: at least one. With nil, each
+	// is read in the channels of its entry. One that is not nil and has
+	// none at all is [orbital.CodeInvalidChannel] when the tree is opened.
+	//
+	// It is of what is opened and not of the tree: nothing is written, and
+	// the trust list keeps the channels it has. It holds wherever what the
+	// repositories have is read: how a name stands and its releases,
+	// searching, resolving a name, proposing and applying a change,
+	// fetching, and what a repository has that the tree takes. Publishing is
+	// not changed by it, and neither is a refresh: the metadata a tree keeps
+	// is of every channel.
+	Channels []repository.Channel
 	// SwitchUser is to switch user where a tree that is opened to be changed
 	// is another user's: a user on a tree that root owns runs the program
 	// again under sudo, and root on a user's tree becomes that user.
@@ -186,6 +213,10 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 	}
 	opened.SetProgress(o.Progress)
 	opened.SetLogger(o.Logger)
+	if len(o.Channels) > 0 {
+		// at least one, so it is not refused
+		opened.SetChannels(o.Channels)
+	}
 	remote := o.Remote
 	if remote == nil {
 		remote = noRemote{}
@@ -207,6 +238,13 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 	if _, err := tree.NewConfig(config.Platform); err != nil {
 		return nil, err
 	}
+	if err := o.channelsSaid(); err != nil {
+		return nil, err
+	}
+	if o.Config != nil && *o.Config != config {
+		return nil, errorf(orbital.CodeInvalidRequest,
+			"%s: the configuration to create the tree with differs from the one given to open it with", root)
+	}
 	listed := map[repository.RepositoryName]bool{}
 	for _, entry := range o.ManagedRepositories {
 		if err := entry.Validate(); err != nil {
@@ -222,7 +260,7 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 		if err := o.switchUser(root); err != nil {
 			return nil, err
 		}
-		there, err := tree.Open(context.Background(), root, tree.Writable)
+		there, err := o.treeAt(context.Background(), root, tree.Writable)
 		if err != nil {
 			return nil, err
 		}
@@ -232,6 +270,8 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 			return nil, err
 		}
 	}
+	// a tree that was just made has the configuration it was made with, and
+	// nothing is read back, whether one was given to open it with or not
 	opened, err := tree.Init(root, config)
 	if err != nil {
 		return nil, err
@@ -294,6 +334,9 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := o.channelsSaid(); err != nil {
+		return nil, err
+	}
 	access := tree.ReadOnly
 	if o.Writable {
 		access = tree.Writable
@@ -303,7 +346,7 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 			return nil, err
 		}
 	}
-	opened, err := tree.Open(ctx, root, access)
+	opened, err := o.treeAt(ctx, root, access)
 	if err != nil {
 		return nil, err
 	}
@@ -359,6 +402,10 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 			return nil, err
 		}
 		o.ManagedRepositories, o.Managed = file.Repositories, true
+		if o.Config != nil {
+			// made with the file's, and still with nothing read back
+			o.Config = &config
+		}
 		return o.Init(config)
 	}
 	o.ManagedRepositories, o.Managed = nil, false
@@ -394,6 +441,25 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		return nil, err
 	}
 	return opened, nil
+}
+
+// treeAt opens the tree at root: with the configuration that was given, and
+// its file not read, or with what its file says.
+func (o Open) treeAt(ctx context.Context, root string, access tree.Access) (*tree.Tree, error) {
+	if o.Config != nil {
+		return tree.OpenGiven(root, access, *o.Config)
+	}
+	return tree.Open(ctx, root, access)
+}
+
+// channelsSaid says whether the channels to read every repository in, where
+// they were said, are at least one: said before anything is opened or made.
+func (o Open) channelsSaid() error {
+	if o.Channels != nil && len(o.Channels) == 0 {
+		return errorf(orbital.CodeInvalidChannel,
+			"invalid channel: no channels were given to read the repositories in: at least one is required")
+	}
+	return nil
 }
 
 // runAgain runs the program again under sudo, in the place of this one.
@@ -529,6 +595,12 @@ func (o *Orbital) bring(given string) (*Brought, error) {
 // name, and packages that are given as a file or by a URL, together. See
 // [ProposeWith] for how one that is given takes part.
 //
+// One that names a version, a release or a build, is installed at that
+// version: where another build of the package is installed, it is replaced
+// by the one that is named, whether that is newer or older. This is how a
+// package is moved to a version that is chosen, and an update is not: an
+// update names no version.
+//
 // One at a URL is fetched now, to a place that is kept until this is closed.
 func (o *Orbital) ProposeInstall(targets ...InstallTarget) (*Proposal, error) {
 	var requests []orbital.Request
@@ -571,7 +643,9 @@ func (o *Orbital) ProposeRemove(dependents Dependents, names ...orbital.Referenc
 }
 
 // ProposeUpdate proposes updating the packages names name, or with none,
-// every installed package.
+// every installed package: each is moved to the best there is to install of
+// it. No version is named, and none can be: a package is moved to a version
+// that is chosen by installing that version.
 func (o *Orbital) ProposeUpdate(names ...orbital.Reference) (*Proposal, error) {
 	jobs, err := UpdateJobs(o.tree, names, o.chooser)
 	if err != nil {
@@ -701,6 +775,49 @@ func (o *Orbital) Status(request orbital.Reference) (*PackageStatus, error) {
 		return nil, err
 	}
 	return Status(o.tree, name)
+}
+
+// Releases returns the releases of the name a request names: what is
+// installed of it and what there is to install, with the builds of one
+// release taken together. The name is resolved as [Orbital.Status] resolves
+// it.
+//
+// It fails with [orbital.CodeNoSuchPackage] where nothing of the name is
+// installed and no repository of the trust list has it.
+func (o *Orbital) Releases(request orbital.Reference) (*Releases, error) {
+	name, err := Resolve(o.tree, request, o.chooser)
+	if err != nil {
+		return nil, err
+	}
+	return ReleasesIn(o.tree, name)
+}
+
+// Search returns the releases of every name that is installed or that there
+// is to install and is what query asks for, in the order of the names: see
+// [Search].
+func (o *Orbital) Search(query Query) ([]Releases, error) { return Search(o.tree, query) }
+
+// InstalledMatching returns the installed packages that are what query asks
+// for, in the order of the names.
+func (o *Orbital) InstalledMatching(query Query) ([]solve.Installed, error) {
+	return InstalledMatching(o.tree, query)
+}
+
+// OwnerOf returns the installed package that has the file at path, or nil
+// where the path is not in this tree or no package has a file there: see
+// [OwnerOf].
+func (o *Orbital) OwnerOf(path string) (*orbital.PackageName, error) { return OwnerOf(o.tree, path) }
+
+// OwnPackage returns the installed package the program that is running
+// belongs to: the one that has the program's own file, with symlinks
+// followed. It is nil where the program is not in this tree, or is a file no
+// package put there.
+func (o *Orbital) OwnPackage() (*orbital.PackageName, error) {
+	program, err := os.Executable()
+	if err != nil {
+		return nil, ioAt("the program", err)
+	}
+	return o.OwnerOf(program)
 }
 
 // Info returns the header of the package a request names.

@@ -5,8 +5,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 )
 
 // Every operation on a tree is to read it or to change it. One that only
@@ -60,6 +62,9 @@ type Tree struct {
 	root   string
 	config Config
 	access Access
+	// channels is the channels every repository is read in, where they are
+	// not those of its entry in the trust list, or nil.
+	channels []repository.Channel
 	// progress is what listens to what is done to the tree, or nil.
 	progress Progress
 	// logger is where what is done is logged, or nil for nowhere.
@@ -138,6 +143,31 @@ func Init(root string, config Config) (*Tree, error) {
 	return open(root, Writable, func(string) (Config, error) { return config, nil })
 }
 
+// InitGiven is [Init]: the tree that is opened has config as it was given,
+// and nothing is evaluated. The Rust implementation reads the configuration
+// of a tree it has made back from the file, and has this for a program that
+// keeps the configuration itself. Here a tree that was just made is never
+// read back, so the two are one, and this is for the program that says so.
+func InitGiven(root string, config Config) (*Tree, error) { return Init(root, config) }
+
+// OpenGiven is [Open], with the tree's configuration given and not read:
+// tree.pkl is not evaluated, and config is what the tree is opened with. The
+// directory is still a tree by having the file.
+//
+// This is for a program that keeps the configuration of its tree itself.
+// What the file says is not looked at, so a configuration that differs from
+// it is not noticed here.
+//
+// It fails as [Open] does, without what reading the configuration gives, and
+// with [orbital.CodeInvalidPlatform] for a configuration that no tree may
+// have.
+func OpenGiven(root string, access Access, config Config) (*Tree, error) {
+	if _, err := NewConfig(config.Platform); err != nil {
+		return nil, err
+	}
+	return open(root, access, func(string) (Config, error) { return config, nil })
+}
+
 // Open opens the tree at root, and reads its configuration.
 //
 // To read it, nothing is locked and nothing is asked of who runs this. To
@@ -211,6 +241,42 @@ func (t *Tree) Root() string { return t.root }
 
 // Config returns the tree's configuration.
 func (t *Tree) Config() Config { return t.config }
+
+// SetChannels says the channels every repository of the trust list is read
+// in from here on, in the place of those of its entry: what the repositories
+// have to install is then what they have in these. With nil, each is read in
+// the channels of its entry again.
+//
+// Nothing is written: the trust list keeps the channels it has, and this is
+// of the tree that is open and not of the tree.
+//
+// It fails with [orbital.CodeInvalidChannel] for channels that are not nil
+// and are none at all, with nothing changed.
+func (t *Tree) SetChannels(channels []repository.Channel) error {
+	if channels == nil {
+		t.channels = nil
+		return nil
+	}
+	if len(channels) == 0 {
+		return errorf(orbital.CodeInvalidChannel,
+			"invalid channel: no channels were given to read the repositories in: at least one is required")
+	}
+	// in order, each once, as the trust list gives those of an entry
+	said := slices.Clone(channels)
+	slices.Sort(said)
+	t.channels = slices.Compact(said)
+	return nil
+}
+
+// ChannelsOf returns the channels a repository of the trust list is read
+// in: those that were said for every repository, or where none were, those
+// of its entry.
+func (t *Tree) ChannelsOf(entry TrustEntry) []repository.Channel {
+	if t.channels != nil {
+		return t.channels
+	}
+	return entry.Channels
+}
 
 // SetLogger says where what is done to the tree is logged from here on. With
 // nil, it is logged nowhere.

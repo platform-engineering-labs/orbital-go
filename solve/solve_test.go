@@ -117,7 +117,7 @@ func texts[T interface{ String() string }](values []T) []string {
 }
 
 func TestSolveVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/solve.json", 76,
+	vectortest.Run(t, "../testdata/vectors/solve.json", 80,
 		func(c solveCase) string { return c.Name },
 		func(t *testing.T, c solveCase) {
 			solution, err := c.solve()

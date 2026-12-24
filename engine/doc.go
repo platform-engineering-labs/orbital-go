@@ -7,10 +7,11 @@
 //     Which is [At] a path, the [Current] tree, or the tree [OfProgram].
 //     Nothing is on unless it is asked for: a tree is opened to read.
 //   - What is asked of it: [InstallTarget], made by [Package], [File] and
-//     [URL] or read by [ParseInstallTarget]; [Dependents]; [Treefile]; and
-//     for a repository of the trust list, [View].
-//   - What it gives: [Proposal], [Applied], [Marked], [Fetch],
-//     [PackageStatus], [TrustedRepository], [Listed], and from a refresh a
+//     [URL] or read by [ParseInstallTarget]; [Dependents]; [Treefile];
+//     [Query]; and for a repository of the trust list, [View].
+//   - What it gives: [Proposal], [Applied], [PackageChange], [Marked],
+//     [Fetch], [PackageStatus], [Releases] with each [Release] and its
+//     [Standing], [TrustedRepository], [Listed], and from a refresh a
 //     tree.RefreshReport.
 //   - What a program gives it: a tree.Remote, which reaches outside a tree,
 //     of which [Online] is the standard one; a [Chooser], which chooses when
@@ -32,7 +33,9 @@
 //     [Obtained] and [Archives].
 //   - Names: [Resolve], [ResolveInstalled], [InstallJobs], [RemoveJobs] and
 //     [UpdateJobs].
-//   - Reading: [Status], [Available], [Info] and [Contents].
+//   - Reading: [Status], [Available], [Info] and [Contents]; [ReleasesIn]
+//     and [ReleasesOf], [Search], [InstalledMatching] and [OwnerOf]; and
+//     [ChangesOf], which folds operations into what is done to each package.
 //   - Without installing: [FetchPackages] and [Validate], and [Bring],
 //     [Brought] and [IsFile] for a package that is given as a file.
 //   - The process: [FindSudo], [SudoCommand], [SudoPlaces] and [NoBanner], by

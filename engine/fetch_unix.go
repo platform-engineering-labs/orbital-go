@@ -108,7 +108,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 		}
 		trusts[publisher] = trust
 		for _, one := range copies {
-			found, err := entriesOf(one.kept, entry.Channels, false)
+			found, err := entriesOf(one.kept, t.ChannelsOf(entry), false)
 			if err != nil {
 				return nil, err
 			}

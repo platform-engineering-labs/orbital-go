@@ -4,7 +4,9 @@ package engine
 
 import (
 	"cmp"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/solve"
@@ -41,13 +43,21 @@ func statusIn(name orbital.PackageName, installed []solve.Installed, pool *solve
 	if status.Installed == nil && len(status.Candidates) == 0 {
 		return nil, nil
 	}
-	if held := status.Installed; held != nil && len(status.Candidates) > 0 && !held.Frozen {
-		if best := status.Candidates[0]; best.Version != held.Header.Version {
-			id, err := best.ID()
-			if err != nil {
-				return nil, err
+	// the best there is that is not older than what is installed: an update
+	// does not move a package back
+	if held := status.Installed; held != nil && !held.Frozen {
+		for _, best := range status.Candidates {
+			if best.Version.Compare(held.Header.Version) < 0 {
+				continue
 			}
-			status.Update = &id
+			if best.Version != held.Header.Version {
+				id, err := best.ID()
+				if err != nil {
+					return nil, err
+				}
+				status.Update = &id
+			}
+			break
 		}
 	}
 	return status, nil
@@ -143,4 +153,179 @@ func Contents(t *tree.Tree, name orbital.PackageName) (*orbital.Manifest, error)
 		return nil, errorf(orbital.CodeNotInstalled, "%s is not installed", name)
 	}
 	return record.Manifest, nil
+}
+
+// releasesIn returns the releases of a name, among what is installed and
+// what a pool has.
+func releasesIn(name orbital.PackageName, installed []solve.Installed, pool *solve.Pool) (*Releases, error) {
+	var held *solve.Installed
+	for index := range installed {
+		if installed[index].Header.PackageName() == name {
+			held = &installed[index]
+			break
+		}
+	}
+	return ReleasesOf(name, held, pool.Candidates(name))
+}
+
+// ReleasesIn returns the releases of the name in the tree: see [ReleasesOf],
+// which this gives what is installed of the name and what there is to
+// install of it. Nothing is refreshed.
+//
+// It fails with [orbital.CodeNoSuchPackage], as [Status] does.
+func ReleasesIn(t *tree.Tree, name orbital.PackageName) (*Releases, error) {
+	installed, err := installedIn(t)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := Pool(t)
+	if err != nil {
+		return nil, err
+	}
+	found, err := releasesIn(name, installed, pool)
+	if err != nil {
+		return nil, err
+	}
+	if found.IsEmpty() {
+		return nil, noPackageOf(name)
+	}
+	return found, nil
+}
+
+// InstalledMatching returns the installed packages whose headers are what
+// query asks for, in the order of the names.
+func InstalledMatching(t *tree.Tree, query Query) ([]solve.Installed, error) {
+	installed, err := installedIn(t)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(installed, func(one solve.Installed) bool { return !query.Matches(one.Header) }), nil
+}
+
+// Search returns the releases of every name that is installed or that there
+// is a package to install of, and is what query asks for, in the order of
+// the names.
+//
+// A name is what the header that describes it says: that of the preferred
+// build of its newest release. So a name is found by what it is now, and not
+// by what an older release of it was.
+func Search(t *tree.Tree, query Query) ([]Releases, error) {
+	installed, err := installedIn(t)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := Pool(t)
+	if err != nil {
+		return nil, err
+	}
+	names := pool.Names()
+	for _, one := range installed {
+		names = append(names, one.Header.PackageName())
+	}
+	slices.SortFunc(names, orbital.PackageName.Compare)
+	var all []Releases
+	for _, name := range slices.Compact(names) {
+		found, err := releasesIn(name, installed, pool)
+		if err != nil {
+			return nil, err
+		}
+		if newest := found.Newest(); newest != nil && query.Matches(newest.Preferred()) {
+			all = append(all, *found)
+		}
+	}
+	return all, nil
+}
+
+// canonical returns the path with its symlinks followed, from the root of
+// the file system.
+func canonical(path string) (string, error) {
+	whole, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(whole)
+}
+
+// within returns the path within the tree of what is at path, where that is
+// in the tree and is a path a package may have something at.
+func within(root, path string) (orbital.TreePath, bool) {
+	inside, found := strings.CutPrefix(path, strings.TrimSuffix(root, "/")+"/")
+	if !found {
+		return "", false
+	}
+	at, err := orbital.ParseTreePath(inside)
+	return at, err == nil
+}
+
+// asGiven returns the path as it was given, in the directory it is really
+// in: the symlinks of its directory followed, and not its own. It is "" for
+// a path that names nothing in a directory, as / and one that ends in .. do.
+func asGiven(path string) string {
+	// what it ends in says nothing of where it is
+	for {
+		trimmed := strings.TrimSuffix(strings.TrimRight(path, "/"), "/.")
+		if trimmed == path {
+			break
+		}
+		path = trimmed
+	}
+	dir, name := filepath.Split(path)
+	if name == "" || name == "." || name == ".." {
+		return ""
+	}
+	if dir == "" {
+		dir = "."
+	}
+	real, err := canonical(dir)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(real, name)
+}
+
+// OwnerOf returns the installed package that has the file at path, or nil
+// where the path is not in the tree or no package has a file there.
+//
+// The path is looked for with its symlinks followed, so that a program that
+// is run by a symlink to it is found as the file it is. Where no package has
+// that, it is looked for as it was given, with the symlinks of the directory
+// it is in followed and not its own: a symlink that a package installed is
+// that package's. A directory is not a file, and is no package's here.
+//
+// It fails with [orbital.CodeIO] where the path cannot be followed: nothing
+// is there.
+func OwnerOf(t *tree.Tree, path string) (*orbital.PackageName, error) {
+	root, err := canonical(t.Root())
+	if err != nil {
+		return nil, ioAt(t.Root(), err)
+	}
+	real, err := canonical(path)
+	if err != nil {
+		return nil, ioAt(path, err)
+	}
+	places := []string{real}
+	if given := asGiven(path); given != "" {
+		places = append(places, given)
+	}
+	state, err := t.State()
+	if err != nil {
+		return nil, err
+	}
+	defer state.Close()
+	for _, place := range places {
+		at, inside := within(root, place)
+		if !inside {
+			continue
+		}
+		owners, err := state.Owners(at)
+		if err != nil {
+			return nil, err
+		}
+		for _, owner := range owners {
+			if owner.Kind != tree.KindDir && owner.Kind != "" {
+				return &owner.Package, nil
+			}
+		}
+	}
+	return nil, nil
 }

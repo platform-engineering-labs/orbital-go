@@ -1,0 +1,717 @@
+[
+  {
+    "name": "nothing-is-installed",
+    "package": "a.example/app",
+    "candidates": [
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ]
+        }
+      ],
+      "installed": null,
+      "newest": "2.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "nothing-at-all",
+    "package": "a.example/app",
+    "candidates": [],
+    "expect": {
+      "releases": [],
+      "installed": null,
+      "newest": null,
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "the-builds-of-a-release-are-one-release",
+    "package": "a.example/app",
+    "candidates": [
+      "a.example/app@1.0.0_20261223T093000Z",
+      "a.example/app@1.0.0_20261222T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261223T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261223T093000Z",
+            "a.example/app@1.0.0_20261222T093000Z",
+            "a.example/app@1.0.0_20261221T093000Z"
+          ]
+        }
+      ],
+      "installed": null,
+      "newest": "1.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "the-installed-build-is-in-no-repository",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.5.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.5.0",
+          "preferred": "a.example/app@1.5.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.5.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "older"
+        }
+      ],
+      "installed": "1.5.0",
+      "newest": "2.0.0",
+      "update": "2.0.0",
+      "update_build": "a.example/app@2.0.0_20261221T093000Z"
+    }
+  },
+  {
+    "name": "the-installed-build-beside-a-repositorys",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261223T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.0.0_20261222T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261222T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261223T093000Z",
+            "a.example/app@1.0.0_20261222T093000Z",
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "1.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "only-older-releases-are-no-update",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@2.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.5.0_20261222T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        },
+        {
+          "version": "1.5.0",
+          "preferred": "a.example/app@1.5.0_20261222T093000Z",
+          "builds": [
+            "a.example/app@1.5.0_20261222T093000Z"
+          ],
+          "standing": "older"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "older"
+        }
+      ],
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "what-is-older-is-passed-over-for-an-update",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@2.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.0.0_20261221T093000Z",
+      "a.example/app@3.0.0_20261221T093000Z",
+      "a.example/app@2.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "3.0.0",
+          "preferred": "a.example/app@3.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@3.0.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "older"
+        }
+      ],
+      "installed": "2.0.0",
+      "newest": "3.0.0",
+      "update": "3.0.0",
+      "update_build": "a.example/app@3.0.0_20261221T093000Z"
+    }
+  },
+  {
+    "name": "the-installed-is-the-newest",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@2.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "older"
+        }
+      ],
+      "installed": "2.0.0",
+      "newest": "2.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "a-newer-build-of-the-installed-release",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.0.0_20261222T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261222T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261222T093000Z",
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "1.0.0",
+      "update": "1.0.0",
+      "update_build": "a.example/app@1.0.0_20261222T093000Z"
+    }
+  },
+  {
+    "name": "a-newer-release",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@2.0.0_20261222T093000Z",
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261222T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261222T093000Z",
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "2.0.0",
+      "update": "2.0.0",
+      "update_build": "a.example/app@2.0.0_20261222T093000Z"
+    }
+  },
+  {
+    "name": "a-frozen-package-has-no-update",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z",
+      "frozen": true
+    },
+    "candidates": [
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261222T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261222T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261222T093000Z",
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "2.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "pre-releases-are-in-version-order",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@2.0.0-rc.1_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@2.0.0-rc.10_20261221T093000Z",
+      "a.example/app@2.0.0-rc.2_20261221T093000Z",
+      "a.example/app@2.0.0-rc.1_20261221T093000Z",
+      "a.example/app@2.0.0-beta_20261221T093000Z",
+      "a.example/app@1.9.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "2.0.0-rc.10",
+          "preferred": "a.example/app@2.0.0-rc.10_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-rc.10_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "2.0.0-rc.2",
+          "preferred": "a.example/app@2.0.0-rc.2_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-rc.2_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "2.0.0-rc.1",
+          "preferred": "a.example/app@2.0.0-rc.1_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-rc.1_20261221T093000Z"
+          ],
+          "standing": "installed"
+        },
+        {
+          "version": "2.0.0-beta",
+          "preferred": "a.example/app@2.0.0-beta_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-beta_20261221T093000Z"
+          ],
+          "standing": "older"
+        },
+        {
+          "version": "1.9.0",
+          "preferred": "a.example/app@1.9.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.9.0_20261221T093000Z"
+          ],
+          "standing": "older"
+        }
+      ],
+      "installed": "2.0.0-rc.1",
+      "newest": "2.0.0",
+      "update": "2.0.0",
+      "update_build": "a.example/app@2.0.0_20261221T093000Z"
+    }
+  },
+  {
+    "name": "a-pre-release-is-the-newest",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@2.0.0-rc.1_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0-rc.1",
+          "preferred": "a.example/app@2.0.0-rc.1_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-rc.1_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "2.0.0-rc.1",
+      "update": "2.0.0-rc.1",
+      "update_build": "a.example/app@2.0.0-rc.1_20261221T093000Z"
+    }
+  },
+  {
+    "name": "a-later-repository-has-a-newer-build",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.0.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261222T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261222T093000Z",
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "1.0.0",
+      "update": null,
+      "update_build": null
+    }
+  },
+  {
+    "name": "a-later-repository-has-a-newer-release",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.5.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z",
+      "a.example/app@2.0.0_20261221T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.5.0",
+          "preferred": "a.example/app@1.5.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.5.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "2.0.0",
+      "update": "1.5.0",
+      "update_build": "a.example/app@1.5.0_20261221T093000Z"
+    }
+  },
+  {
+    "name": "a-release-is-found-by-a-version",
+    "package": "a.example/app",
+    "candidates": [
+      "a.example/app@2.0.0_20261221T093000Z",
+      "a.example/app@2.0.0-rc.1_20261221T093000Z",
+      "a.example/app@1.0.0_20261222T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "find": [
+      "1.0.0",
+      "2.0.0-rc.1",
+      "3.0.0",
+      "1.0.0-rc.1",
+      "1.0.0_20261221T093000Z",
+      "1.0.0_20261222T093000Z",
+      "1.0.0_20261223T093000Z",
+      "2.0.0_20261222T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0",
+          "preferred": "a.example/app@2.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0_20261221T093000Z"
+          ]
+        },
+        {
+          "version": "2.0.0-rc.1",
+          "preferred": "a.example/app@2.0.0-rc.1_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-rc.1_20261221T093000Z"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261222T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261222T093000Z",
+            "a.example/app@1.0.0_20261221T093000Z"
+          ]
+        }
+      ],
+      "installed": null,
+      "newest": "2.0.0",
+      "update": null,
+      "update_build": null,
+      "find": [
+        "1.0.0",
+        "2.0.0-rc.1",
+        null,
+        null,
+        "1.0.0",
+        "1.0.0",
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "name": "the-newest-release-that-is-at-least-a-version",
+    "package": "a.example/app",
+    "candidates": [
+      "a.example/app@2.0.0-rc.1_20261221T093000Z",
+      "a.example/app@1.5.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "at_least": [
+      "1.0.0",
+      "1.5.0",
+      "1.5.1",
+      "2.0.0",
+      "2.0.0-rc.2",
+      "2.0.1",
+      "2.0.0_20261223T093000Z"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "2.0.0-rc.1",
+          "preferred": "a.example/app@2.0.0-rc.1_20261221T093000Z",
+          "builds": [
+            "a.example/app@2.0.0-rc.1_20261221T093000Z"
+          ]
+        },
+        {
+          "version": "1.5.0",
+          "preferred": "a.example/app@1.5.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.5.0_20261221T093000Z"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ]
+        }
+      ],
+      "installed": null,
+      "newest": "2.0.0-rc.1",
+      "update": null,
+      "update_build": null,
+      "newest_at_least": [
+        "2.0.0-rc.1",
+        "2.0.0-rc.1",
+        "2.0.0-rc.1",
+        "2.0.0-rc.1",
+        "2.0.0-rc.1",
+        null,
+        "2.0.0-rc.1"
+      ]
+    }
+  },
+  {
+    "name": "at-least-passes-over-what-is-below",
+    "package": "a.example/app",
+    "installed": {
+      "id": "a.example/app@1.0.0_20261221T093000Z"
+    },
+    "candidates": [
+      "a.example/app@1.2.0_20261221T093000Z",
+      "a.example/app@1.1.0_20261221T093000Z",
+      "a.example/app@1.0.0_20261221T093000Z"
+    ],
+    "at_least": [
+      "1.1.0",
+      "1.2.0",
+      "1.3.0",
+      "0.1.0"
+    ],
+    "expect": {
+      "releases": [
+        {
+          "version": "1.2.0",
+          "preferred": "a.example/app@1.2.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.2.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.1.0",
+          "preferred": "a.example/app@1.1.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.1.0_20261221T093000Z"
+          ],
+          "standing": "newer"
+        },
+        {
+          "version": "1.0.0",
+          "preferred": "a.example/app@1.0.0_20261221T093000Z",
+          "builds": [
+            "a.example/app@1.0.0_20261221T093000Z"
+          ],
+          "standing": "installed"
+        }
+      ],
+      "installed": "1.0.0",
+      "newest": "1.2.0",
+      "update": "1.2.0",
+      "update_build": "a.example/app@1.2.0_20261221T093000Z",
+      "newest_at_least": [
+        "1.2.0",
+        "1.2.0",
+        null,
+        "1.2.0"
+      ]
+    }
+  }
+]

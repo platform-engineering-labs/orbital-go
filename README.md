@@ -43,6 +43,24 @@ for _, operation := range proposal.Operations() {
 }
 applied, err := opened.Apply(proposal)
 
+// what a program that embeds Orbital asks without version arithmetic: the
+// releases of a package, the package a file is of, and packages by what
+// their headers say
+releases, err := opened.Releases(target.Request.Reference)
+if update := releases.Update(); update != nil {
+	fmt.Println("an update would move to", update.Version())
+}
+own, err := opened.OwnPackage() // nil where the program is in no package of this tree
+plugins, err := opened.Search(engine.NewQuery().Metadata("formae", "kind", "plugin"))
+for _, change := range applied.Changes() {
+	fmt.Println(change.Name(), change.IsInstall(), change.IsChange(), change.IsRemoval())
+}
+
+// a tree whose configuration the program keeps itself: tree.pkl is not
+// evaluated, and every repository is read in the channels given, with the
+// trust list left as it is
+opened, err = engine.Open{Which: engine.At("/opt/pel"), Config: &config, Channels: channels}.Open(ctx)
+
 // a repository of the trust list, by its one name
 name, err := repository.ParseRepositoryName("platform.engineering/pel")
 pel, err := opened.Repository(name)

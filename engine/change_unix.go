@@ -66,6 +66,11 @@ func (p *Proposal) Reverses() *tree.TransactionID { return p.reverses }
 // Operations returns what would be done to packages, in order.
 func (p *Proposal) Operations() []tree.Operation { return p.operations }
 
+// Changes returns what would be done to each package, in the order of the
+// names: the operations, with the removing of one build of a name and the
+// installing of another taken together as one change of that name.
+func (p *Proposal) Changes() []PackageChange { return ChangesOf(p.operations) }
+
 // Fetch returns the packages that would be fetched, in the order they are
 // installed.
 func (p *Proposal) Fetch() []Fetch { return p.fetch }
@@ -93,7 +98,15 @@ type Applied struct {
 	// Marked is the packages that are installed and stayed, and were
 	// recorded anew as asked for or as not, in the order of their names.
 	Marked []Marked
+	// operations is what the transaction did, in order.
+	operations []tree.Operation
 }
+
+// Changes returns what was done to each package, in the order of the names:
+// the operations of the transaction that was made, folded as
+// [Proposal.Changes] folds them. Where no transaction was made there are
+// none.
+func (a *Applied) Changes() []PackageChange { return ChangesOf(a.operations) }
 
 // IsNoop reports whether nothing at all was changed.
 func (a *Applied) IsNoop() bool { return a.Transaction == nil && len(a.Marked) == 0 }
@@ -144,8 +157,9 @@ func installedIn(t *tree.Tree) ([]solve.Installed, error) {
 
 // Pool returns the packages there are for the tree to install: those that
 // the copies of metadata it has list, of the repositories of its trust list
-// that are used, in the channels it takes from each. A repository's place in
-// the trust list is the priority of its packages.
+// that are used, in the channels it takes from each: see
+// [tree.Tree.ChannelsOf]. A repository's place in the trust list is the
+// priority of its packages.
 //
 // Nothing is refreshed: the pool is of what the last refresh brought.
 func Pool(t *tree.Tree) (*solve.Pool, error) {
@@ -159,7 +173,7 @@ func Pool(t *tree.Tree) (*solve.Pool, error) {
 	}
 	for place, entry := range entries {
 		err := copies(t, entry, func(metadata *repository.Metadata) (bool, error) {
-			listed, err := metadata.Entries(entry.Channels)
+			listed, err := metadata.Entries(t.ChannelsOf(entry))
 			if err != nil {
 				return false, err
 			}
@@ -242,13 +256,14 @@ func listed(t *tree.Tree, entries []tree.TrustEntry, id orbital.ID) (*repository
 		if entry.Address.Publisher != id.Name.Publisher {
 			continue
 		}
+		taken := t.ChannelsOf(entry)
 		err := copies(t, entry, func(metadata *repository.Metadata) (bool, error) {
 			one, err := metadata.Get(id)
 			if err != nil || one == nil {
 				return false, err
 			}
 			if !slices.ContainsFunc(one.Channels, func(held repository.Channel) bool {
-				return slices.Contains(entry.Channels, held)
+				return slices.Contains(taken, held)
 			}) {
 				return false, nil
 			}
@@ -744,6 +759,20 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 			return nil, err
 		}
 		applied.Transaction, applied.Marked = &id, marked
+		// what was done is what the transaction says, which for one that
+		// reverses another was worked out again when it began
+		state, err := t.State()
+		if err != nil {
+			return nil, err
+		}
+		done, err := state.Transaction(id)
+		state.Close()
+		if err != nil {
+			return nil, err
+		}
+		if done != nil {
+			applied.operations = done.Operations
+		}
 	}
 	if proposal.exactly {
 		rest, err := recordAsked(t, proposal.asked, func(orbital.PackageName) bool { return true })
