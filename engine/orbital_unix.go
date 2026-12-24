@@ -87,7 +87,8 @@ type Open struct {
 	Managed             bool
 	// Config is the tree's configuration, for a program that keeps it
 	// itself: tree.pkl is then not read, and nothing is evaluated to open
-	// the tree. With nil, the file is evaluated, and says the configuration.
+	// the tree. With nil, LoadConfig reads the file, and says the
+	// configuration.
 	//
 	//   - A tree that is opened has this for its configuration, whatever its
 	//     file says: the file is not looked at, and is not written.
@@ -99,6 +100,19 @@ type Open struct {
 	//
 	// A directory is a tree by having the file, with this or without it.
 	Config *tree.Config
+	// LoadConfig reads the tree's configuration from its tree.pkl, where
+	// Config is nil: with Config, it is not used. This package evaluates no
+	// Pkl, so the program says how the file is read: treefile.Config, of the
+	// package treefile, evaluates it with Pkl.
+	//
+	// One of the two is given wherever a tree that is there is opened:
+	// [Open.Open], [Open.WithTreefile], and [Open.Init] with Force, which
+	// opens the tree that is there to destroy it. With neither, those are
+	// [orbital.CodeInvalidRequest], said before anything is changed.
+	// [Open.Root] and [Open.Ready] need neither, and neither does
+	// [Open.Init] without Force: a tree that was just made has the
+	// configuration it was made with.
+	LoadConfig tree.ConfigLoader
 	// Channels is the channels every repository of the trust list is read
 	// in, in the place of those of its entry: at least one. With nil, each
 	// is read in the channels of its entry. One that is not nil and has
@@ -227,7 +241,9 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 // Init makes the tree, with config, and opens it to be changed. The
 // repositories that were given are its trust list: this is where ops gives a
 // new tree the default ones. It fails as [tree.Init] does, and as adding a
-// repository does.
+// repository does; and with Force, which opens a tree that is there to
+// destroy it, with [orbital.CodeInvalidRequest] where neither Config nor
+// LoadConfig was given, with nothing destroyed.
 func (o Open) Init(config tree.Config) (*Orbital, error) {
 	root, err := o.Root()
 	if err != nil {
@@ -255,12 +271,19 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 		}
 		listed[entry.Repository()] = true
 	}
+	if o.Force {
+		// said whether a tree is there or not, so that it does not wait for
+		// the day one is
+		if err := o.configSaid(); err != nil {
+			return nil, err
+		}
+	}
 	if o.Force && tree.IsTree(root) {
 		// as whoever the tree that is there is to be changed by
 		if err := o.switchUser(root); err != nil {
 			return nil, err
 		}
-		there, err := o.treeAt(context.Background(), root, tree.Writable)
+		there, err := o.treeAt(root, tree.Writable)
 		if err != nil {
 			return nil, err
 		}
@@ -325,16 +348,24 @@ func (o Open) switchUser(root string) error {
 // opened, and where repositories were declared and no transaction is open,
 // the trust list is made to be them.
 //
-// It fails as [Open.Root] and [tree.Open] do: with [orbital.CodePrivileged]
-// and [orbital.CodeNotOwner] where the tree is another user's and switching
-// was not asked for; with [orbital.CodePrivileged] too where no sudo is
-// found; and as changing the trust list does.
+// The tree's configuration is Config where that was given, and is otherwise
+// read by LoadConfig. ctx is not used to read it: a loader carries its own.
+//
+// It fails as [Open.Root] and [tree.Open] do: with
+// [orbital.CodeInvalidRequest] where neither Config nor LoadConfig was
+// given, before anything is done; with [orbital.CodePrivileged] and
+// [orbital.CodeNotOwner] where the tree is another user's and switching was
+// not asked for; with [orbital.CodePrivileged] too where no sudo is found;
+// and as changing the trust list does.
 func (o Open) Open(ctx context.Context) (*Orbital, error) {
 	root, err := o.Root()
 	if err != nil {
 		return nil, err
 	}
 	if err := o.channelsSaid(); err != nil {
+		return nil, err
+	}
+	if err := o.configSaid(); err != nil {
 		return nil, err
 	}
 	access := tree.ReadOnly
@@ -346,7 +377,7 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 			return nil, err
 		}
 	}
-	opened, err := o.treeAt(ctx, root, access)
+	opened, err := o.treeAt(root, access)
 	if err != nil {
 		return nil, err
 	}
@@ -372,7 +403,9 @@ func (o Open) Open(ctx context.Context) (*Orbital, error) {
 //   - The trust list is made to be the file's repositories, whatever
 //     repositories were given otherwise.
 //
-// It fails as [Open.Init] and [Open.Open] do; with
+// It fails as [Open.Init] and [Open.Open] do, and with
+// [orbital.CodeInvalidRequest] where neither Config nor LoadConfig was
+// given, whether there is a tree or not; with
 // [orbital.CodeInvalidPlatform] where the tree is for another platform than
 // the file says, or the machine's is not one a tree may be for; and with
 // [orbital.CodeUnfinishedTransaction] where the tree has a transaction open,
@@ -384,6 +417,11 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 	}
 	root, err := o.Root()
 	if err != nil {
+		return nil, err
+	}
+	// whether there is a tree or not: one that is made here is opened the
+	// next time
+	if err := o.configSaid(); err != nil {
 		return nil, err
 	}
 	o.Writable = true
@@ -444,12 +482,23 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 }
 
 // treeAt opens the tree at root: with the configuration that was given, and
-// its file not read, or with what its file says.
-func (o Open) treeAt(ctx context.Context, root string, access tree.Access) (*tree.Tree, error) {
+// its file not read, or with what LoadConfig reads of its file.
+func (o Open) treeAt(root string, access tree.Access) (*tree.Tree, error) {
 	if o.Config != nil {
 		return tree.OpenGiven(root, access, *o.Config)
 	}
-	return tree.Open(ctx, root, access)
+	return tree.Open(root, access, o.LoadConfig)
+}
+
+// configSaid says whether there is a way to have the configuration of a tree
+// that is opened: it was given, or how to read it was. Said before anything
+// is opened, made or destroyed, and as [tree.Open] says it.
+func (o Open) configSaid() error {
+	if o.Config == nil && o.LoadConfig == nil {
+		return errorf(orbital.CodeInvalidRequest,
+			"tree.pkl: no way to read the tree's configuration was given: give the configuration, or a loader such as treefile.Config")
+	}
+	return nil
 }
 
 // channelsSaid says whether the channels to read every repository in, where

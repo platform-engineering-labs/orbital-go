@@ -1,14 +1,12 @@
 package engine
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
-	"github.com/platform-engineering-labs/orbital-go/schema"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
@@ -18,6 +16,10 @@ import (
 // and is evaluated in the program, as a tree's tree.pkl is. It says the
 // tree's platform, how it verifies, its repositories and its packages, and
 // it is all of them: applying it makes the tree be what it says.
+//
+// Nothing is evaluated here: this package has no Pkl in it. The package
+// treefile evaluates a Treefile, with treefile.Load, and gives what it
+// evaluated to [TreefileOf].
 
 // TreefileName is the name a Treefile has.
 const TreefileName = "Treefile"
@@ -122,19 +124,14 @@ func (f *fields) finish() error {
 	return nil
 }
 
-// LoadTreefile evaluates the Treefile at path.
+// TreefileOf returns the Treefile that a file evaluated to: evaluated is the
+// file's value as the schema package gives it, an object whose numbers are
+// [json.Number]. The package treefile evaluates the file, with
+// treefile.Load, and gives what it is here.
 //
-// It may import the schema, Pkl's own modules and files. It reads nothing:
-// not the environment, not a property and not a file.
-//
-// It fails with [orbital.CodePkl] when it cannot be evaluated, with
-// [orbital.CodeInvalidTreefile] when what it evaluates to is not the shape
-// of one, and with the error of whichever rule a value breaks.
-func LoadTreefile(ctx context.Context, path string) (*Treefile, error) {
-	evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "the Treefile"})
-	if err != nil {
-		return nil, err
-	}
+// It fails with [orbital.CodeInvalidTreefile] when evaluated is not the
+// shape of a Treefile, and with the error of whichever rule a value breaks.
+func TreefileOf(evaluated any) (*Treefile, error) {
 	top, err := fieldsOf(evaluated, "the Treefile")
 	if err != nil {
 		return nil, err

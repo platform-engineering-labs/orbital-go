@@ -1,12 +1,10 @@
 package tree
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
-	"github.com/platform-engineering-labs/orbital-go/schema"
 )
 
 // Security is how what is installed is verified.
@@ -66,22 +64,25 @@ func (c Config) PKL() string {
 	return text
 }
 
-// LoadConfig evaluates the tree.pkl at path.
+// ConfigLoader gives a tree's configuration, given the path of its tree.pkl.
 //
-// It may import the schema, Pkl's own modules and files. It reads nothing:
-// not the environment, not a property and not a file.
+// This package evaluates no Pkl: a program that has a tree read its file
+// gives [Open] the loader that does, which the package treefile has as
+// treefile.Config, and a program that keeps the configuration itself uses
+// [OpenGiven] and needs none.
+type ConfigLoader func(path string) (Config, error)
+
+// ConfigOf returns the configuration that a tree.pkl evaluated to: evaluated
+// is the file's value as the schema package gives it, an object whose
+// numbers are [json.Number]. The package treefile evaluates the file and
+// gives what it is here.
 //
-// It fails with [orbital.CodePkl] when it cannot be evaluated, with
-// [orbital.CodeInvalidTree] when what it evaluates to is not a tree's
+// It fails with [orbital.CodeInvalidTree] when evaluated is not a tree's
 // configuration, and with [orbital.CodeInvalidPlatform] for a platform that
 // is not a machine's.
-func LoadConfig(ctx context.Context, path string) (Config, error) {
+func ConfigOf(evaluated any) (Config, error) {
 	invalid := func(format string, args ...any) (Config, error) {
 		return Config{}, errorf(orbital.CodeInvalidTree, "invalid tree: tree.pkl: "+format, args...)
-	}
-	evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "tree.pkl"})
-	if err != nil {
-		return Config{}, err
 	}
 	fields, isObject := evaluated.(map[string]any)
 	if !isObject {

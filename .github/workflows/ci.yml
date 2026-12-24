@@ -15,8 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # This module is built with Pkl's C library linked in, and no other way, so
-  # every job has it: the libpkl action restores it, or builds it.
+  # What evaluates Pkl is built with Pkl's C library linked in, and no other
+  # way, so every job that builds the whole module has it: the libpkl action
+  # restores it, or builds it. The job without-pkl has none.
   check:
     runs-on: ubuntu-latest
     steps:
@@ -81,6 +82,46 @@ jobs:
           go test -c -o "$RUNNER_TEMP/opkgfile.test" ./opkgfile
           # with nothing on the PATH, so that no pkl can be run
           (cd opkgfile && env -i PATH=/nonexistent "$RUNNER_TEMP/opkgfile.test" -test.run TestOpkgfileVectors)
+
+  # What a program embeds has no Pkl in it: the model, archives, solving,
+  # repositories, trees and the engine are built and tested with no libpkl,
+  # no tags and no cgo. Only treefile, opkgfile and schema evaluate Pkl.
+  without-pkl:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+      PURE: . ./archive ./solve ./repository/... ./tree ./engine/...
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Build
+        run: go build $PURE
+      - name: Vet
+        run: go vet $PURE
+      - name: Tests
+        run: |
+          set -euo pipefail
+          go test -v $PURE > test.log || { grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL' test.log | tail -n 300; exit 1; }
+          # a test that was renamed would pass without having run
+          for test in TestWhatAProgramEmbedsIsBuiltWithoutPkl TestATreeIsNotOpenedWithNoWayToReadItsConfiguration TestATreeIsNotOpenedWithNoWayToHaveItsConfiguration; do
+            if ! grep -q -- "^--- PASS: ${test}" test.log; then
+              echo "::error::${test} did not run"
+              tail -n 80 test.log
+              exit 1
+            fi
+          done
+      - name: Nothing of Pkl is built into the tree or the engine
+        run: |
+          set -euo pipefail
+          for how in "" "-test"; do
+            go list -deps $how ./engine/... ./tree > deps.log
+            if grep -E 'orbital-go/schema|github.com/apple/pkl-go' deps.log; then
+              echo "::error::the packages above are built into tree or engine, which are to have no Pkl in them"
+              exit 1
+            fi
+          done
 
   audit:
     runs-on: ubuntu-latest

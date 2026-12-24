@@ -1,7 +1,6 @@
 package tree
 
 import (
-	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -168,23 +167,30 @@ func OpenGiven(root string, access Access, config Config) (*Tree, error) {
 	return open(root, access, func(string) (Config, error) { return config, nil })
 }
 
-// Open opens the tree at root, and reads its configuration.
+// Open opens the tree at root, and reads its configuration with load, which
+// is given the path of the tree's tree.pkl. This package evaluates no Pkl:
+// the loader that does is treefile.Config, of the package treefile.
 //
 // To read it, nothing is locked and nothing is asked of who runs this. To
 // change it, whoever runs this must be the tree's owner, and the tree's lock
 // is taken, and waited for while another change holds it.
 //
-// It fails with [orbital.CodeInvalidTree] if there is no tree at root, with
-// what [LoadConfig] gives, and with [orbital.CodePrivileged] and
+// It fails with [orbital.CodeInvalidRequest] where load is nil, before
+// anything else is looked at; with [orbital.CodeInvalidTree] if there is no
+// tree at root; with what load gives; and with [orbital.CodePrivileged] and
 // [orbital.CodeNotOwner] to change a tree that is not the user's: see
 // [MayWrite].
-func Open(ctx context.Context, root string, access Access) (*Tree, error) {
-	return open(root, access, func(path string) (Config, error) { return LoadConfig(ctx, path) })
+func Open(root string, access Access, load ConfigLoader) (*Tree, error) {
+	if load == nil {
+		return nil, errorf(orbital.CodeInvalidRequest,
+			"tree.pkl: no way to read the tree's configuration was given: give the configuration, or a loader such as treefile.Config")
+	}
+	return open(root, access, load)
 }
 
 // open opens a tree whose configuration load gives. A tree that was just
 // made has the one it was made with, and needs no Pkl to be told it.
-func open(root string, access Access, load func(path string) (Config, error)) (*Tree, error) {
+func open(root string, access Access, load ConfigLoader) (*Tree, error) {
 	if !IsTree(root) {
 		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: no tree found at %s", root)
 	}

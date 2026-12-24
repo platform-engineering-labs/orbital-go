@@ -4,11 +4,13 @@ package engine_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -23,32 +25,45 @@ import (
 
 // treefileOf is a Treefile for linux-arm64 with the repository of
 // a.example, the packages given, and more.
-func treefileOf(t *testing.T, more string, packages ...string) *engine.Treefile {
+func treefileOf(t *testing.T, more map[string]any, packages ...string) *engine.Treefile {
 	t.Helper()
-	listed := ""
+	listed := []any{}
 	for _, name := range packages {
-		listed += "  \"a.example/" + name + "\"\n"
+		listed = append(listed, "a.example/"+name)
 	}
-	text := "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n" + more +
-		"repositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n" +
-		"    channels { \"stable\" }\n  }\n}\npackages {\n" + listed + "}\n"
-	return treefileFrom(t, text)
+	said := map[string]any{
+		"os": "linux", "arch": "arm64",
+		"repositories": []any{map[string]any{
+			"address":  "https://r.example/a.example/main",
+			"channels": []any{"stable"},
+		}},
+		"packages": listed,
+	}
+	for name, value := range more {
+		said[name] = value
+	}
+	return treefileFrom(t, said)
 }
 
-func treefileFrom(t *testing.T, text string) *engine.Treefile {
+// withReversible is what a Treefile says of how many transactions can be
+// reversed.
+func withReversible(count int) map[string]any {
+	return map[string]any{"reversible": json.Number(strconv.Itoa(count))}
+}
+
+// treefileFrom is the Treefile that a file which says said evaluates to:
+// what Pkl gives of one, with no Pkl evaluated. That a Treefile is evaluated
+// with Pkl is tested in the package treefile.
+func treefileFrom(t *testing.T, said map[string]any) *engine.Treefile {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "Treefile")
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return mustGet[*engine.Treefile](t)(engine.LoadTreefile(t.Context(), path))
+	return mustGet[*engine.Treefile](t)(engine.TreefileOf(said))
 }
 
 func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	remote := publisherOnly(t)
 	open := func() engine.Open {
-		return engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
+		return engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
 	}
 	with := func(file *engine.Treefile) *engine.Orbital {
 		t.Helper()
@@ -60,7 +75,7 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	}
 
 	// there is no tree, and one is made with what the file says
-	file := treefileOf(t, "", "app")
+	file := treefileOf(t, nil, "app")
 	made := with(file)
 	expect(t, "listed", listedIn(t, made), "a.example/main")
 	if platform := made.Tree().Config().Platform.String(); platform != "linux-arm64" {
@@ -81,7 +96,7 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	// another file: what it lists that is missing comes, what it does not
 	// list and nothing needs goes, and what stays is asked for as the file
 	// has it
-	file = treefileOf(t, "reversible = 2\n", "tool", "lib")
+	file = treefileOf(t, withReversible(2), "tool", "lib")
 	opened := with(file)
 	if reversible := opened.Tree().Config().Reversible; reversible != 2 {
 		t.Errorf("reversible is %d", reversible)
@@ -113,7 +128,7 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	}
 	reader.Close()
 
-	file = treefileOf(t, "reversible = 2\n", "tool")
+	file = treefileOf(t, withReversible(2), "tool")
 	opened = with(file)
 	lib := refOf(t, "lib")
 	mustGet[[]bool](t)(opened.Freeze(lib))
@@ -124,8 +139,8 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	mustGet[[]bool](t)(opened.Thaw(lib))
 	apply(opened, file)
 	expect(t, "installed", installedOf(t, opened.Tree()), "tool@1.0.0!")
-	apply(opened, treefileOf(t, "reversible = 2\n", "tool", "lib"))
-	file = treefileOf(t, "reversible = 2\n", "tool", "app")
+	apply(opened, treefileOf(t, withReversible(2), "tool", "lib"))
+	file = treefileOf(t, withReversible(2), "tool", "app")
 	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
 	expect(t, "proposed", written(proposal.Operations()), "+app@1.0.0!")
 	mustGet[*engine.Applied](t)(opened.Apply(proposal))
@@ -134,14 +149,14 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	opened.Close()
 
 	// a file for another platform is not this tree's
-	other := treefileFrom(t, "amends \"orbital:/treefile.pkl\"\n\nos = \"darwin\"\n")
+	other := treefileFrom(t, map[string]any{"os": "darwin"})
 	if _, err := open().WithTreefile(t.Context(), other); codeOf(err) != string(orbital.CodeInvalidPlatform) {
 		t.Errorf("%v", err)
 	}
 
 	// a file that says nothing of the platform is of the tree's own, and
 	// one with no repositories and no packages leaves none
-	nothing := treefileFrom(t, "amends \"orbital:/treefile.pkl\"\n")
+	nothing := treefileFrom(t, map[string]any{})
 	opened = with(nothing)
 	defer opened.Close()
 	expect(t, "listed", listedIn(t, opened))
@@ -195,9 +210,10 @@ func (h *heard) take() []string {
 func TestWhatIsDoneToATreeIsSaidAsItIsDone(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	listening := &heard{}
-	file := treefileOf(t, "", "app")
+	file := treefileOf(t, nil, "app")
 	opening := engine.Open{
-		Which: engine.At(root), Remote: publisherOnly(t), Progress: listening,
+		LoadConfig: asWritten,
+		Which:      engine.At(root), Remote: publisherOnly(t), Progress: listening,
 		Clock: func() time.Time { return refreshNow },
 	}
 	opened := mustGet[*engine.Orbital](t)(opening.WithTreefile(t.Context(), file))
@@ -246,7 +262,8 @@ func TestAPackageThatIsGivenAsAFileIsInstalledWithWhatItNeeds(t *testing.T) {
 	remote.at = map[string]string{url: other}
 
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -368,7 +385,8 @@ func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
 	next.Address = mustGet[repository.Address](t)(repository.ParseAddress("https://r.example/a.example/next"))
 	next.Priority = 1
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example"), next},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -486,7 +504,8 @@ func TestAPackageIsFetchedWithoutBeingInstalledAndAnArchiveChecked(t *testing.T)
 	remote.publish("a.example", "mac@1.0.0", "darwin-arm64")
 	forged := remote.build("a.example", "forged@1.0.0", "all-all", remote.keys["c.example"])
 	open := engine.Open{
-		Which: engine.At(root), Remote: remote, ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		LoadConfig: asWritten,
+		Which:      engine.At(root), Remote: remote, ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock: func() time.Time { return refreshNow },
 	}
 	mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
@@ -539,7 +558,8 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	remote := publisherOnly(t)
 	var logged bytes.Buffer
 	open := engine.Open{
-		Which: engine.At(root), Remote: remote, ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
+		LoadConfig: asWritten,
+		Which:      engine.At(root), Remote: remote, ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:  func() time.Time { return refreshNow },
 		Logger: slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
@@ -588,7 +608,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 
 	// a tree that has nothing else in it goes with its directory
 	other := filepath.Join(t.TempDir(), "other")
-	empty := mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(other), Remote: remote}.Init(linuxTree(t)))
+	empty := mustGet[*engine.Orbital](t)(engine.Open{LoadConfig: asWritten, Which: engine.At(other), Remote: remote}.Init(linuxTree(t)))
 	if err := empty.Destroy(); err != nil || !gone(other) {
 		t.Errorf("%v", err)
 	}
@@ -604,7 +624,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	kept := filepath.Join(t.TempDir(), "registry")
 	name := mustGet[orbital.Name](t)(orbital.ParseName("mine"))
 	second := filepath.Join(t.TempDir(), "second")
-	mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(second), Remote: remote}.Init(linuxTree(t))).Close()
+	mustGet[*engine.Orbital](t)(engine.Open{LoadConfig: asWritten, Which: engine.At(second), Remote: remote}.Init(linuxTree(t))).Close()
 	registered := open
 	registered.Registry, registered.Writable = kept, true
 	registry := mustGet[*tree.Registry](t)(tree.OpenOrCreateRegistry(kept))
@@ -629,7 +649,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	made := mustGet[*engine.Orbital](t)(registered.Init(linuxTree(t)))
 	must(registry.Add(name, root))
 	must(registry.Switch(name))
-	current := engine.Open{Which: engine.Current(), Remote: remote, Registry: kept}
+	current := engine.Open{LoadConfig: asWritten, Which: engine.Current(), Remote: remote, Registry: kept}
 	if at, err := current.Root(); err != nil || filepath.Base(at) != "tree" {
 		t.Errorf("%s %v", at, err)
 	}
@@ -683,7 +703,7 @@ func TestATreeThatMayNotBeDestroyedIsNotForgotten(t *testing.T) {
 	kept := filepath.Join(t.TempDir(), "registry")
 	remote := publisherOnly(t)
 	open := func(root string) engine.Open {
-		return engine.Open{Which: engine.At(root), Remote: remote, Registry: kept}
+		return engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: remote, Registry: kept}
 	}
 	mustGet[*engine.Orbital](t)(open(root).Init(linuxTree(t))).Close()
 	mustGet[*engine.Orbital](t)(open(second).Init(linuxTree(t))).Close()
@@ -724,7 +744,7 @@ func TestATrustListThatIsRefusedChangesNothing(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	remote := publisherOnly(t)
 	remote.publisher("b.example")
-	open := engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
+	open := engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
 	making := open
 	making.ManagedRepositories = []tree.TrustEntry{entryOf(t, "a.example")}
 	made := mustGet[*engine.Orbital](t)(making.Init(linuxTree(t)))
@@ -772,8 +792,8 @@ func TestATrustListThatIsRefusedChangesNothing(t *testing.T) {
 func TestATreefileThatAProgramMadeIsLookedAtBeforeItIsUsed(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	remote := publisherOnly(t)
-	open := engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
-	good := treefileOf(t, "", "app")
+	open := engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
+	good := treefileOf(t, nil, "app")
 	opened := mustGet[*engine.Orbital](t)(open.WithTreefile(t.Context(), good))
 	mustGet[*engine.Applied](t)(opened.ApplyTreefile(good))
 	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
@@ -822,7 +842,8 @@ func TestTwoPackagesAreNotFetchedToOneFile(t *testing.T) {
 	remote.publisher("b.example")
 	remote.publish("b.example", "tool@1.0.0", "all-all")
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "b.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -861,7 +882,8 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	// made and changed with what reaches outside it given
 	making := engine.Open{
-		Which: engine.At(root), Remote: publisherOnly(t),
+		LoadConfig: asWritten,
+		Which:      engine.At(root), Remote: publisherOnly(t),
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -871,7 +893,7 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 	made.Close()
 
 	// and then opened with none: what only reads the tree needs none
-	opened := mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(root)}.Open(t.Context()))
+	opened := mustGet[*engine.Orbital](t)(engine.Open{LoadConfig: asWritten, Which: engine.At(root)}.Open(t.Context()))
 	defer opened.Close()
 	expect(t, "installed", installedOf(t, opened.Tree()), "app@1.0.0!", "lib@1.0.0")
 	expect(t, "listed", listedIn(t, opened), "a.example/main")
@@ -894,9 +916,10 @@ func TestATreeIsOpenedAndReadWithNothingToReachOutsideIt(t *testing.T) {
 }
 
 func TestAProposalSaysWhatWouldChangeAndApplyingItWhatDid(t *testing.T) {
-	file := treefileOf(t, "", "app")
+	file := treefileOf(t, nil, "app")
 	opening := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
 		Clock: func() time.Time { return refreshNow },
 	}
 	opened := mustGet[*engine.Orbital](t)(opening.WithTreefile(t.Context(), file))
@@ -924,7 +947,7 @@ func TestAProposalSaysWhatWouldChangeAndApplyingItWhatDid(t *testing.T) {
 
 	// a file that lists what was only needed: no package is installed or
 	// removed, and yet something would change, which is said
-	both := treefileOf(t, "", "app", "lib")
+	both := treefileOf(t, nil, "app", "lib")
 	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(both))
 	marks := proposal.Marks()
 	if !proposal.IsEmpty() || proposal.IsNoop() || len(marks) != 1 ||
@@ -952,7 +975,8 @@ func TestAProposalSaysWhatWouldChangeAndApplyingItWhatDid(t *testing.T) {
 
 func TestARefreshSaysWhetherItWasWhole(t *testing.T) {
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -1000,7 +1024,8 @@ func TestWhatReachesOutsideIsPutTogetherFromParts(t *testing.T) {
 	// there were
 	remote := tree.Provided{TrustLookup: countingTrust{outside, &asked}, Backends: outside, Fetcher: outside}
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -1082,7 +1107,8 @@ func TestARepositoryThatIsInNoStoreIsChangedByOperations(t *testing.T) {
 	var noted []string
 	remote := tree.Provided{TrustLookup: outside, Backends: served{outside, &noted}, Fetcher: outside}
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: remote,
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -1114,7 +1140,8 @@ func TestARepositoryThatIsInNoStoreIsChangedByOperations(t *testing.T) {
 
 func TestARepositoryWithNothingLeftInItIsListedAsNothing(t *testing.T) {
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -1139,7 +1166,8 @@ func TestATreeIsNotMadeWithRepositoriesItCannotHave(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	// the same repository twice: nothing is made, and nothing is left
 	making := engine.Open{
-		Which: engine.At(root), Remote: publisherOnly(t),
+		LoadConfig: asWritten,
+		Which:      engine.At(root), Remote: publisherOnly(t),
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example"), entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -1153,7 +1181,8 @@ func TestATreeIsNotMadeWithRepositoriesItCannotHave(t *testing.T) {
 
 func TestWhatIsKeptInTheCacheIsReadByEverybody(t *testing.T) {
 	making := engine.Open{
-		Which: engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
+		LoadConfig: asWritten,
+		Which:      engine.At(filepath.Join(t.TempDir(), "tree")), Remote: publisherOnly(t),
 		ManagedRepositories: []tree.TrustEntry{entryOf(t, "a.example")},
 		Clock:               func() time.Time { return refreshNow },
 	}
@@ -1193,12 +1222,12 @@ func TestWhatIsKeptInTheCacheIsReadByEverybody(t *testing.T) {
 func TestATreeThatIsThereIsNotDestroyedForOneThatCannotBeMade(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	config := linuxTree(t)
-	mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(root)}.Init(config)).Close()
+	mustGet[*engine.Orbital](t)(engine.Open{LoadConfig: asWritten, Which: engine.At(root)}.Init(config)).Close()
 
 	// a configuration that was changed to what no tree is for
 	every := config
 	every.Platform = orbital.Platform{OS: orbital.OSAll, Arch: orbital.ArchAll}
-	if _, err := (engine.Open{Which: engine.At(root), Force: true}).Init(every); codeOf(err) != "invalid-platform" {
+	if _, err := (engine.Open{LoadConfig: asWritten, Which: engine.At(root), Force: true}).Init(every); codeOf(err) != "invalid-platform" {
 		t.Fatalf("%v", err)
 	}
 	// what was there is there still
@@ -1210,13 +1239,13 @@ func TestATreeThatIsThereIsNotDestroyedForOneThatCannotBeMade(t *testing.T) {
 func TestAProgramActsOnTheTreeItIsInOrTheCurrentOne(t *testing.T) {
 	// this test is a program that is in no tree: with no registry, it has none
 	dir := t.TempDir()
-	none := engine.Open{Which: engine.ForProgram(), Registry: filepath.Join(dir, "registry")}
+	none := engine.Open{LoadConfig: asWritten, Which: engine.ForProgram(), Registry: filepath.Join(dir, "registry")}
 	if _, err := none.Root(); codeOf(err) != "no-tree" {
 		t.Fatalf("%v", err)
 	}
 	// and with a current tree, it is that one
 	root := filepath.Join(dir, "tree")
-	mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(root)}.Init(linuxTree(t))).Close()
+	mustGet[*engine.Orbital](t)(engine.Open{LoadConfig: asWritten, Which: engine.At(root)}.Init(linuxTree(t))).Close()
 	registry := mustGet[*tree.Registry](t)(tree.OpenOrCreateRegistry(filepath.Join(dir, "registry")))
 	name := mustGet[orbital.Name](t)(orbital.ParseName("work"))
 	if err := registry.Add(name, root); err != nil {

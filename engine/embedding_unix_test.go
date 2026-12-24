@@ -4,6 +4,7 @@ package engine_test
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -115,7 +116,7 @@ func embedOutside(t *testing.T) *outside {
 // openIn is how a tree at root is opened, with o outside it: what is
 // outside is the same each time a tree is opened.
 func openIn(o *outside, root string) engine.Open {
-	return engine.Open{Which: engine.At(root), Remote: o, Clock: func() time.Time { return refreshNow }}
+	return engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: o, Clock: func() time.Time { return refreshNow }}
 }
 
 // madeIn makes a tree with the repository of a.example, refreshed.
@@ -566,10 +567,25 @@ func TestPackagesAreFoundByWhatTheyAre(t *testing.T) {
 }
 
 func TestATreeIsOpenedWithItsConfigurationGiven(t *testing.T) {
+	// a file that is not as a configuration is written is not read by what
+	// reads it here; with Pkl, in configuration_pkl_unix_test.go, it is one
+	// that cannot be evaluated
+	aTreeIsOpenedWithItsConfigurationGiven(t, asWritten, "invalid-tree")
+}
+
+// aTreeIsOpenedWithItsConfigurationGiven is the test of a tree that is
+// opened with its configuration given, where load is what reads the file of
+// one that is opened without, and unread is the code it fails with for a
+// file that it cannot read.
+func aTreeIsOpenedWithItsConfigurationGiven(t *testing.T, load tree.ConfigLoader, unread string) {
 	root := filepath.Join(t.TempDir(), "tree")
 	file := filepath.Join(root, ".ops", "tree.pkl")
 	o := embedOutside(t)
-	open := func() engine.Open { return openIn(o, root) }
+	open := func() engine.Open {
+		opening := openIn(o, root)
+		opening.LoadConfig = load
+		return opening
+	}
 	with := func(config tree.Config) engine.Open {
 		opening := open()
 		opening.Config = &config
@@ -615,7 +631,7 @@ func TestATreeIsOpenedWithItsConfigurationGiven(t *testing.T) {
 	if err := os.WriteFile(file, []byte(garbage), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := open().Open(t.Context()); codeOf(err) != "pkl" {
+	if _, err := open().Open(t.Context()); codeOf(err) != unread {
 		t.Errorf("%v", err)
 	}
 	reader := mustGet[*engine.Orbital](t)(with(given).Open(t.Context()))
@@ -691,7 +707,7 @@ func TestATreeIsOpenedWithItsConfigurationGiven(t *testing.T) {
 // the Treefile's, and its own file is not read to open it.
 func TestATreefileIsNotReadBackWhereTheConfigurationIsGiven(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
-	file := treefileOf(t, "reversible = 3\n")
+	file := treefileOf(t, withReversible(3))
 	given := linuxTree(t)
 	given.Reversible = 2
 	opening := openIn(embedOutside(t), root)
@@ -951,4 +967,124 @@ func TestAnUpdateDoesNotMoveToAnOlderVersionWhileTheInstalledBuildIsToBeHad(t *t
 		}
 	}
 	expect(t, "installed", heldIn(t, opened), "app@2.0.0_"+embedT1)
+}
+
+// A tree that is there is opened with its configuration given or with a way
+// to read it, and with neither that is said before anything is done.
+func TestATreeIsNotOpenedWithNoWayToHaveItsConfiguration(t *testing.T) {
+	const said = "tree.pkl: no way to read the tree's configuration was given: give the configuration, or a loader such as treefile.Config"
+	root := filepath.Join(t.TempDir(), "tree")
+	file := filepath.Join(root, ".ops", "tree.pkl")
+	neither := engine.Open{Which: engine.At(root)}
+	refused := func(what string, err error) {
+		t.Helper()
+		if codeOf(err) != "invalid-request" || err.Error() != said {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	// it is what the tree itself says of being opened with no loader
+	_, err := tree.Open(root, tree.ReadOnly, nil)
+	refused("the tree", err)
+
+	// where there is no tree: nothing is opened, and nothing is made
+	if got, err := neither.Root(); got != root || err != nil || neither.Ready() {
+		t.Errorf("root %q %v, ready %t", got, err, neither.Ready())
+	}
+	_, err = neither.Open(t.Context())
+	refused("to open what is not there", err)
+	_, err = neither.WithTreefile(t.Context(), treefileOf(t, nil))
+	refused("with a Treefile, where there is no tree", err)
+	forcing := neither
+	forcing.Force = true
+	_, err = forcing.Init(linuxTree(t))
+	refused("to make one over another, where there is none", err)
+	if _, err := os.Lstat(root); !os.IsNotExist(err) {
+		t.Fatalf("something was made at %s", root)
+	}
+
+	// a tree is made with neither: it has what it was made with, and
+	// nothing is read
+	made := mustGet[*engine.Orbital](t)(neither.Init(linuxTree(t)))
+	if made.Tree().Config() != linuxTree(t) {
+		t.Errorf("made with %+v", made.Tree().Config())
+	}
+	made.Close()
+	if got, err := neither.Root(); got != root || err != nil || !neither.Ready() {
+		t.Errorf("root %q %v, ready %t", got, err, neither.Ready())
+	}
+
+	// and now that there is one, nothing of it is changed
+	kept := filepath.Join(root, ".ops", "cache", "kept")
+	if err := os.WriteFile(kept, []byte("kept"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, writable := range []bool{false, true} {
+		opening := neither
+		opening.Writable, opening.SwitchUser = writable, writable
+		_, err = opening.Open(t.Context())
+		refused("to open", err)
+	}
+	different := treefileOf(t, withReversible(9))
+	_, err = neither.WithTreefile(t.Context(), different)
+	refused("with a Treefile", err)
+	_, err = forcing.Init(linuxTree(t))
+	refused("to make one over another", err)
+	if text, err := os.ReadFile(file); err != nil || string(text) != linuxTree(t).PKL() {
+		t.Errorf("the file says %q: %v", text, err)
+	}
+	if _, err := os.Lstat(kept); err != nil {
+		t.Errorf("the tree was destroyed: %v", err)
+	}
+
+	// with the configuration given, nothing is read: not by a loader either
+	given := linuxTree(t)
+	never := func(path string) (tree.Config, error) {
+		t.Errorf("%s was read", path)
+		return tree.Config{}, errors.New("read")
+	}
+	for _, opening := range []engine.Open{
+		{Which: engine.At(root), Config: &given},
+		{Which: engine.At(root), Config: &given, LoadConfig: never},
+	} {
+		reader := mustGet[*engine.Orbital](t)(opening.Open(t.Context()))
+		if reader.Tree().Config() != given {
+			t.Errorf("opened with %+v", reader.Tree().Config())
+		}
+		reader.Close()
+	}
+	// with a loader, what it reads of the tree's file is the configuration
+	other := linuxTree(t)
+	other.Reversible = 7
+	var asked []string
+	loading := engine.Open{Which: engine.At(root), LoadConfig: func(path string) (tree.Config, error) {
+		asked = append(asked, path)
+		return other, nil
+	}}
+	reader := mustGet[*engine.Orbital](t)(loading.Open(t.Context()))
+	if reader.Tree().Config() != other || len(asked) != 1 || asked[0] != file {
+		t.Errorf("opened with %+v, asked for %q", reader.Tree().Config(), asked)
+	}
+	reader.Close()
+	// and what it fails with is what opening fails with
+	failing := engine.Open{Which: engine.At(root), LoadConfig: func(string) (tree.Config, error) {
+		return tree.Config{}, &orbital.Error{Code: orbital.CodePkl, Message: "tree.pkl: not read"}
+	}}
+	if _, err := failing.Open(t.Context()); codeOf(err) != "pkl" || err.Error() != "tree.pkl: not read" {
+		t.Errorf("%v", err)
+	}
+
+	// one is made over another with either: the one that is there is opened
+	// to be destroyed
+	for _, opening := range []engine.Open{
+		{Which: engine.At(root), Force: true, Config: &given},
+		{Which: engine.At(root), Force: true, LoadConfig: asWritten},
+	} {
+		if err := os.WriteFile(kept, []byte("kept"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		mustGet[*engine.Orbital](t)(opening.Init(given)).Close()
+		if _, err := os.Lstat(kept); !os.IsNotExist(err) {
+			t.Errorf("the tree that was there was not destroyed: %v", err)
+		}
+	}
 }

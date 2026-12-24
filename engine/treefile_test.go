@@ -1,43 +1,18 @@
 package engine_test
 
 import (
+	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/engine"
 	"github.com/platform-engineering-labs/orbital-go/tree"
-	"github.com/platform-engineering-labs/pelz-go/vectortest"
 )
 
-// The vectors are shared with the Rust implementation, which generates them.
-
-type treefileOutcome struct {
-	Result       string   `json:"result"`
-	Said         *string  `json:"said"`
-	Platform     *string  `json:"platform"`
-	Security     *string  `json:"security"`
-	Reversible   *uint16  `json:"reversible"`
-	Repositories []string `json:"repositories"`
-	Packages     []string `json:"packages"`
-}
-
-func (o treefileOutcome) String() string {
-	if o.Said == nil {
-		return o.Result
-	}
-	return fmt.Sprintf("%s %s %s %s %d %q %q", o.Result, *o.Said, *o.Platform, *o.Security, *o.Reversible, o.Repositories, o.Packages)
-}
-
-type treefileCase struct {
-	Name    string          `json:"name"`
-	Text    string          `json:"text"`
-	Machine string          `json:"machine"`
-	Expect  treefileOutcome `json:"expect"`
-}
+// What reads a Treefile with Pkl is the package treefile, and the tests of
+// that are there, with the vectors. Here is what needs no Pkl.
 
 // repositoryLine is a repository as a line: its address, and then each thing
 // an entry has.
@@ -61,54 +36,58 @@ func repositoryLine(entry tree.TrustEntry) string {
 		orNone(entry.FetchCredential, entry.HasFetchCredential), orNone(entry.PublishCredential, entry.HasPublishCredential))
 }
 
-func readTreefile(t *testing.T, c treefileCase) (treefileOutcome, error) {
-	path := filepath.Join(t.TempDir(), "Treefile")
-	if err := os.WriteFile(path, []byte(c.Text), 0o644); err != nil {
+func TestATreefileIsWhatAFileEvaluatedTo(t *testing.T) {
+	evaluated := func() map[string]any {
+		return map[string]any{
+			"os": "linux", "security": "offline", "reversible": json.Number("3"),
+			"repositories": []any{map[string]any{
+				"address":  "https://r.example/a.example/main",
+				"channels": []any{"stable", "beta", "stable"},
+				"priority": json.Number("7"),
+				"enabled":  false,
+			}},
+			"packages": []any{"a.example/app", "a.example/lib"},
+		}
+	}
+	file, err := engine.TreefileOf(evaluated())
+	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := engine.LoadTreefile(t.Context(), path)
-	if err != nil {
-		return treefileOutcome{}, err
+	if file.OS != "linux" || file.Arch != "" || file.Security != tree.SecurityOffline || file.Reversible != 3 {
+		t.Errorf("%+v", file)
 	}
-	machine, err := orbital.ParsePlatform(c.Machine)
-	if err != nil {
-		return treefileOutcome{}, err
+	if len(file.Repositories) != 1 || repositoryLine(file.Repositories[0]) !=
+		"https://r.example/a.example/main channels=beta,stable priority=7 prune=0 enabled=false publish=- fetch-credential=- publish-credential=-" {
+		t.Errorf("repositories: %+v", file.Repositories)
 	}
-	config, err := file.Config(machine)
-	if err != nil {
-		return treefileOutcome{}, err
+	if len(file.Packages) != 2 || file.Packages[0].String() != "a.example/app" || file.Packages[1].String() != "a.example/lib" {
+		t.Errorf("packages: %v", file.Packages)
 	}
-	part := func(text string) string {
-		if text == "" {
-			return "-"
+	// what a file does not say is as the schema has it
+	if file, err := engine.TreefileOf(map[string]any{}); err != nil || file.OS != "" || file.Arch != "" ||
+		file.Security != tree.SecurityDefault || file.Reversible != 5 || len(file.Repositories) != 0 || len(file.Packages) != 0 {
+		t.Errorf("one that says nothing: %+v %v", file, err)
+	}
+	for what, change := range map[string]func(map[string]any){
+		"invalid Treefile: `os` in the Treefile must be a string":                                             func(said map[string]any) { said["os"] = true },
+		"invalid Treefile: `security` must be `default` or `offline`, found \"none\"":                         func(said map[string]any) { said["security"] = "none" },
+		"invalid Treefile: `reversible` in the Treefile must be an integer from 0 to 65535":                   func(said map[string]any) { said["reversible"] = json.Number("65536") },
+		"invalid Treefile: `repositories` in the Treefile must be a listing":                                  func(said map[string]any) { said["repositories"] = "one" },
+		"invalid Treefile: a repository must be an object":                                                    func(said map[string]any) { said["repositories"] = []any{"one"} },
+		"invalid Treefile: `address` is required in a repository":                                             func(said map[string]any) { said["repositories"] = []any{map[string]any{}} },
+		"invalid Treefile: `packages` in the Treefile must be a listing of strings":                           func(said map[string]any) { said["packages"] = []any{true} },
+		"invalid Treefile: package \"app\" must include its publisher, as publisher/name":                     func(said map[string]any) { said["packages"] = []any{"app"} },
+		"invalid Treefile: package a.example/app is listed more than once":                                    func(said map[string]any) { said["packages"] = []any{"a.example/app", "a.example/app"} },
+		"invalid Treefile: unknown field \"more\" in the Treefile":                                            func(said map[string]any) { said["more"] = "x" },
+		"invalid Treefile: `os` and `arch` must name a specific operating system and architecture, not `all`": func(said map[string]any) { said["arch"] = "all" },
+	} {
+		said := evaluated()
+		change(said)
+		if _, err := engine.TreefileOf(said); orbital.CodeOf(err) != "invalid-treefile" || err.Error() != what {
+			t.Errorf("%s: %v", what, err)
 		}
-		return text
 	}
-	said := part(string(file.OS)) + "-" + part(string(file.Arch))
-	platform, security := config.Platform.String(), string(config.Security)
-	got := treefileOutcome{
-		Result: "ok", Said: &said, Platform: &platform, Security: &security, Reversible: &config.Reversible,
-		Repositories: []string{}, Packages: []string{},
+	if _, err := engine.TreefileOf("text"); orbital.CodeOf(err) != "invalid-treefile" || err.Error() != "invalid Treefile: the Treefile must be an object" {
+		t.Errorf("not an object: %v", err)
 	}
-	for _, entry := range file.Repositories {
-		got.Repositories = append(got.Repositories, repositoryLine(entry))
-	}
-	for _, request := range file.Packages {
-		got.Packages = append(got.Packages, request.String())
-	}
-	return got, nil
-}
-
-func TestTreefileVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/treefiles.json", 44,
-		func(c treefileCase) string { return c.Name },
-		func(t *testing.T, c treefileCase) {
-			got, err := readTreefile(t, c)
-			if err != nil {
-				got = treefileOutcome{Result: string(orbital.CodeOf(err))}
-			}
-			if got.String() != c.Expect.String() {
-				t.Errorf("got %s, want %s (%v)", got, c.Expect, err)
-			}
-		})
 }

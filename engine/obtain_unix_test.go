@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -259,7 +260,7 @@ func world(t *testing.T, security tree.Security) (*outside, *tree.Tree) {
 		if err := os.WriteFile(filepath.Join(root, ".ops", "tree.pkl"), []byte(config.PKL()), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		opened = mustGet[*tree.Tree](t)(tree.Open(t.Context(), root, tree.Writable))
+		opened = mustGet[*tree.Tree](t)(tree.OpenGiven(root, tree.Writable, config))
 		t.Cleanup(func() { opened.Close() })
 	}
 	return o, opened
@@ -411,9 +412,9 @@ func TestTheTrustIsLookedUpAgainWhenItHasRunOut(t *testing.T) {
 
 func TestATreeThatWasOpenedToReadGetsNothing(t *testing.T) {
 	o, made := world(t, tree.SecurityDefault)
-	root := made.Root()
+	root, config := made.Root(), made.Config()
 	made.Close()
-	opened := mustGet[*tree.Tree](t)(tree.Open(t.Context(), root, tree.ReadOnly))
+	opened := mustGet[*tree.Tree](t)(tree.OpenGiven(root, tree.ReadOnly, config))
 	defer opened.Close()
 	if _, err := engine.Obtain(opened, o, []orbital.ID{idOf(t, "lib@1.0.0")}, refreshNow); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)
@@ -760,9 +761,9 @@ func TestHowANameStandsIsRead(t *testing.T) {
 	}
 
 	// and all of it is read from a tree that was opened to read
-	root := opened.Root()
+	root, config := opened.Root(), opened.Config()
 	opened.Close()
-	read := mustGet[*tree.Tree](t)(tree.Open(t.Context(), root, tree.ReadOnly))
+	read := mustGet[*tree.Tree](t)(tree.OpenGiven(root, tree.ReadOnly, config))
 	defer read.Close()
 	if all := mustGet[[]engine.PackageStatus](t)(engine.Available(read)); len(all) != 3 {
 		t.Errorf("%d names", len(all))
@@ -1016,6 +1017,49 @@ func publisherOnly(t *testing.T) *outside {
 	return o
 }
 
+// asWritten reads a tree's configuration as [tree.Config.PKL] writes it,
+// and reads nothing else: no Pkl is evaluated, so that these tests need
+// none. It is what a tree is opened with here where its file is to be read.
+// That a tree.pkl is evaluated with Pkl is tested in the package treefile.
+func asWritten(path string) (tree.Config, error) {
+	wrong := func(what string) (tree.Config, error) {
+		return tree.Config{}, &orbital.Error{Code: orbital.CodeInvalidTree, Message: "invalid tree: tree.pkl: not as it is written: " + what}
+	}
+	text, err := os.ReadFile(path)
+	if err != nil {
+		return wrong(err.Error())
+	}
+	lines := strings.Split(strings.TrimSuffix(string(text), "\n"), "\n")
+	if len(lines) < 2 || lines[0] != `amends "orbital:/tree.pkl"` || lines[1] != "" {
+		return wrong("it does not amend the schema")
+	}
+	said := map[string]string{"security": `"default"`, "reversible": "5"}
+	for _, line := range lines[2:] {
+		name, value, found := strings.Cut(line, " = ")
+		if !found {
+			return wrong(line)
+		}
+		said[name] = value
+	}
+	platform, err := orbital.ParsePlatform(strings.Trim(said["os"], `"`) + "-" + strings.Trim(said["arch"], `"`))
+	if err != nil {
+		return tree.Config{}, err
+	}
+	config, err := tree.NewConfig(platform)
+	if err != nil {
+		return tree.Config{}, err
+	}
+	reversible, err := strconv.ParseUint(said["reversible"], 10, 16)
+	if err != nil || len(said) != 4 {
+		return wrong("its settings")
+	}
+	config.Security, config.Reversible = tree.Security(strings.Trim(said["security"], `"`)), uint16(reversible)
+	if string(text) != config.PKL() {
+		return wrong("it is not what the configuration writes")
+	}
+	return config, nil
+}
+
 func linuxTree(t *testing.T) tree.Config {
 	t.Helper()
 	platform := mustGet[orbital.Platform](t)(orbital.ParsePlatform("linux-arm64"))
@@ -1034,7 +1078,7 @@ func listedIn(t *testing.T, opened *engine.Orbital) []string {
 func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	open := func() engine.Open {
-		return engine.Open{Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
+		return engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
 	}
 
 	// there is no tree yet, and one is made with the repositories given
@@ -1142,7 +1186,7 @@ func TestOrbitalIsOpenedOnATreeAndChangesIt(t *testing.T) {
 func TestTheTrustListIsMadeToBeWhatAProgramSays(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	open := func() engine.Open {
-		return engine.Open{Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
+		return engine.Open{LoadConfig: asWritten, Which: engine.At(root), Remote: publisherOnly(t), Clock: func() time.Time { return refreshNow }}
 	}
 	making := open()
 	making.ManagedRepositories = []tree.TrustEntry{entryOf(t, "a.example")}

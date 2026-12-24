@@ -1,7 +1,8 @@
 name: libpkl
 description: >
-  Makes Pkl's C library available, and sets the build up to link it in. This
-  module is built with it and no other way: see the package schema.
+  Makes Pkl's C library available, and sets the build up to link it in. What
+  evaluates Pkl (treefile, opkgfile and schema) is built with it and no other
+  way: see the package schema. The rest of the module needs none of it.
 
 runs:
   using: composite

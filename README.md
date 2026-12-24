@@ -23,14 +23,16 @@ the package `tree`, and the engine, in the package `engine`, which is what a pro
 Orbital uses: its documentation says what is for a program and what is beneath.
 
 ```go
-// read a tree: nothing reaches outside it
-opened, err := engine.Open{Which: engine.Current()}.Open(ctx)
+// read a tree: nothing reaches outside it. Its tree.pkl is evaluated with
+// Pkl, by the loader of the package treefile
+opened, err := engine.Open{Which: engine.Current(), LoadConfig: treefile.Config(ctx)}.Open(ctx)
 installed, err := opened.Installed()
 
 // change one: proposed, shown, and then applied
 online, err := dns.New() // package engine/dns: DNS, and the stores of repositories
 opened, err = engine.Open{
 	Which: engine.At("/opt/pel"), Writable: true, SwitchUser: true, Remote: online,
+	LoadConfig: treefile.Config(ctx),
 }.Open(ctx)
 report, err := opened.Refresh()
 for _, failure := range report.Failures() {
@@ -57,8 +59,8 @@ for _, change := range applied.Changes() {
 }
 
 // a tree whose configuration the program keeps itself: tree.pkl is not
-// evaluated, and every repository is read in the channels given, with the
-// trust list left as it is
+// evaluated, and the program is built with no Pkl in it. Every repository is
+// read in the channels given, with the trust list left as it is
 opened, err = engine.Open{Which: engine.At("/opt/pel"), Config: &config, Channels: channels}.Open(ctx)
 
 // a repository of the trust list, by its one name
@@ -74,13 +76,32 @@ keys that were checked once, `repository.ObjectKey`, and a listing takes a
 `repository.Prefix`. A repository is changed through `repository.Operations`, which is the
 repository in a store unless what opens the stores is a `tree.Operator` and says otherwise.
 
-The model, `archive`, `solve` and `repository` are Go alone, and `repository` keeps metadata
+The model, `archive`, `solve`, `repository`, `tree` and `engine` are Go alone: they are built
+with no tags and no cgo, `CGO_ENABLED=0` too, and `repository` and `tree` keep what they keep
 with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
-carries AWS's client. Pkl is used in one place, the package `schema`, which has the Pkl modules and evaluates a file
-against them: `opkgfile` and `tree` read an Opkgfile and a `tree.pkl` through it. Pkl is
-evaluated in the program itself, by Pkl's C library, so what imports `schema` is built with the
-tags `libpkl` and `libpkl_static`, with cgo and libpkl, and does not build without: see the
-documentation of `schema`.
+carries AWS's client.
+
+Pkl is apart in the same way. It is used in one place, the package `schema`, which has the Pkl
+modules and evaluates a file against them, and two packages read a file through it: `opkgfile`
+an Opkgfile, and `treefile` a Treefile and a tree's `tree.pkl`. Pkl is evaluated in the program
+itself, by Pkl's C library, so `schema`, `opkgfile` and `treefile`, and what imports them, are
+built with the tags `libpkl` and `libpkl_static`, with cgo and libpkl, and do not build without:
+see the documentation of `schema`. `tree` and `engine` import none of the three, so a program
+chooses how its tree's configuration is had, and with it whether it carries Pkl:
+
+```go
+// with the configuration given: no Pkl, no cgo, and tree.pkl is not read
+config, err := tree.NewConfig(platform)
+opened, err := engine.Open{Which: engine.At("/opt/pel"), Config: &config}.Open(ctx)
+
+// with tree.pkl evaluated: the program imports treefile, and is built with libpkl
+opened, err = engine.Open{Which: engine.At("/opt/pel"), LoadConfig: treefile.Config(ctx)}.Open(ctx)
+```
+
+One of the two is given wherever a tree that is there is opened, and with neither that is an
+error, `invalid-request`. `tree.Open(root, access, treefile.Config(ctx))` and
+`tree.OpenGiven(root, access, config)` are the same two ways a layer down, and
+`treefile.Load(ctx, path)` reads the Treefile that `engine.Open.WithTreefile` is given.
 
 ## Use
 

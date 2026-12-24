@@ -3,6 +3,25 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.7.0 - 2026-12-24
+
+**A program that embeds the library is built with no Pkl and no cgo.** The packages `tree` and
+`engine`, and all they import, evaluate no Pkl: a program that gives its tree's configuration as a
+value, with `engine.Open.Config`, needs neither libpkl nor the build tags. Reading the files that
+are written in Pkl is in packages of its own, which a program imports only where it wants them.
+This changes the API:
+
+- The new package `treefile` evaluates a Treefile, with `treefile.Load`, and a tree's `tree.pkl`,
+  with `treefile.LoadConfig`. `engine.LoadTreefile` and `tree.LoadConfig` are gone.
+- `engine.Open` has `LoadConfig`, the loader a tree's configuration is read with where `Config` is
+  not given: `treefile.Config(ctx)` is the one that evaluates `tree.pkl`. With neither, opening a
+  tree is `invalid-request`.
+- `tree.Open` takes that loader, and no context. `tree.OpenGiven` is as it was.
+- `tree.ConfigOf` and `engine.TreefileOf` make a configuration and a Treefile of what a file
+  evaluated to, for a program that evaluates Pkl its own way.
+- `treefile`, `opkgfile` and `schema` are built with the tags `libpkl` and `libpkl_static`, as the
+  whole module was.
+
 ## v0.6.0 - 2026-12-24
 
 Numbered to match orbitalv3 v0.6.0: there is no v0.5.x of orbital-go, since nothing of the library

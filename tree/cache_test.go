@@ -178,7 +178,7 @@ func TestATreeThatWasOpenedToReadKeepsItsCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	made.Close()
-	opened, err := tree.Open(t.Context(), root, tree.ReadOnly)
+	opened, err := tree.OpenGiven(root, tree.ReadOnly, linuxConfig(t))
 	if err != nil {
 		t.Fatal(err)
 	}
