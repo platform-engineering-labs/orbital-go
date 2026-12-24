@@ -62,6 +62,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+      # the module is built with Pkl's C library linked in, and no other way
+      - uses: ./.github/actions/libpkl
       - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
       - run: go mod tidy -diff
