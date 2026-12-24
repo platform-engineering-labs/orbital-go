@@ -4,9 +4,12 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -52,6 +55,11 @@ func Current() Which { return Which{kind: 1} }
 // <root>/bin/<name>.
 func OfProgram() Which { return Which{kind: 2} }
 
+// ForProgram is the tree a program acts on when none is named to it: the
+// tree it is in, and for a program that is in no tree, the current tree of
+// the user's registry.
+func ForProgram() Which { return Which{kind: 3} }
+
 // Open is how a tree is opened. Nothing is on unless it is asked for: a tree
 // is opened to read, its trust list is left as it is, and nobody is switched
 // to.
@@ -83,6 +91,12 @@ type Open struct {
 	SwitchUser bool
 	// Sudo is the sudo to run, where it is not in one of [SudoPlaces].
 	Sudo string
+	// NameTree is how the program names a tree before what it was asked, for
+	// when it is run again under sudo: what is run again is then told the
+	// tree, and does not look for it. It returns the arguments that say the
+	// tree at a path. It is left nil where the tree was named to the program
+	// already, in what it was asked: that is passed as it was.
+	NameTree func(root string) []string
 	// Chooser is who chooses when a name without a publisher is more than
 	// one package, or nil.
 	Chooser Chooser
@@ -136,6 +150,25 @@ func (o Open) Root() (string, error) {
 			return root, nil
 		}
 		return "", errorf(orbital.CodeNoTree, "%s is in no tree", program)
+	case 3:
+		// the tree the program is in, which is the same whoever runs it and
+		// asks nothing of a registry
+		if program, err := os.Executable(); err == nil {
+			if root, ok := tree.TreeOf(program); ok {
+				return root, nil
+			}
+		}
+		// and for a program in no tree, the current one. What sudo runs for
+		// somebody has no registry to ask: the registry is of who asked
+		if !OnBehalf() {
+			current := Open{Which: Current(), Registry: o.Registry}
+			if root, err := current.Root(); err == nil {
+				return root, nil
+			} else if !errors.Is(err, orbital.CodeNoTree) {
+				return "", err
+			}
+		}
+		return "", errorf(orbital.CodeNoTree, "the program is in no tree, and none is current: name one")
 	}
 	return o.Which.path, nil
 }
@@ -370,11 +403,25 @@ func (o Open) runAgain(root string) error {
 	if sudo == "" {
 		return errorf(orbital.CodePrivileged, "%s is root's: changing it needs root, and no sudo was found to run it with", root)
 	}
+	// its own file, with symlinks followed: what is run by its name through
+	// the current tree's symlink is run again as what it is
 	program, err := os.Executable()
+	if err == nil {
+		program, err = filepath.EvalSymlinks(program)
+	}
 	if err != nil {
 		return ioAt("the program", err)
 	}
-	argv := SudoCommand(sudo, program, os.Args[1:])
+	// where sudo will ask for a password, why it asks is said first
+	if exec.Command(sudo, "-n", "true").Run() != nil && o.Logger != nil {
+		o.Logger.Warn("the tree is root's: changing it needs root, which sudo asks for", "tree", root)
+	}
+	// what is run again is told the tree, where the program says how
+	var arguments []string
+	if o.NameTree != nil {
+		arguments = o.NameTree(root)
+	}
+	argv := SudoCommand(sudo, program, append(arguments, os.Args[1:]...))
 	return ioAt(sudo, syscall.Exec(sudo, argv, os.Environ()))
 }
 
@@ -391,6 +438,14 @@ func FindSudo(named string) string {
 		}
 	}
 	return ""
+}
+
+// OnBehalf reports whether this was run by sudo for somebody: it is root, and
+// sudo says who asked. The registry of trees is of who asked, so what is run
+// for them neither reads one nor writes one.
+func OnBehalf() bool {
+	asked := os.Getenv("SUDO_UID")
+	return os.Geteuid() == 0 && asked != "" && asked != "0"
 }
 
 // SudoCommand returns the command that runs program again under sudo with
@@ -763,6 +818,15 @@ func (o *Orbital) destroyed(may func() error, destroy func() error) (failed erro
 	// anything is deleted
 	if err := may(); err != nil {
 		return err
+	}
+	// the registry is of who asked: what sudo runs for them leaves it, and
+	// the tree is then listed there as one that is gone
+	if OnBehalf() && o.registry == "" {
+		if o.fetched != "" {
+			os.RemoveAll(o.fetched)
+			o.fetched = ""
+		}
+		return destroy()
 	}
 	dir, err := registryDir(o.registry)
 	if err != nil {

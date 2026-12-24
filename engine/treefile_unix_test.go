@@ -1206,3 +1206,32 @@ func TestATreeThatIsThereIsNotDestroyedForOneThatCannotBeMade(t *testing.T) {
 		t.Error("the tree was destroyed")
 	}
 }
+
+func TestAProgramActsOnTheTreeItIsInOrTheCurrentOne(t *testing.T) {
+	// this test is a program that is in no tree: with no registry, it has none
+	dir := t.TempDir()
+	none := engine.Open{Which: engine.ForProgram(), Registry: filepath.Join(dir, "registry")}
+	if _, err := none.Root(); codeOf(err) != "no-tree" {
+		t.Fatalf("%v", err)
+	}
+	// and with a current tree, it is that one
+	root := filepath.Join(dir, "tree")
+	mustGet[*engine.Orbital](t)(engine.Open{Which: engine.At(root)}.Init(linuxTree(t))).Close()
+	registry := mustGet[*tree.Registry](t)(tree.OpenOrCreateRegistry(filepath.Join(dir, "registry")))
+	name := mustGet[orbital.Name](t)(orbital.ParseName("work"))
+	if err := registry.Add(name, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Switch(name); err != nil {
+		t.Fatal(err)
+	}
+	registry.Close()
+	found := mustGet[string](t)(none.Root())
+	if same, _ := filepath.EvalSymlinks(root); found != root && found != same {
+		t.Errorf("%s is not %s", found, root)
+	}
+	// what sudo runs for somebody is told from the rest by being root
+	if engine.OnBehalf() && os.Geteuid() != 0 {
+		t.Error("a program that is not root is taken to be run by sudo")
+	}
+}
