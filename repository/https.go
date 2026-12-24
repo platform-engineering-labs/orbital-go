@@ -85,17 +85,17 @@ func NewHTTPSource(url string, auth HTTPAuth) (*HTTPSource, error) {
 	case authority == "":
 		return bad("has no host")
 	case strings.Contains(authority, "@"):
-		return bad("has a user in it: a credential is not given in a URL")
+		return bad("contains user information: credentials cannot be given in a URL")
 	case strings.ContainsAny(rest, "?#"):
-		return bad("has a query or a fragment")
+		return bad("must not contain a query or fragment")
 	case hasSpace(url):
-		return bad("has a space or a control character")
+		return bad("must not contain spaces or control characters")
 	}
 	switch scheme {
 	case "https":
 	case "http":
 		if !isLoopback(hostOf(authority)) {
-			return bad("is not https")
+			return bad("must use https: http is allowed only for localhost")
 		}
 	default:
 		return bad("is not an https URL")

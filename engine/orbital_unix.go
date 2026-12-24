@@ -140,7 +140,7 @@ func (o Open) Root() (string, error) {
 				return current.Path, nil
 			}
 		}
-		return "", errorf(orbital.CodeNoTree, "there is no current tree")
+		return "", errorf(orbital.CodeNoTree, "no tree: no current tree is set")
 	case 2:
 		program, err := os.Executable()
 		if err != nil {
@@ -149,7 +149,7 @@ func (o Open) Root() (string, error) {
 		if root, ok := tree.TreeOf(program); ok {
 			return root, nil
 		}
-		return "", errorf(orbital.CodeNoTree, "%s is in no tree", program)
+		return "", errorf(orbital.CodeNoTree, "no tree: %s is not installed in a tree", program)
 	case 3:
 		// the tree the program is in, which is the same whoever runs it and
 		// asks nothing of a registry
@@ -168,7 +168,7 @@ func (o Open) Root() (string, error) {
 				return "", err
 			}
 		}
-		return "", errorf(orbital.CodeNoTree, "the program is in no tree, and none is current: name one")
+		return "", errorf(orbital.CodeNoTree, "no tree: this program is not installed in a tree and no current tree is set: specify one")
 	}
 	return o.Which.path, nil
 }
@@ -237,7 +237,7 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 		return nil, err
 	}
 	opened.SetLogger(o.Logger)
-	opened.Logger().Info("made a tree", "tree", root, "platform", config.Platform.String())
+	opened.Logger().Info("created a tree", "tree", root, "platform", config.Platform.String())
 	state, err := opened.State()
 	if err == nil {
 		// all of them, or none
@@ -271,7 +271,7 @@ func (o Open) switchUser(root string) error {
 		}
 	case owner == 0:
 		if o.Logger != nil {
-			o.Logger.Info("the tree is root's: running again under sudo", "tree", root)
+			o.Logger.Info("the tree is owned by root: re-running under sudo", "tree", root)
 		}
 		return o.runAgain(root)
 	}
@@ -350,7 +350,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 			current, known := orbital.CurrentPlatform()
 			if !known {
 				return nil, errorf(orbital.CodeInvalidPlatform,
-					"invalid platform: this machine's is not one a tree may be for: the Treefile has to say")
+					"invalid platform: a tree cannot be created for this machine's platform: set `os` and `arch` in the Treefile")
 			}
 			machine = current
 		}
@@ -370,7 +370,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		held := opened.tree.Config()
 		if (file.OS != "" && file.OS != held.Platform.OS) || (file.Arch != "" && file.Arch != held.Platform.Arch) {
 			return errorf(orbital.CodeInvalidPlatform,
-				"invalid platform %q: the tree is for this, and the Treefile for another", held.Platform)
+				"invalid platform %q: the tree is for this platform, but the Treefile specifies a different one", held.Platform)
 		}
 		open, err := opened.Unfinished()
 		if err != nil {
@@ -378,7 +378,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		}
 		if open != nil {
 			return errorf(orbital.CodeUnfinishedTransaction,
-				"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
+				"transaction %[1]s is unfinished: resume it with `transaction retry %[1]s` or close it with `transaction abandon %[1]s`", *open)
 		}
 		config, err := file.Config(held.Platform)
 		if err != nil {
@@ -401,7 +401,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 func (o Open) runAgain(root string) error {
 	sudo := FindSudo(o.Sudo)
 	if sudo == "" {
-		return errorf(orbital.CodePrivileged, "%s is root's: changing it needs root, and no sudo was found to run it with", root)
+		return errorf(orbital.CodePrivileged, "sudo was not found, and %s is owned by root: root privileges are required to change it", root)
 	}
 	// its own file, with symlinks followed: what is run by its name through
 	// the current tree's symlink is run again as what it is
@@ -414,7 +414,7 @@ func (o Open) runAgain(root string) error {
 	}
 	// where sudo will ask for a password, why it asks is said first
 	if exec.Command(sudo, "-n", "true").Run() != nil && o.Logger != nil {
-		o.Logger.Warn("the tree is root's: changing it needs root, which sudo asks for", "tree", root)
+		o.Logger.Warn("the tree is owned by root: root privileges are required to change it, so sudo will ask for a password", "tree", root)
 	}
 	// what is run again is told the tree, where the program says how
 	var arguments []string
@@ -470,7 +470,7 @@ func reconcile(opened *tree.Tree, declared []tree.TrustEntry) error {
 	}
 	done, err := state.SetRepositories(declared)
 	for _, one := range done {
-		opened.Logger().Info("the trust list was changed", "repository", one.Repository, "done", one.Done)
+		opened.Logger().Info("the tree's repositories were changed", "repository", one.Repository, "done", one.Done)
 	}
 	return err
 }
@@ -655,7 +655,7 @@ func (o *Orbital) Transaction(id tree.TransactionID) (found *tree.Transaction, e
 		return err
 	})
 	if err == nil && found == nil {
-		err = errorf(orbital.CodeNoSuchTransaction, "there is no transaction %s", id)
+		err = errorf(orbital.CodeNoSuchTransaction, "transaction %s not found", id)
 	}
 	return found, err
 }
@@ -854,7 +854,7 @@ func (o *Orbital) destroyed(may func() error, destroy func() error) (failed erro
 					return
 				}
 				if _, failed = registry.Forget(found.Name); failed == nil {
-					logger.Info("forgot a tree", "name", found.Name.String())
+					logger.Info("unregistered a tree", "name", found.Name.String())
 				}
 			}()
 		}
@@ -924,7 +924,7 @@ type noRemote struct{}
 
 func (noRemote) none() error {
 	return errorf(orbital.CodeInvalidRequest,
-		"what reaches outside the tree: none was given when the tree was opened. NewOnline makes the standard one")
+		"network access: no remote was provided when the tree was opened. Use NewOnline to create the default one")
 }
 
 func (n noRemote) Trust(opki.Domain, *opki.DomainTrust) (*opki.DomainTrust, error) {

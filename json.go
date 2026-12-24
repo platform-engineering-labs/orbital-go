@@ -70,7 +70,7 @@ func badJSON(format string, args ...any) *Error {
 // parseJSON parses one JSON value, with nothing after it but whitespace.
 func parseJSON(text []byte) (jsonValue, error) {
 	if !utf8.Valid(text) {
-		return jsonValue{}, badJSON("not UTF-8")
+		return jsonValue{}, badJSON("the text is not valid UTF-8")
 	}
 	p := &jsonParser{text: text}
 	p.whitespace()
@@ -145,7 +145,7 @@ func (p *jsonParser) value(depth int) (jsonValue, error) {
 	case c == '-' || isDigit(c):
 		return p.number()
 	case c == -1:
-		return jsonValue{}, p.fail("unexpected end")
+		return jsonValue{}, p.fail("unexpected end of input")
 	default:
 		return jsonValue{}, p.fail("unexpected text")
 	}
@@ -170,7 +170,7 @@ func (p *jsonParser) object(depth int) (jsonValue, error) {
 		}
 		for _, seen := range object.fields {
 			if seen.name == name {
-				return jsonValue{}, badJSON("the field %q is given twice", name)
+				return jsonValue{}, badJSON("duplicate field %q", name)
 			}
 		}
 		p.whitespace()
@@ -270,7 +270,7 @@ func (p *jsonParser) string() (string, error) {
 	for {
 		c := p.peek()
 		if c == -1 {
-			return "", p.fail("unexpected end in a string")
+			return "", p.fail("unexpected end of input in a string")
 		}
 		p.at++
 		switch {
@@ -280,7 +280,7 @@ func (p *jsonParser) string() (string, error) {
 		case c == '\\':
 			escape := p.peek()
 			if escape == -1 {
-				return "", p.fail("unexpected end in a string")
+				return "", p.fail("unexpected end of input in a string")
 			}
 			p.at++
 			var r rune
@@ -307,11 +307,11 @@ func (p *jsonParser) string() (string, error) {
 					return "", err
 				}
 			default:
-				return "", p.fail("unknown escape")
+				return "", p.fail("unknown escape sequence")
 			}
 			out = utf8.AppendRune(out, r)
 		case c < 0x20:
-			return "", p.fail("a control character in a string")
+			return "", p.fail("unescaped control character in a string")
 		default:
 			out = append(out, byte(c))
 		}
@@ -328,7 +328,7 @@ func (p *jsonParser) unicodeEscape() (rune, error) {
 	switch {
 	case first >= 0xD800 && first <= 0xDBFF:
 		if !strings.HasPrefix(string(p.text[p.at:]), `\u`) {
-			return 0, p.fail("half of a surrogate pair")
+			return 0, p.fail("unpaired surrogate in a \\u escape")
 		}
 		p.at += 2
 		second, err := p.hex4()
@@ -336,11 +336,11 @@ func (p *jsonParser) unicodeEscape() (rune, error) {
 			return 0, err
 		}
 		if second < 0xDC00 || second > 0xDFFF {
-			return 0, p.fail("half of a surrogate pair")
+			return 0, p.fail("unpaired surrogate in a \\u escape")
 		}
 		return 0x10000 + (first-0xD800)<<10 + (second - 0xDC00), nil
 	case first >= 0xDC00 && first <= 0xDFFF:
-		return 0, p.fail("half of a surrogate pair")
+		return 0, p.fail("unpaired surrogate in a \\u escape")
 	default:
 		return first, nil
 	}
@@ -377,7 +377,7 @@ type jsonFields struct {
 
 func newJSONFields(value jsonValue, what string) (*jsonFields, error) {
 	if value.kind != jsonObject {
-		return nil, badJSON("%s must be an object, not %s", what, value.kind)
+		return nil, badJSON("%s must be an object, found %s", what, value.kind)
 	}
 	return &jsonFields{what: what, fields: value.fields, taken: make([]bool, len(value.fields))}, nil
 }
@@ -396,14 +396,14 @@ func (f *jsonFields) take(name string) (jsonValue, bool) {
 func (f *jsonFields) required(name string) (jsonValue, error) {
 	value, ok := f.take(name)
 	if !ok {
-		return jsonValue{}, badJSON("%s has no %q", f.what, name)
+		return jsonValue{}, badJSON("%s is missing the field %q", f.what, name)
 	}
 	return value, nil
 }
 
 func (f *jsonFields) asString(name string, value jsonValue) (string, error) {
 	if value.kind != jsonString {
-		return "", badJSON("%q of %s must be a string, not %s", name, f.what, value.kind)
+		return "", badJSON("the field %q of %s must be a string, found %s", name, f.what, value.kind)
 	}
 	return value.text, nil
 }
@@ -433,7 +433,7 @@ func (f *jsonFields) uint64(name string) (uint64, error) {
 		return 0, err
 	}
 	wrong := func(found string) error {
-		return badJSON("%q of %s must be a whole number that fits in 64 bits, not %s", name, f.what, found)
+		return badJSON("the field %q of %s must be an unsigned 64-bit integer, found %s", name, f.what, found)
 	}
 	if value.kind != jsonNumber {
 		return 0, wrong(value.kind.String())
@@ -456,7 +456,7 @@ func (f *jsonFields) array(name string) ([]jsonValue, error) {
 		return nil, err
 	}
 	if value.kind != jsonArray {
-		return nil, badJSON("%q of %s must be an array, not %s", name, f.what, value.kind)
+		return nil, badJSON("the field %q of %s must be an array, found %s", name, f.what, value.kind)
 	}
 	return value.items, nil
 }
@@ -467,7 +467,7 @@ func (f *jsonFields) object(name string) ([]jsonField, error) {
 		return nil, err
 	}
 	if value.kind != jsonObject {
-		return nil, badJSON("%q of %s must be an object, not %s", name, f.what, value.kind)
+		return nil, badJSON("the field %q of %s must be an object, found %s", name, f.what, value.kind)
 	}
 	return value.fields, nil
 }

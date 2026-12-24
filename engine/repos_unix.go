@@ -40,7 +40,7 @@ func trustToRead(t *tree.Tree, remote tree.Remote, publisher opki.Domain, now ti
 		return held, nil
 	case offline:
 		return nil, errorf(orbital.CodeNoTrust,
-			"the tree has no trust snapshot of %s, and its security is `offline`", publisher)
+			"no cached trust data for %s, and the tree's security is `offline`: refresh once with security `default` to fetch it", publisher)
 	}
 	trust, err := tree.LookedUp(remote, publisher, held)
 	if err == nil {
@@ -87,7 +87,7 @@ func fresh(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry, of []orbital
 			trust = covered
 		}
 		for _, unverified := range refreshed.Unverified {
-			t.Logger().Warn("a repository lists a package that does not verify",
+			t.Logger().Warn("a repository lists a package that failed verification",
 				"repository", entry.Repository(), "package", unverified.ID.String(), "why", unverified.Why.Error())
 		}
 		if refreshed.State != repository.RefreshAbsent {
@@ -180,7 +180,7 @@ func trustedRepository(t *tree.Tree, remote tree.Remote, name repository.Reposit
 		return nil, err
 	}
 	if entry == nil {
-		return nil, errorf(orbital.CodeNoSuchRepository, "there is no repository %s", name)
+		return nil, errorf(orbital.CodeNoSuchRepository, "repository %s not found", name)
 	}
 	return &TrustedRepository{tree: t, remote: remote, entry: *entry, now: now}, nil
 }
@@ -252,7 +252,7 @@ func (r *TrustedRepository) Init() error {
 		err = opened.Init()
 	}
 	if err == nil {
-		r.tree.Logger().Info("made a repository", "repository", r.Name().String())
+		r.tree.Logger().Info("created a repository", "repository", r.Name().String())
 	}
 	return err
 }
@@ -309,7 +309,7 @@ func (r *TrustedRepository) Yank(id orbital.ID) ([]repository.Changed, error) {
 // AddToChannel puts a package of it in a channel, for every platform that
 // has it.
 func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
-	return r.changed("put a package in a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
+	return r.changed("added a package to a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
 		return opened.AddToChannel(id, channel, r.platforms)
 	})
 }
@@ -317,7 +317,7 @@ func (r *TrustedRepository) AddToChannel(id orbital.ID, channel repository.Chann
 // RemoveFromChannel takes a package of it from a channel, for every platform
 // that has it. One that is taken from its last channel is removed.
 func (r *TrustedRepository) RemoveFromChannel(id orbital.ID, channel repository.Channel) ([]repository.Changed, error) {
-	return r.changed("took a package from a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
+	return r.changed("removed a package from a channel", id, func(opened repository.Operations) ([]repository.Changed, error) {
 		return opened.RemoveFromChannel(id, channel, r.platforms)
 	})
 }

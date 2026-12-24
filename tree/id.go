@@ -69,7 +69,7 @@ func NewTransactionID(millis int64, random [15]byte) (TransactionID, error) {
 	}
 	seconds -= epoch
 	if seconds < 0 || seconds > 1<<32-1 {
-		return TransactionID{}, badID(fmt.Sprint(millis), "the time is not one an id can hold")
+		return TransactionID{}, badID(fmt.Sprint(millis), "time is outside the range an id can represent")
 	}
 	var id TransactionID
 	binary.BigEndian.PutUint32(id[:4], uint32(seconds))
@@ -105,7 +105,7 @@ func (id TransactionID) String() string {
 // ParseTransactionID reads an id from its text.
 func ParseTransactionID(text string) (TransactionID, error) {
 	if len(text) != textLength {
-		return TransactionID{}, badID(text, "an id is 27 characters")
+		return TransactionID{}, badID(text, "must be 27 characters")
 	}
 	value := new(big.Int)
 	for index := 0; index < textLength; index++ {
@@ -118,18 +118,18 @@ func ParseTransactionID(text string) (TransactionID, error) {
 		case c >= 'a' && c <= 'z':
 			digit = int64(c-'a') + 36
 		default:
-			return TransactionID{}, badID(text, "an id is letters and digits")
+			return TransactionID{}, badID(text, "must contain only ASCII letters and digits")
 		}
 		value.Mul(value, sixtyTwo).Add(value, big.NewInt(digit))
 	}
 	if value.BitLen() > 160 {
-		return TransactionID{}, badID(text, "it is more than the largest id")
+		return TransactionID{}, badID(text, "value exceeds the largest possible id")
 	}
 	var id TransactionID
 	value.FillBytes(id[:])
 	// the fifth byte is a count of 4 ms in a second
 	if id[4] > 249 {
-		return TransactionID{}, badID(text, "its time is not one an id can hold")
+		return TransactionID{}, badID(text, "its time field is out of range")
 	}
 	return id, nil
 }

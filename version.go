@@ -43,17 +43,17 @@ func ParseVersion(text string) (Version, error) {
 	if hasTime {
 		parsed, ok := parseBuildTime(buildTime)
 		if !ok {
-			return bad("the build time must be YYYYMMDDTHHMMSSZ")
+			return bad("the build time must be a valid UTC time in the form YYYYMMDDTHHMMSSZ")
 		}
 		version.BuildTime = parsed
 	}
 	if strings.Contains(semver, "+") {
-		return bad("build metadata is not accepted: the build time says which build it is")
+		return bad("build metadata is not supported: a build is identified by its build time")
 	}
 	core, pre, hasPre := strings.Cut(semver, "-")
 	// an empty pre-release after its hyphen is not "none"
 	if hasPre && pre == "" {
-		return bad("an empty pre-release")
+		return bad("the pre-release after '-' must not be empty")
 	}
 
 	numbers := strings.Split(core, ".")
@@ -66,11 +66,11 @@ func ParseVersion(text string) (Version, error) {
 			return bad("major, minor and patch must be digits")
 		}
 		if len(part) > 1 && part[0] == '0' {
-			return bad("a number has a leading zero")
+			return bad("major, minor and patch must not have leading zeros")
 		}
 		number, err := strconv.ParseUint(part, 10, 64)
 		if err != nil {
-			return bad("a number is too large")
+			return bad("major, minor and patch must each fit in 64 bits")
 		}
 		*target = number
 	}
@@ -93,7 +93,7 @@ func ParseVersion(text string) (Version, error) {
 		return true
 	}
 	if pre != "" && !identifiers(pre) {
-		return bad("a pre-release identifier is not valid")
+		return bad("pre-release identifiers must be non-empty, contain only letters, digits and '-', and have no leading zero if numeric")
 	}
 	version.PreRelease = pre
 	return version, nil
@@ -309,7 +309,7 @@ func BuildTimeOf(t time.Time) (BuildTime, bool) { return BuildTimeFromUnix(t.Uni
 func ParseBuildTime(text string) (BuildTime, error) {
 	parsed, ok := parseBuildTime(text)
 	if !ok {
-		return BuildTime{}, errorf(CodeInvalidVersion, "invalid version %q: the build time must be YYYYMMDDTHHMMSSZ", text)
+		return BuildTime{}, errorf(CodeInvalidVersion, "invalid version %q: the build time must be a valid UTC time in the form YYYYMMDDTHHMMSSZ", text)
 	}
 	return parsed, nil
 }

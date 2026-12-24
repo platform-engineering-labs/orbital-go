@@ -54,7 +54,7 @@ func statusIn(name orbital.PackageName, installed []solve.Installed, pool *solve
 }
 
 func noPackageOf(name orbital.PackageName) error {
-	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", name)
+	return errorf(orbital.CodeNoSuchPackage, "package %s not found", name)
 }
 
 // Status returns how the name stands in the tree. Nothing is refreshed: what

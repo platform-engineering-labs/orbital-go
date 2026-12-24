@@ -8,11 +8,11 @@ import (
 )
 
 func ownerOf(path string) (uint32, error) {
-	return 0, ioAt(path, errors.New("who owns a tree is not known on this system"))
+	return 0, ioAt(path, errors.New("tree ownership cannot be determined on this system"))
 }
 
 func lockFile(*os.File) error {
-	return errors.New("a tree is not changed on this system")
+	return errors.New("changing a tree is not supported on this system")
 }
 
 // BecomeOwner is not done on this system.

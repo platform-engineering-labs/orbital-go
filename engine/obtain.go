@@ -37,7 +37,7 @@ func ioAt(path string, err error) error {
 }
 
 func noSuchPackage(id orbital.ID) error {
-	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", id)
+	return errorf(orbital.CodeNoSuchPackage, "package %s not found", id)
 }
 
 // verifying is what a package is verified against: the publisher's trust,
@@ -77,7 +77,7 @@ func verify(path string, expected *orbital.ID, trust *opki.DomainTrust, policy o
 	}
 	id, err := opened.Manifest().Header().ID()
 	if expected != nil && (err != nil || id != *expected) {
-		return none, trust, errorf(orbital.CodeInvalidArchive, "%s is not the package %s", path, *expected)
+		return none, trust, errorf(orbital.CodeInvalidArchive, "%s is a different package, expected %s", path, *expected)
 	}
 	if err != nil {
 		return none, trust, err
@@ -165,7 +165,7 @@ func ObtainWith(
 	t *tree.Tree, remote tree.Remote, ids []orbital.ID, files map[orbital.ID]string, now time.Time,
 ) ([]Obtained, error) {
 	if t.Access() != tree.Writable {
-		return nil, errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.Root())
+		return nil, errorf(orbital.CodeReadOnly, "%s was opened read-only and cannot be changed", t.Root())
 	}
 	state, err := t.State()
 	if err != nil {
@@ -219,10 +219,10 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 		}
 		failed := against.check(path, id)
 		if failed != nil {
-			t.Logger().Warn("an archive in the cache is not used, and is deleted", "path", path, "why", failed.Error())
+			t.Logger().Warn("deleting an unusable cached archive", "path", path, "why", failed.Error())
 		}
 		if failed == nil {
-			t.Logger().Debug("a package is in the cache", "package", id.String(), "path", path)
+			t.Logger().Debug("found a package in the cache", "package", id.String(), "path", path)
 			t.Report(tree.Event{Kind: tree.EventCached, ID: id})
 			return &Obtained{ID: id, Path: path}, nil
 		}
@@ -362,7 +362,7 @@ func keep(t *tree.Tree, given string, id orbital.ID, against *verifying) (*Obtai
 		return nil, ioAt(path, err)
 	}
 	t.Report(tree.Event{Kind: tree.EventVerified, ID: id})
-	t.Logger().Debug("a package was given as a file, and is kept in the cache", "package", id.String(), "file", given)
+	t.Logger().Debug("a package was provided as a file and is now stored in the cache", "package", id.String(), "file", given)
 	return &Obtained{ID: id, Path: path}, nil
 }
 

@@ -117,7 +117,7 @@ func (h *Header) Validate() error {
 	}
 	for _, text := range []string{h.Originator, h.License, h.Summary, h.Description} {
 		if !utf8.ValidString(text) {
-			return badHeader("a field is not UTF-8")
+			return badHeader("a field is not valid UTF-8")
 		}
 	}
 	for _, field := range []struct {
@@ -131,28 +131,28 @@ func (h *Header) Validate() error {
 			return badHeader("%s must be 1 to 255 characters", field.name)
 		}
 		if hasControl(field.value) {
-			return badHeader("%s has a control character", field.name)
+			return badHeader("%s must not contain a control character", field.name)
 		}
 	}
 	if utf8.RuneCountInString(h.Summary) > maxLine {
-		return badHeader("the summary is longer than 255 characters")
+		return badHeader("the summary must not be longer than 255 characters")
 	}
 	if hasControl(h.Summary) {
-		return badHeader("the summary has a control character")
+		return badHeader("the summary must not contain a control character")
 	}
 	if utf8.RuneCountInString(h.Description) > maxDescription {
-		return badHeader("the description is longer than 65535 characters")
+		return badHeader("the description must not be longer than 65535 characters")
 	}
 	// a description has lines, so it may have newlines and tabs, and nothing else
 	if strings.ContainsFunc(h.Description, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
-		return badHeader("the description has a control character other than a newline or a tab")
+		return badHeader("the description must not contain control characters other than newline and tab")
 	}
 
 	if len(h.Requirements) > maxRequirements {
-		return badHeader("there are more than 256 requirements")
+		return badHeader("a package cannot have more than 256 requirements")
 	}
 	if len(h.Metadata) > maxMetadata {
-		return badHeader("the metadata has more than 64 namespaces")
+		return badHeader("the metadata cannot have more than 64 namespaces")
 	}
 	label := func(text string) bool {
 		length := utf8.RuneCountInString(text)
@@ -160,17 +160,17 @@ func (h *Header) Validate() error {
 	}
 	for namespace, values := range h.Metadata {
 		if !label(namespace) {
-			return badHeader("a metadata namespace must be 1 to 255 characters, none of them control characters")
+			return badHeader("a metadata namespace must be 1 to 255 characters with no control characters")
 		}
 		if len(values) > maxMetadata {
-			return badHeader("the metadata namespace %q has more than 64 keys", namespace)
+			return badHeader("the metadata namespace %q cannot have more than 64 keys", namespace)
 		}
 		for key, value := range values {
 			if !label(key) {
-				return badHeader("a metadata key in %q must be 1 to 255 characters, none of them control characters", namespace)
+				return badHeader("a metadata key in %q must be 1 to 255 characters with no control characters", namespace)
 			}
 			if !utf8.ValidString(value) || utf8.RuneCountInString(value) > maxValue || hasControl(value) {
-				return badHeader("the metadata value %q.%q must be at most 1024 characters, none of them control characters", namespace, key)
+				return badHeader("the metadata value %q.%q must be at most 1024 characters with no control characters", namespace, key)
 			}
 		}
 	}
@@ -181,7 +181,7 @@ func (h *Header) Validate() error {
 			return err
 		}
 		if requirement.Method == Provides && requirement.Name.Publisher != h.Publisher {
-			return badHeader("%s provides %s, which is another publisher's name", own, requirement.Name)
+			return badHeader("%s cannot provide %s, which belongs to another publisher", own, requirement.Name)
 		}
 		if requirement.Name == own && requirement.Method != Provides {
 			if requirement.Method == Conflicts {
@@ -193,7 +193,7 @@ func (h *Header) Validate() error {
 	sorted := h.sortedRequirements()
 	for i := 1; i < len(sorted); i++ {
 		if sorted[i-1].Compare(sorted[i]) == 0 {
-			return badHeader("the requirement on %s is given twice", sorted[i].Name)
+			return badHeader("the requirement on %s is listed more than once", sorted[i].Name)
 		}
 	}
 	return nil
@@ -261,7 +261,7 @@ func (h *Header) Verify(signatures []*Signature, trust *opki.DomainTrust, policy
 		return nil, err
 	}
 	if len(signatures) == 0 {
-		return nil, errorf(CodeNoSignature, "there is no signature")
+		return nil, errorf(CodeNoSignature, "the archive is not signed")
 	}
 	var failures []error
 	for _, signature := range signatures {
@@ -271,7 +271,7 @@ func (h *Header) Verify(signatures []*Signature, trust *opki.DomainTrust, policy
 		}
 		failures = append(failures, err)
 	}
-	return nil, &Error{Code: CodeNoValidSignature, Message: "no signature is valid", Failures: failures}
+	return nil, &Error{Code: CodeNoValidSignature, Message: "no valid signature found", Failures: failures}
 }
 
 // headerFromFields reads the header's fields out of an object that may hold

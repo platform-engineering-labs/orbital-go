@@ -26,7 +26,7 @@ type Packages interface {
 
 func checkPackage(manifest *orbital.Manifest, transaction TransactionID, id orbital.ID) error {
 	if held, err := manifest.Header().ID(); err != nil || held != id {
-		return invalidTransaction(transaction, "what was given for %s is another package", id)
+		return invalidTransaction(transaction, "the archive provided for %s is a different package", id)
 	}
 	return nil
 }
@@ -90,7 +90,7 @@ func (t *Tree) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, re
 		for index, clash := range clashes {
 			listed[index] = clash.String()
 		}
-		return errorf(orbital.CodeClash, "two packages cannot both have a path: %s", strings.Join(listed, "; "))
+		return errorf(orbital.CodeClash, "file conflict between packages: %s", strings.Join(listed, "; "))
 	}
 	owners, err := t.owners()
 	if err != nil {
@@ -100,7 +100,7 @@ func (t *Tree) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, re
 		for _, action := range manifest.Contents() {
 			path, _ := orbital.PathOf(action)
 			if top, _, _ := strings.Cut(path.String(), "/"); top == DataDir {
-				return errorf(orbital.CodeInTheWay, "%s: %s is the tree's own, and no package's", path, DataDir)
+				return errorf(orbital.CodeInTheWay, "%s: %s is reserved for the tree's own data and cannot hold package files", path, DataDir)
 			}
 		}
 		if err := CheckFiles(t.root, manifest, owners); err != nil {
@@ -110,7 +110,7 @@ func (t *Tree) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, re
 	if err := state.Begin(id, jobs, policy, reverses, operations); err != nil {
 		return err
 	}
-	t.Logger().Info("began a transaction", "transaction", id.String(), "operations", len(operations))
+	t.Logger().Info("started transaction", "transaction", id.String(), "operations", len(operations))
 	return nil
 }
 
@@ -172,7 +172,7 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 			if err := state.Complete(id, index, nil); err != nil {
 				return err
 			}
-			t.Logger().Debug("an operation is done", "transaction", id.String(),
+			t.Logger().Debug("completed operation", "transaction", id.String(),
 				"change", string(operation.Change), "package", operation.Package.String())
 			t.Report(Event{Kind: EventDone, Operation: operation, Place: index + 1, Of: of})
 			continue
@@ -202,14 +202,14 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 		if err := state.Complete(id, index, manifest); err != nil {
 			return err
 		}
-		t.Logger().Debug("an operation is done", "transaction", id.String(),
+		t.Logger().Debug("completed operation", "transaction", id.String(),
 			"change", string(operation.Change), "package", operation.Package.String())
 		t.Report(Event{Kind: EventDone, Operation: operation, Place: index + 1, Of: of})
 	}
 	if err := state.Finish(id); err != nil {
 		return err
 	}
-	t.Logger().Info("finished a transaction", "transaction", id.String())
+	t.Logger().Info("finished transaction", "transaction", id.String())
 	return nil
 }
 
@@ -341,7 +341,7 @@ func (t *Tree) allows(state *State, reversed TransactionID, reversal *Reversal, 
 		return true
 	}
 	if !same(solution.Install, wanted[ChangeInstall]) || !same(solution.Remove, wanted[ChangeRemove]) {
-		return notReversible(reversed, "the packages that are installed now do not allow it alone")
+		return notReversible(reversed, "the packages installed now do not allow it without other changes")
 	}
 	return nil
 }
@@ -381,7 +381,7 @@ func (t *Tree) Destroy() error {
 	}
 	// the directory goes if nothing else is in it
 	os.Remove(t.root)
-	t.Logger().Info("destroyed a tree", "tree", t.root)
+	t.Logger().Info("destroyed tree", "tree", t.root)
 	return t.Close()
 }
 
@@ -400,7 +400,7 @@ func (t *Tree) Nuke() error {
 	if err := os.RemoveAll(real); err != nil {
 		return ioAt(real, err)
 	}
-	t.Logger().Info("destroyed a tree, with everything in it", "tree", t.root)
+	t.Logger().Info("destroyed tree and everything in it", "tree", t.root)
 	return t.Close()
 }
 
@@ -430,7 +430,7 @@ func (t *Tree) nukeable() (string, error) {
 	}
 	if filepath.Dir(real) == real {
 		return "", errorf(orbital.CodeInvalidRequest,
-			"%s: the root of the file system is not deleted: destroy the tree without that", t.root)
+			"%s: refusing to delete the file system root: destroy the tree without that option", t.root)
 	}
 	return real, nil
 }

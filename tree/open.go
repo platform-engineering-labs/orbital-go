@@ -48,11 +48,11 @@ func MayWrite(tree string, owner, user uint32) error {
 	case owner == user:
 		return nil
 	case owner == 0:
-		return errorf(orbital.CodePrivileged, "%s is root's: changing it needs root", tree)
+		return errorf(orbital.CodePrivileged, "%s is owned by root: root privileges are required to change it", tree)
 	case user == 0:
-		return errorf(orbital.CodeNotOwner, "%s is the tree of the user %d, and is changed by that user and not by root", tree, owner)
+		return errorf(orbital.CodeNotOwner, "%s is owned by user %d: it must be changed as that user, not as root", tree, owner)
 	}
-	return errorf(orbital.CodeNotOwner, "%s is the tree of the user %d, and is not changed by another", tree, owner)
+	return errorf(orbital.CodeNotOwner, "%s is owned by user %d: only its owner can change it", tree, owner)
 }
 
 // Tree is a tree that is open. Close gives up its lock.
@@ -79,7 +79,7 @@ func Init(root string, config Config) (*Tree, error) {
 	}
 	data := filepath.Join(root, DataDir)
 	if _, err := os.Lstat(data); err == nil {
-		return nil, errorf(orbital.CodeTreeExists, "there is a tree at %s already", root)
+		return nil, errorf(orbital.CodeTreeExists, "a tree already exists at %s", root)
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil, ioAt(root, err)
@@ -156,7 +156,7 @@ func Open(ctx context.Context, root string, access Access) (*Tree, error) {
 // made has the one it was made with, and needs no Pkl to be told it.
 func open(root string, access Access, load func(path string) (Config, error)) (*Tree, error) {
 	if !IsTree(root) {
-		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: there is no tree at %s", root)
+		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: no tree found at %s", root)
 	}
 	data := filepath.Join(root, DataDir)
 	tree := &Tree{root: root, access: access}
@@ -233,11 +233,11 @@ func (t *Tree) Logger() *slog.Logger {
 // platform.
 func (t *Tree) SetConfig(config Config) error {
 	if t.access != Writable {
-		return errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.root)
+		return errorf(orbital.CodeReadOnly, "%s was opened read-only and cannot be changed", t.root)
 	}
 	if config.Platform != t.config.Platform {
 		return errorf(orbital.CodeInvalidPlatform,
-			"invalid platform %q: the tree is for another platform, which is not changed", config.Platform)
+			"invalid platform %q: the tree was created for a different platform, which cannot be changed", config.Platform)
 	}
 	if config == t.config {
 		return nil
@@ -263,7 +263,7 @@ func (t *Tree) SetConfig(config Config) error {
 		return ioAt(file, err)
 	}
 	t.config = config
-	t.Logger().Info("wrote a tree's configuration", "tree", t.root)
+	t.Logger().Info("wrote tree configuration", "tree", t.root)
 	return nil
 }
 
@@ -292,7 +292,7 @@ func (t *Tree) State() (*State, error) { return OpenState(t.StatePath(), t.acces
 
 func (t *Tree) writable() error {
 	if t.access != Writable {
-		return errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.root)
+		return errorf(orbital.CodeReadOnly, "%s was opened read-only and cannot be changed", t.root)
 	}
 	return nil
 }

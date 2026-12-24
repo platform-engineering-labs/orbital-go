@@ -21,7 +21,7 @@ func ParseMethod(text string) (Method, error) {
 	case Depends, Conflicts, Provides:
 		return method, nil
 	}
-	return "", errorf(CodeInvalidRequirement, "invalid requirement: %q is not a method: use depends, conflicts or provides", text)
+	return "", errorf(CodeInvalidRequirement, "invalid requirement: unknown method %q: expected depends, conflicts or provides", text)
 }
 
 func (m Method) String() string { return string(m) }
@@ -60,7 +60,7 @@ func ParseOperator(text string) (Operator, error) {
 	case Any, EQ, EXQ, GTE, LTE:
 		return operator, nil
 	}
-	return "", errorf(CodeInvalidRequirement, "invalid requirement: %q is not an operator: use ANY, EQ, EXQ, GTE or LTE", text)
+	return "", errorf(CodeInvalidRequirement, "invalid requirement: unknown operator %q: expected ANY, EQ, EXQ, GTE or LTE", text)
 }
 
 func (o Operator) String() string { return string(o) }
@@ -107,21 +107,21 @@ func (r Requirement) Validate() error {
 	if r.Method == Provides {
 		// a package stands in for a name, or for one release of it
 		if r.Operator != Any && r.Operator != EQ {
-			return bad("provides takes ANY, or EQ and a version")
+			return bad("provides requires the operator ANY, or EQ with a version")
 		}
 		if r.Version != nil && !r.Version.BuildTime.IsZero() {
-			return bad("provides takes a version without a build time")
+			return bad("provides requires a version without a build time")
 		}
 	}
 	switch {
 	case r.Operator == Any && r.Version != nil:
-		return bad("ANY takes no version")
+		return bad("the operator ANY does not take a version")
 	case r.Operator == Any:
 		return nil
 	case r.Version == nil:
-		return bad(string(r.Operator) + " needs a version")
+		return bad("the operator " + string(r.Operator) + " requires a version")
 	case r.Operator == EXQ && r.Version.BuildTime.IsZero():
-		return bad("EXQ needs a version with a build time")
+		return bad("the operator EXQ requires a version with a build time")
 	}
 	return nil
 }

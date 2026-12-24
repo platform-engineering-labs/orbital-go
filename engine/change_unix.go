@@ -215,7 +215,7 @@ func (c *Catalog) with(brought []Brought) error {
 		}
 		if !preferred {
 			return errorf(orbital.CodeInvalidPlatform,
-				"invalid platform %q: the package that was given does not run on what the tree is for", given.Header.Platform())
+				"invalid platform %q: the provided package does not run on the tree's platform", given.Header.Platform())
 		}
 	}
 	return nil
@@ -482,7 +482,7 @@ func ProposeExactly(t *tree.Tree, requirements []orbital.Requirement) (*Proposal
 			if err != nil {
 				return nil, err
 			}
-			return nil, errorf(orbital.CodeFrozen, "%s is frozen: unfreeze it first", id)
+			return nil, errorf(orbital.CodeFrozen, "%s is frozen: thaw it before changing it", id)
 		}
 	}
 	var going []orbital.PackageName
@@ -695,7 +695,7 @@ func installs(operations []tree.Operation) []orbital.ID {
 
 func writable(t *tree.Tree) error {
 	if t.Access() != tree.Writable {
-		return errorf(orbital.CodeReadOnly, "%s was opened to read, and not to change", t.Root())
+		return errorf(orbital.CodeReadOnly, "%s was opened read-only and cannot be changed", t.Root())
 	}
 	return nil
 }
@@ -736,7 +736,7 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 	}
 	if open != nil {
 		return nil, errorf(orbital.CodeUnfinishedTransaction,
-			"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
+			"transaction %[1]s is unfinished: resume it with `transaction retry %[1]s` or close it with `transaction abandon %[1]s`", *open)
 	}
 	if !proposal.IsEmpty() {
 		id, marked, err := transact(t, remote, proposal, now)
@@ -848,10 +848,10 @@ func Retry(t *tree.Tree, remote tree.Remote, id tree.TransactionID, now time.Tim
 		return err
 	}
 	if transaction == nil {
-		return errorf(orbital.CodeNoSuchTransaction, "there is no transaction %s", id)
+		return errorf(orbital.CodeNoSuchTransaction, "transaction %s not found", id)
 	}
 	if transaction.Status != tree.StatusOpen {
-		return errorf(orbital.CodeInvalidTransaction, "the transaction %s: it is %s, and not open", id, transaction.Status)
+		return errorf(orbital.CodeInvalidTransaction, "transaction %s: it is already %s and cannot be retried", id, transaction.Status)
 	}
 	got, err := Obtain(t, remote, installs(transaction.Operations), now)
 	if err != nil {

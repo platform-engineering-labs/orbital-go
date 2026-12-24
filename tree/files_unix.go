@@ -128,7 +128,7 @@ func ids(owners Owners, owner, group orbital.Owner) (int, int, error) {
 		return 0, 0, err
 	}
 	if !has {
-		return 0, 0, errorf(orbital.CodeNoSuchOwner, "there is no user %q here", owner)
+		return 0, 0, errorf(orbital.CodeNoSuchOwner, "user %q does not exist on this system", owner)
 	}
 	named := GroupOn(host(), group.String())
 	gid, has, err := owners.Group(named)
@@ -136,7 +136,7 @@ func ids(owners Owners, owner, group orbital.Owner) (int, int, error) {
 		return 0, 0, err
 	}
 	if !has {
-		return 0, 0, errorf(orbital.CodeNoSuchOwner, "there is no group %q here", named)
+		return 0, 0, errorf(orbital.CodeNoSuchOwner, "group %q does not exist on this system", named)
 	}
 	return int(uid), int(gid), nil
 }
@@ -198,11 +198,11 @@ func CheckFiles(root string, manifest *orbital.Manifest, owners Owners) error {
 		info, err := os.Stat(place)
 		switch {
 		case err == nil && !info.IsDir():
-			return inTheWay(place, "is not a directory, and the package has something in it")
+			return inTheWay(place, "not a directory, but the package installs files inside it")
 		case errors.Is(err, fs.ErrNotExist):
 			// a symlink that leads nowhere
 			if _, err := os.Lstat(place); err == nil {
-				return inTheWay(place, "is not a directory, and the package has something in it")
+				return inTheWay(place, "not a directory, but the package installs files inside it")
 			}
 		case err != nil:
 			return ioAt(place, err)
@@ -218,7 +218,7 @@ func CheckFiles(root string, manifest *orbital.Manifest, owners Owners) error {
 					return ioAt(place, err)
 				}
 				if len(entries) > 0 {
-					return inTheWay(place, "is a directory with something in it, where the package has a file or a symlink")
+					return inTheWay(place, "non-empty directory, but the package installs a file or symlink there")
 				}
 			}
 		}

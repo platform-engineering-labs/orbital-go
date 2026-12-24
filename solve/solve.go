@@ -52,7 +52,7 @@ func NewPool(host orbital.Platform) (*Pool, error) {
 	}
 	if !host.IsHost() {
 		return nil, errorf(orbital.CodeInvalidPlatform,
-			"invalid platform %q: a host has an operating system and an architecture of its own", host)
+			"invalid platform %q: a host platform must name a specific operating system and architecture, not all", host)
 	}
 	return &Pool{host: host, packages: map[orbital.PackageName][]offered{}}, nil
 }
@@ -339,15 +339,15 @@ func said(job Job) string {
 	switch job.Kind {
 	case JobInstall:
 		if job.Requirement.Version != nil {
-			return fmt.Sprintf("%s %s %s is to be installed", job.Requirement.Name, job.Requirement.Operator, job.Requirement.Version)
+			return fmt.Sprintf("%s %s %s was requested for install", job.Requirement.Name, job.Requirement.Operator, job.Requirement.Version)
 		}
-		return job.Requirement.Name.String() + " is to be installed"
+		return job.Requirement.Name.String() + " was requested for install"
 	case JobRemove:
-		return job.Name.String() + " is to be removed"
+		return job.Name.String() + " was requested for removal"
 	case JobUpdate:
-		return job.Name.String() + " is to be updated"
+		return job.Name.String() + " was requested for update"
 	}
-	return "everything is to be updated"
+	return "an upgrade of all packages was requested"
 }
 
 // Solve says what to install and what to remove, so that the jobs are done.
@@ -370,7 +370,7 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 		name := pkg.Header.PackageName()
 		if _, twice := held[name]; twice {
 			return nil, errorf(orbital.CodeInvalidHeader,
-				"invalid header: two installed packages have the name %s", name)
+				"invalid header: two installed packages have the same name %s", name)
 		}
 		held[name] = pkg
 	}
@@ -632,14 +632,14 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 		}
 		more := ""
 		if !report.Core.Minimal {
-			more = " (the reasons may be more than are needed)"
+			more = " (some of these reasons may not be needed)"
 		}
 		// where the one reason is a job, there is nothing that does it
 		told := strings.Join(texts, "; ")
 		if len(why) == 1 && why[0].Kind == orbital.ReasonJob {
-			told += ", and no package there is does that"
+			told += ", but no available package satisfies that"
 		}
-		failure := errorf(orbital.CodeUnsolvable, "there is no solution%s: %s", more, told)
+		failure := errorf(orbital.CodeUnsolvable, "cannot resolve dependencies%s: %s", more, told)
 		failure.Reasons, failure.Minimal = why, report.Core.Minimal
 		return nil, failure
 	default:
@@ -648,7 +648,7 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 			limit = *options.MaxDecisions
 		}
 		return nil, errorf(orbital.CodeTooHard,
-			"the request is too hard to resolve: the search was stopped after %d decisions", limit)
+			"dependency resolution gave up after %d decisions: the request is too complex to solve", limit)
 	}
 }
 
@@ -805,7 +805,7 @@ func removals(held map[orbital.PackageName]*Installed, heldNames []orbital.Packa
 				return nil, errorf(orbital.CodeNotInstalled, "%s is not installed", job.Name)
 			}
 			if pkg.Frozen {
-				return nil, errorf(orbital.CodeFrozen, "%s is frozen", job.Name)
+				return nil, errorf(orbital.CodeFrozen, "%s is frozen: thaw it before changing it", job.Name)
 			}
 			if _, already := removed[job.Name]; !already {
 				removed[job.Name] = place
@@ -842,7 +842,7 @@ func removals(held map[orbital.PackageName]*Installed, heldNames []orbital.Packa
 				}
 				name := heldNames[taken]
 				if held[name].Frozen {
-					return nil, errorf(orbital.CodeFrozen, "%s is frozen", name)
+					return nil, errorf(orbital.CodeFrozen, "%s is frozen: thaw it before changing it", name)
 				}
 				removed[name] = place
 			}

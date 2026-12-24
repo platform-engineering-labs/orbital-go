@@ -51,7 +51,7 @@ func dbError(err error) error {
 			return invalid("%v", err)
 		}
 	}
-	return errorf(orbital.CodeDatabase, "database: %v", err)
+	return errorf(orbital.CodeDatabase, "database error: %v", err)
 }
 
 // Channel is a name for some of the packages of a repository: stable, dev.
@@ -200,14 +200,14 @@ func checked(db *sql.DB) (m *Metadata, err error) {
 		return nil, err
 	}
 	if id != ApplicationID {
-		return nil, invalid("the file is not a repository's metadata")
+		return nil, invalid("the file is not repository metadata")
 	}
 	version, err := pragma("user_version")
 	if err != nil {
 		return nil, err
 	}
 	if version != MetadataVersion {
-		return nil, errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of metadata", version)
+		return nil, errorf(orbital.CodeUnsupportedVersion, "unsupported format version %d: this implementation reads version 1", version)
 	}
 	// The tables are what the rules say, or a statement on them fails.
 	for _, probe := range []string{
@@ -220,7 +220,7 @@ func checked(db *sql.DB) (m *Metadata, err error) {
 		if err != nil {
 			var failure *sqlite.Error
 			if errors.As(err, &failure) && failure.Code()&0xff == sqlite3.SQLITE_ERROR {
-				return nil, invalid("the tables are not metadata's: %v", err)
+				return nil, invalid("unexpected database schema: %v", err)
 			}
 			return nil, dbError(err)
 		}
@@ -243,7 +243,7 @@ func checked(db *sql.DB) (m *Metadata, err error) {
 		return nil, dbError(err)
 	}
 	if len(found) != 1 {
-		return nil, invalid("the repository table has not one row")
+		return nil, invalid("the repository table must have exactly one row")
 	}
 	row := found[0]
 	publisher, err := opki.ParseDomain(row[0])
@@ -252,7 +252,7 @@ func checked(db *sql.DB) (m *Metadata, err error) {
 	}
 	// what is written is the one way a domain is written
 	if publisher.String() != row[0] {
-		return nil, invalid("the repository table: %q is not a domain as it is written", row[0])
+		return nil, invalid("the repository table: %q is not a domain in canonical form", row[0])
 	}
 	name, err := orbital.ParseName(row[1])
 	if err != nil {
@@ -295,7 +295,7 @@ func (m *Metadata) id(name, version string) (orbital.ID, error) {
 		return bad(err)
 	}
 	if parsedVersion.String() != version {
-		return bad(errors.New("the version is not as it is written"))
+		return bad(errors.New("the version is not in canonical form"))
 	}
 	return orbital.ID{
 		Name:    orbital.PackageName{Publisher: m.publisher, Name: parsedName},
@@ -335,7 +335,7 @@ func (m *Metadata) change(do func(tx *sql.Tx) error) error {
 }
 
 func noSuchPackage(id orbital.ID) error {
-	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", id)
+	return errorf(orbital.CodeNoSuchPackage, "package %s not found", id)
 }
 
 // rowOf returns the row of a package, if the file has it.
@@ -398,20 +398,20 @@ func (m *Metadata) Add(header *orbital.Header, signatures []*orbital.Signature, 
 	}
 	if header.Publisher != m.publisher {
 		return false, errorf(orbital.CodeNotOfRepository,
-			"%s is not a package of %s, whose repository this is", id, m.publisher)
+			"%s is not published by %s, the publisher of this repository", id, m.publisher)
 	}
 	if header.Platform() != m.platform {
 		return false, errorf(orbital.CodeNotOfRepository,
-			"%s is for %s, and this is the metadata of %s", id, header.Platform(), m.platform)
+			"%s is for platform %s, but this metadata is for platform %s", id, header.Platform(), m.platform)
 	}
 	if len(signatures) == 0 {
-		return false, errorf(orbital.CodeNoSignature, "the package has no signature")
+		return false, errorf(orbital.CodeNoSignature, "the archive is not signed")
 	}
 	if len(channels) == 0 {
-		return false, errorf(orbital.CodeInvalidChannel, "invalid channel: a package is published to at least one channel")
+		return false, errorf(orbital.CodeInvalidChannel, "invalid channel: a package must be published to at least one channel")
 	}
 	if size > 1<<63-1 {
-		return false, errorf(orbital.CodeInvalidManifest, "an archive is too large")
+		return false, errorf(orbital.CodeInvalidManifest, "the archive is too large")
 	}
 	text, err := header.JSON()
 	if err != nil {
@@ -427,7 +427,7 @@ func (m *Metadata) Add(header *orbital.Header, signatures []*orbital.Signature, 
 			return err
 		}
 		if yanked {
-			return errorf(orbital.CodeYanked, "%s was yanked, and is not published again", id)
+			return errorf(orbital.CodeYanked, "%s was yanked and cannot be published again", id)
 		}
 		var row int64
 		var held string
@@ -450,7 +450,7 @@ func (m *Metadata) Add(header *orbital.Header, signatures []*orbital.Signature, 
 		case err != nil:
 			return err
 		case held != string(text):
-			return errorf(orbital.CodeConflict, "%s is published already, and is not this package", id)
+			return errorf(orbital.CodeConflict, "%s is already published with different contents", id)
 		}
 		for _, channel := range channels {
 			if _, err := tx.Exec("INSERT OR IGNORE INTO channel (channel, package) VALUES (?, ?)", string(channel), row); err != nil {
@@ -682,20 +682,20 @@ func (m *Metadata) read(only *orbital.ID) ([]Entry, error) {
 			return nil, bad("%v", err)
 		}
 		if header.Publisher != m.publisher || header.Platform() != m.platform {
-			return nil, bad("the header is of another publisher or platform")
+			return nil, bad("the header is for a different publisher or platform")
 		}
 		if header.Name != id.Name.Name || header.Version.Compare(id.Version) != 0 {
-			return nil, bad("the header is of another package")
+			return nil, bad("the header is for a different package")
 		}
 		var actions []json.RawMessage
 		if !strings.HasPrefix(strings.TrimSpace(signaturesText), "[") {
-			return nil, bad("the signatures are not a list of one or more")
+			return nil, bad("the signatures must be a non-empty list")
 		}
 		if err := json.Unmarshal([]byte(signaturesText), &actions); err != nil {
 			return nil, bad("%v", err)
 		}
 		if len(actions) == 0 {
-			return nil, bad("the signatures are not a list of one or more")
+			return nil, bad("the signatures must be a non-empty list")
 		}
 		signatures := make([]*orbital.Signature, len(actions))
 		for index, action := range actions {
@@ -708,7 +708,7 @@ func (m *Metadata) read(only *orbital.ID) ([]Entry, error) {
 		}
 		held, ok := channels[row]
 		if !ok {
-			return nil, bad("the package is in no channel")
+			return nil, bad("the package is not in any channel")
 		}
 		slices.Sort(held)
 		entries = append(entries, Entry{Header: header, Signatures: signatures, Size: uint64(size), Channels: held})
@@ -733,7 +733,7 @@ func (m *Metadata) read(only *orbital.ID) ([]Entry, error) {
 // [orbital.CodeInvalidMetadata] if a row of the file breaks a rule.
 func (m *Metadata) Entries(channels []Channel) ([]Entry, error) {
 	if len(channels) == 0 {
-		return nil, errorf(orbital.CodeInvalidChannel, "invalid channel: a repository is read with at least one channel")
+		return nil, errorf(orbital.CodeInvalidChannel, "invalid channel: at least one channel is required to read a repository")
 	}
 	all, err := m.all()
 	if err != nil {
@@ -783,7 +783,7 @@ func (m *Metadata) Yanked() ([]orbital.ID, error) {
 			return nil, err
 		}
 		if held || id.Version.BuildTime.IsZero() {
-			return nil, invalid("%s@%s: a yanked package is one build, which the file does not have", name, version)
+			return nil, invalid("%s@%s: a yanked package must be a single build that the metadata no longer lists", name, version)
 		}
 		yanked = append(yanked, id)
 	}

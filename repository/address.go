@@ -90,17 +90,17 @@ func ParseAddress(text string) (Address, error) {
 	}
 	switch {
 	case strings.Contains(authority, "@"):
-		return bad("has a user in it: a credential is not given in a URI")
+		return bad("contains user information: credentials cannot be given in a URI")
 	case strings.ContainsAny(rest, "?#"):
-		return bad("has a query or a fragment")
+		return bad("must not contain a query or fragment")
 	case hasSpace(text):
-		return bad("has a space or a control character")
+		return bad("must not contain spaces or control characters")
 	}
 	var kind Kind
 	switch scheme {
 	case "file":
 		if authority != "" && authority != "localhost" {
-			return bad("names a directory on another machine")
+			return bad("refers to another host: a file URI must be local")
 		}
 		kind = KindFile
 	case "https", "s3":
@@ -110,17 +110,17 @@ func ParseAddress(text string) (Address, error) {
 		kind = Kind(scheme)
 	case "http":
 		if !isLoopback(hostOf(authority)) {
-			return bad("is not https")
+			return bad("must use https: http is allowed only for localhost")
 		}
 		kind = KindHTTPS
 	case "ops":
-		return bad("is a repository server's, which cannot be used yet")
+		return bad("is a repository server URI, which is not supported yet")
 	default:
 		return bad("is not a file, https or s3 URI")
 	}
 	uri := strings.TrimRight(text, "/")
 	parts := strings.Split(uri[len(scheme)+3+len(authority):], "/")
-	ends := "does not end in a publisher and a repository's name"
+	ends := "does not end in publisher/reponame"
 	if len(parts) < 2 {
 		return bad(ends)
 	}
@@ -154,7 +154,7 @@ func (n RepositoryName) String() string { return n.Publisher.String() + "/" + n.
 // repository's name with / between.
 func ParseRepositoryName(text string) (RepositoryName, error) {
 	bad := errorf(orbital.CodeInvalidRepository,
-		"invalid repository: %q is not a repository's name: it is publisher/reponame", text)
+		"invalid repository: %q is not a repository name: expected publisher/reponame", text)
 	before, after, found := strings.Cut(text, "/")
 	if !found {
 		return RepositoryName{}, bad
@@ -199,7 +199,7 @@ func ParseNamed(text string) (Named, error) {
 		return Named{Address: &address, Publisher: address.Publisher, Name: address.Name}, nil
 	}
 	bad := errorf(orbital.CodeInvalidRepository,
-		"invalid repository: %q is neither a URI nor a publisher and a repository's name", text)
+		"invalid repository: %q is neither a URI nor a repository name of the form publisher/reponame", text)
 	publisherText, nameText, found := strings.Cut(text, "/")
 	if !found {
 		return Named{}, bad
@@ -234,10 +234,10 @@ func Find(named RepositoryName, records []opki.Repo) (Address, error) {
 		}
 		if address.Publisher != publisher || address.Name != name {
 			return Address{}, errorf(orbital.CodeInvalidRepository,
-				"invalid repository: the record of %s/%s says it is at %s, which is the repository %s/%s",
+				"invalid repository: the DNS record for %s/%s points to %s, which is the repository %s/%s",
 				publisher, name, address, address.Publisher, address.Name)
 		}
 		return address, nil
 	}
-	return Address{}, errorf(orbital.CodeNoSuchRepository, "there is no repository %s/%s", publisher, name)
+	return Address{}, errorf(orbital.CodeNoSuchRepository, "repository %s not found/%s", publisher, name)
 }

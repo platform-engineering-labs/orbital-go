@@ -33,7 +33,7 @@ func settle(request orbital.Reference, found []orbital.PackageName, chooser Choo
 		for index, name := range found {
 			names[index] = name.String()
 		}
-		return errorf(orbital.CodeAmbiguous, "%s is more than one package: %s. Say which, with its publisher",
+		return errorf(orbital.CodeAmbiguous, "%s is ambiguous, it matches %s: specify it as publisher/name",
 			request, strings.Join(names, ", "))
 	}
 	switch {
@@ -100,7 +100,7 @@ func ResolveIn(catalog *Catalog, request orbital.Reference, chooser Chooser) (or
 }
 
 func noSuchRequest(request orbital.Reference) error {
-	return errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", request)
+	return errorf(orbital.CodeNoSuchPackage, "package %s not found", request)
 }
 
 // ResolveInstalled returns the package a name to remove or to update names:

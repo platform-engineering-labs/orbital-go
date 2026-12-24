@@ -149,7 +149,7 @@ func TestSignAndVerify(t *testing.T) {
 			t.Errorf("failed with %v", failure)
 		}
 	}
-	if !strings.Contains(err.Error(), "no signature is valid: ") {
+	if !strings.Contains(err.Error(), "no valid signature found: ") {
 		t.Errorf("the message does not say why: %v", err)
 	}
 }

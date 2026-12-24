@@ -555,8 +555,8 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 
 	// what was done was logged, to the logger that was given
 	for _, said := range []string{
-		`msg="made a tree"`, `msg="refreshed a repository"`, `msg="fetched a package"`,
-		`msg="began a transaction"`, `msg="an operation is done"`, `msg="finished a transaction"`,
+		`msg="created a tree"`, `msg="refreshed repository"`, `msg="fetched a package"`,
+		`msg="started transaction"`, `msg="completed operation"`, `msg="finished transaction"`,
 	} {
 		if !strings.Contains(logged.String(), said) {
 			t.Errorf("%s was not logged:\n%s", said, logged.String())

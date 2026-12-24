@@ -86,9 +86,9 @@ func (o Owner) compare(other Owner) int {
 
 func (o Owner) has() string {
 	if o.Kind == "" {
-		return o.Package.String() + " has what is beneath it"
+		return o.Package.String() + " installs files inside it"
 	}
-	return fmt.Sprintf("%s has a %s", o.Package, o.Kind)
+	return fmt.Sprintf("%s installs a %s", o.Package, o.Kind)
 }
 
 // Clash is a path that two packages cannot both have.
@@ -104,7 +104,7 @@ type Clash struct {
 }
 
 func (c Clash) String() string {
-	return fmt.Sprintf("%s: %s, and %s", c.Path, c.First.has(), c.Second.has())
+	return fmt.Sprintf("%s: %s, %s", c.Path, c.First.has(), c.Second.has())
 }
 
 func (c Clash) compare(other Clash) int {
@@ -121,14 +121,14 @@ func stateError(err error) error {
 	if errors.As(err, &failure) {
 		switch failure.Code() & 0xff {
 		case sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT:
-			return errorf(orbital.CodeInvalidTree, "invalid tree: the tree's database is not one: %v", err)
+			return errorf(orbital.CodeInvalidTree, "invalid tree: the tree database is corrupt or not a database: %v", err)
 		}
 	}
-	return errorf(orbital.CodeDatabase, "database: %v", err)
+	return errorf(orbital.CodeDatabase, "database error: %v", err)
 }
 
 func invalidState(format string, args ...any) error {
-	return errorf(orbital.CodeInvalidTree, "invalid tree: the tree's database: "+format, args...)
+	return errorf(orbital.CodeInvalidTree, "invalid tree: tree database: "+format, args...)
 }
 
 // pathsOf returns the paths a package has, each with what it has there, and
@@ -240,7 +240,7 @@ func checkState(db *sql.DB) error {
 	case err != nil:
 		return stateError(err)
 	case id != StateApplicationID:
-		return invalidState("the file is not a tree's database")
+		return invalidState("the file is not a tree database")
 	case version != StateVersion:
 		return errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of the tree's database", version)
 	}
@@ -259,7 +259,7 @@ func checkState(db *sql.DB) error {
 	} {
 		rows, err := db.Query(probe)
 		if err != nil {
-			return invalidState("the tables are not a tree's: %v", err)
+			return invalidState("the tables do not match the expected schema: %v", err)
 		}
 		rows.Close()
 	}
@@ -290,7 +290,7 @@ func (s *State) Installed() ([]solve.Installed, error) {
 			return nil, invalidState("%s/%s: %v", publisher, name, err)
 		}
 		if header.Publisher.String() != publisher || header.Name.String() != name {
-			return nil, invalidState("%s/%s: the header is of another package", publisher, name)
+			return nil, invalidState("%s/%s: the header belongs to a different package", publisher, name)
 		}
 		installed = append(installed, solve.Installed{Header: header, Frozen: frozen, Requested: requested})
 	}
@@ -323,7 +323,7 @@ func (s *State) Get(name orbital.PackageName) (*Record, error) {
 		return nil, invalidState("%s: %v", name, err)
 	}
 	if manifest.Header().PackageName() != name {
-		return nil, invalidState("%s: the manifest is of another package", name)
+		return nil, invalidState("%s: the manifest belongs to a different package", name)
 	}
 	id, err := ParseTransactionID(by)
 	if err != nil {
@@ -521,7 +521,7 @@ func heldBy(publisher, name, kind string) (Owner, error) {
 	case KindDir, KindFile, KindSymLink:
 		return Owner{Package: parsed, Kind: Kind(kind)}, nil
 	}
-	return Owner{}, invalidState("%q is not what a package has at a path", kind)
+	return Owner{}, invalidState("unknown path kind %q", kind)
 }
 
 // Owners returns the packages that have something at a path, each with what

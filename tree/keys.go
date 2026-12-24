@@ -85,10 +85,10 @@ func invalidKey(format string, args ...any) error {
 // certificate is a signer's and the key is the certificate's.
 func checkKey(certificate *opki.Certificate, key *opki.PrivateKey) error {
 	if certificate.Role() != opki.RoleSigner {
-		return invalidKey("the certificate %s is a %s's, and not a signer's", certificate.Name(), certificate.Role())
+		return invalidKey("certificate %s has role %s: a signer certificate is required", certificate.Name(), certificate.Role())
 	}
 	if !certificate.MatchesKey(key) {
-		return invalidKey("the key is not the one the certificate %s is for", certificate.Name())
+		return invalidKey("the key does not match certificate %s", certificate.Name())
 	}
 	return nil
 }
@@ -118,7 +118,7 @@ func OpenKeyStore(dir string) (*KeyStore, error) {
 		db.Close()
 		var known *orbital.Error
 		if errors.As(dbError(err), &known) && known.Code == orbital.CodeInvalidTree {
-			return nil, invalidKey("the key store is not one: %v", err)
+			return nil, invalidKey("the key store is corrupt or not a database: %v", err)
 		}
 		return nil, dbError(err)
 	}
@@ -140,7 +140,7 @@ func OpenKeyStore(dir string) (*KeyStore, error) {
 	rows, err := db.Query("SELECT publisher, certificate, key FROM key LIMIT 0")
 	if err != nil {
 		db.Close()
-		return nil, invalidKey("the key store is not one: %v", err)
+		return nil, invalidKey("the key store does not have the expected schema: %v", err)
 	}
 	rows.Close()
 	return &KeyStore{db: db}, nil
@@ -243,7 +243,7 @@ func (s *KeyStore) Import(certificate *opki.Certificate, key *opki.PrivateKey, e
 		return KeyInfo{}, dbError(err)
 	}
 	if held && existing == KeepExisting {
-		return KeyInfo{}, errorf(orbital.CodeKeyExists, "there is a key for %s already", publisher)
+		return KeyInfo{}, errorf(orbital.CodeKeyExists, "a key for %s already exists", publisher)
 	}
 	_, err = tx.Exec("INSERT OR REPLACE INTO key (publisher, certificate, key) VALUES (?, ?, ?)",
 		publisher, string(certificate.PEM()), string(pem))
@@ -258,7 +258,7 @@ func (s *KeyStore) Import(certificate *opki.Certificate, key *opki.PrivateKey, e
 
 func readKey(publisher, certificateText, keyText string) (*StoredKey, error) {
 	bad := func(format string, args ...any) (*StoredKey, error) {
-		return nil, invalidKey("the key for %s: %s", publisher, fmt.Sprintf(format, args...))
+		return nil, invalidKey("key for %s: %s", publisher, fmt.Sprintf(format, args...))
 	}
 	certificate, err := opki.ParseCertificatePEM([]byte(certificateText))
 	if err != nil {
@@ -272,7 +272,7 @@ func readKey(publisher, certificateText, keyText string) (*StoredKey, error) {
 		return bad("%v", err)
 	}
 	if certificate.Domain().String() != publisher {
-		return bad("its certificate is of %s", certificate.Domain())
+		return bad("its certificate belongs to %s", certificate.Domain())
 	}
 	return &StoredKey{Certificate: certificate, Key: key}, nil
 }
@@ -301,7 +301,7 @@ func (s *KeyStore) Remove(publisher opki.Domain) error {
 		return dbError(err)
 	}
 	if removed, _ := result.RowsAffected(); removed == 0 {
-		return errorf(orbital.CodeNoSuchKey, "there is no key for %s", publisher)
+		return errorf(orbital.CodeNoSuchKey, "no key found for %s", publisher)
 	}
 	return nil
 }

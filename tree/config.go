@@ -48,7 +48,7 @@ func NewConfig(platform orbital.Platform) (Config, error) {
 	}
 	if !platform.IsHost() {
 		return Config{}, errorf(orbital.CodeInvalidPlatform,
-			"invalid platform %q: a tree is for an operating system and an architecture of its own", platform)
+			"invalid platform %q: a tree requires a specific operating system and architecture, not `all`", platform)
 	}
 	return Config{Platform: platform, Security: SecurityDefault, Reversible: defaultReversible}, nil
 }
@@ -77,7 +77,7 @@ func (c Config) PKL() string {
 // is not a machine's.
 func LoadConfig(ctx context.Context, path string) (Config, error) {
 	invalid := func(format string, args ...any) (Config, error) {
-		return Config{}, errorf(orbital.CodeInvalidTree, "invalid tree: tree.pkl "+format, args...)
+		return Config{}, errorf(orbital.CodeInvalidTree, "invalid tree: tree.pkl: "+format, args...)
 	}
 	evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "tree.pkl"})
 	if err != nil {
@@ -85,7 +85,7 @@ func LoadConfig(ctx context.Context, path string) (Config, error) {
 	}
 	fields, isObject := evaluated.(map[string]any)
 	if !isObject {
-		return invalid("is not an object")
+		return invalid("expected an object")
 	}
 	// take takes a setting that is text, and says what is wrong with it if
 	// it is not there or is something else.
@@ -95,9 +95,9 @@ func LoadConfig(ctx context.Context, path string) (Config, error) {
 		text, isText := value.(string)
 		switch {
 		case !found:
-			return "", "has no " + name
+			return "", "missing `" + name + "`"
 		case !isText:
-			return "", "has a " + name + " that is not text"
+			return "", "`" + name + "` must be a string"
 		}
 		return text, ""
 	}
@@ -123,19 +123,19 @@ func LoadConfig(ctx context.Context, path string) (Config, error) {
 	}
 	security := Security(securityText)
 	if security != SecurityDefault && security != SecurityOffline {
-		return invalid("has the security %q: it is default or offline", securityText)
+		return invalid("`security` must be \"default\" or \"offline\", found %q", securityText)
 	}
 	number, isNumber := fields["reversible"].(json.Number)
 	delete(fields, "reversible")
 	if !isNumber {
-		return invalid("has no reversible that is a number")
+		return invalid("`reversible` is missing or not a number")
 	}
 	reversible, err := number.Int64()
 	if err != nil || reversible < 0 || reversible > 65535 {
-		return invalid("has a reversible that is not 0 to 65535")
+		return invalid("`reversible` must be an integer from 0 to 65535")
 	}
 	for name := range fields {
-		return invalid("has %s, which is not known", name)
+		return invalid("unknown field `%s`", name)
 	}
 	platform, err := orbital.NewPlatform(operatingSystem, arch)
 	if err != nil {

@@ -79,11 +79,11 @@ type TransactionStatus struct {
 }
 
 func invalidTransaction(id TransactionID, format string, args ...any) error {
-	return errorf(orbital.CodeInvalidTransaction, "the transaction %s: %s", id, fmt.Sprintf(format, args...))
+	return errorf(orbital.CodeInvalidTransaction, "transaction %s: %s", id, fmt.Sprintf(format, args...))
 }
 
 func noSuchTransaction(id TransactionID) error {
-	return errorf(orbital.CodeNoSuchTransaction, "there is no transaction %s", id)
+	return errorf(orbital.CodeNoSuchTransaction, "transaction %s not found", id)
 }
 
 func statusOf(text string) (Status, error) {
@@ -91,7 +91,7 @@ func statusOf(text string) (Status, error) {
 	case StatusOpen, StatusDone, StatusAbandoned:
 		return Status(text), nil
 	}
-	return "", invalidState("%q is not how a transaction stands", text)
+	return "", invalidState("unknown transaction status %q", text)
 }
 
 // Unfinished returns the transaction that is open, or nil.
@@ -118,7 +118,7 @@ func (s *State) settled() error {
 		return err
 	}
 	return errorf(orbital.CodeUnfinishedTransaction,
-		"the transaction %[1]s did not finish: `transaction retry %[1]s` takes it up, and `transaction abandon %[1]s` closes it", *open)
+		"transaction %[1]s is unfinished: resume it with `transaction retry %[1]s` or close it with `transaction abandon %[1]s`", *open)
 }
 
 // Begin begins a transaction: it records what was asked for and every
@@ -146,7 +146,7 @@ func (s *State) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, r
 		if used, err := exists(id); err != nil {
 			return err
 		} else if used {
-			return invalidTransaction(id, "there is one of this id already")
+			return invalidTransaction(id, "a transaction with this id already exists")
 		}
 		// What is installed in place of another version says that it takes
 		// that one out, so that the record has what there was before.
@@ -168,7 +168,7 @@ func (s *State) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, r
 				return other.Change == ChangeRemove && other.Package.Name == name && other.Package.Version.String() == held
 			})
 			if !removed {
-				return invalidTransaction(id, "it installs %s and does not remove %s@%s, which is installed",
+				return invalidTransaction(id, "it installs %s without removing %s@%s, which is installed",
 					operation.Package, name, held)
 			}
 		}
@@ -279,7 +279,7 @@ func (s *State) Transactions() ([]TransactionStatus, error) {
 // Transaction returns a transaction, or nil if there is none of the id.
 func (s *State) Transaction(id TransactionID) (*Transaction, error) {
 	bad := func(format string, args ...any) error {
-		return invalidState("the transaction %s: %s", id, fmt.Sprintf(format, args...))
+		return invalidState("transaction %s: %s", id, fmt.Sprintf(format, args...))
 	}
 	var policy, status string
 	var reverses sql.NullString
@@ -298,7 +298,7 @@ func (s *State) Transaction(id TransactionID) (*Transaction, error) {
 	case "installed":
 		transaction.Policy = solve.KeepInstalled
 	default:
-		return nil, bad("%q is not a policy", policy)
+		return nil, bad("unknown policy %q", policy)
 	}
 	if reverses.Valid {
 		reversed, err := ParseTransactionID(reverses.String)
@@ -344,7 +344,7 @@ func (s *State) Transaction(id TransactionID) (*Transaction, error) {
 		case "upgrade":
 			job = solve.Upgrade()
 		default:
-			return nil, bad("%q is not a job", kind)
+			return nil, bad("unknown job kind %q", kind)
 		}
 		transaction.Jobs = append(transaction.Jobs, job)
 	}
@@ -369,7 +369,7 @@ func (s *State) Transaction(id TransactionID) (*Transaction, error) {
 		case ChangeInstall, ChangeRemove:
 			operation.Change = Change(change)
 		default:
-			return nil, bad("%q is not an operation", change)
+			return nil, bad("unknown operation %q", change)
 		}
 		if operation.Package, err = orbital.ParseID(text); err != nil {
 			return nil, bad("%v", err)
@@ -392,7 +392,7 @@ func (s *State) openOne(id TransactionID) (*Transaction, error) {
 		return nil, noSuchTransaction(id)
 	}
 	if transaction.Status != StatusOpen {
-		return nil, invalidTransaction(id, "it is %s, and not open", transaction.Status)
+		return nil, invalidTransaction(id, "it is %s, not open", transaction.Status)
 	}
 	return transaction, nil
 }
@@ -421,9 +421,9 @@ func (s *State) Complete(id TransactionID, index int, manifest *orbital.Manifest
 	}
 	switch next := nextOf(transaction); {
 	case next < 0:
-		return invalidTransaction(id, "every operation is done, and %d is not one to do", index)
+		return invalidTransaction(id, "every operation is already done, so operation %d cannot be completed", index)
 	case next != index:
-		return invalidTransaction(id, "the operation %d is not the next one, which is %d", index, next)
+		return invalidTransaction(id, "operation %d is not the next one to complete: operation %d is", index, next)
 	}
 	operation := transaction.Operations[index]
 	if operation.Change == ChangeInstall {
@@ -433,7 +433,7 @@ func (s *State) Complete(id TransactionID, index int, manifest *orbital.Manifest
 			its = err == nil && held == operation.Package
 		}
 		if !its {
-			return invalidTransaction(id, "the operation %d installs %s, and takes its manifest", index, operation.Package)
+			return invalidTransaction(id, "operation %d installs %s and requires that package's manifest", index, operation.Package)
 		}
 	}
 	return s.within(func(tx *sql.Tx) error {
@@ -468,7 +468,7 @@ func (s *State) Finish(id TransactionID) error {
 		return err
 	}
 	if next := nextOf(transaction); next >= 0 {
-		return invalidTransaction(id, "the operation %d is not done", next)
+		return invalidTransaction(id, "operation %d is not done", next)
 	}
 	return s.close(id, StatusDone)
 }

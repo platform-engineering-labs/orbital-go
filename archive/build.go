@@ -131,7 +131,7 @@ func FromSpec(spec Spec, root string, defaults Defaults, restrict bool) (*Builde
 			err = builder.Dir(declared.Path, owner, group, mode)
 		case DeclaredFile:
 			if found == nil || !found.Mode().IsRegular() {
-				return nil, invalidSource("the file %s is declared, and %s is not a regular file",
+				return nil, invalidSource("the file %s is declared, but %s does not exist or is not a regular file",
 					declared.Path, place)
 			}
 			mode := modeOf(found)
@@ -142,7 +142,7 @@ func FromSpec(spec Spec, root string, defaults Defaults, restrict bool) (*Builde
 		case DeclaredSymLink:
 			err = builder.SymLink(declared.Path, owner, group, declared.Target)
 		default:
-			err = fail(orbital.CodeInvalidAction, "invalid action: %s is declared as no kind of action", declared.Path)
+			err = fail(orbital.CodeInvalidAction, "invalid action: %s is declared without an action type", declared.Path)
 		}
 		if err != nil {
 			return nil, err
@@ -220,7 +220,7 @@ func (b *Builder) SymLink(path orbital.TreePath, owner, group orbital.Owner, tar
 
 func (b *Builder) add(path orbital.TreePath, e entry) error {
 	if b.Contains(path) {
-		return fail(orbital.CodeInvalidManifest, "invalid manifest: the path %s is given twice", path)
+		return fail(orbital.CodeInvalidManifest, "invalid manifest: the path %s is specified more than once", path)
 	}
 	b.entries[path] = e
 	return nil
@@ -251,7 +251,7 @@ func (b *Builder) walk(dir, prefix string, defaults Defaults) error {
 	for i, item := range listed {
 		names[i] = item.Name()
 		if !utf8.ValidString(names[i]) {
-			return invalidSource("%s has a name that is not UTF-8", filepath.Join(dir, names[i]))
+			return invalidSource("the name of %s is not valid UTF-8", filepath.Join(dir, names[i]))
 		}
 	}
 	sort.Strings(names)
@@ -285,14 +285,14 @@ func (b *Builder) walk(dir, prefix string, defaults Defaults) error {
 				return ioError(err)
 			}
 			if !utf8.ValidString(text) {
-				return invalidSource("the symlink %s has a target that is not UTF-8", place)
+				return invalidSource("the target of the symlink %s is not valid UTF-8", place)
 			}
 			var target orbital.Target
 			if target, err = orbital.ParseTarget(text); err == nil {
 				err = b.SymLink(path, defaults.Owner, defaults.Group, target)
 			}
 		default:
-			return invalidSource("%s is not a directory, a regular file or a symlink", place)
+			return invalidSource("%s is not a directory, regular file or symlink", place)
 		}
 		if err != nil {
 			return err

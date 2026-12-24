@@ -151,8 +151,8 @@ func (r *Repository) String() string { return r.publisher.String() + "/" + r.nam
 // own checks that metadata is this repository's, for platform.
 func (r *Repository) own(metadata *Metadata, platform orbital.Platform) error {
 	if metadata.Publisher() != r.publisher || metadata.Name() != r.name || metadata.Platform() != platform {
-		return invalid("it is of %s/%s for %s, and not of %s for %s",
-			metadata.Publisher(), metadata.Name(), metadata.Platform(), r, platform)
+		return invalid("expected %s for %s, found %s/%s for %s",
+			r, platform, metadata.Publisher(), metadata.Name(), metadata.Platform())
 	}
 	return nil
 }
@@ -194,15 +194,15 @@ func unpack(from string, to io.Writer) error {
 	defer source.Close()
 	decoder, err := zstd.NewReader(source, zstd.WithDecoderConcurrency(1))
 	if err != nil {
-		return invalid("it cannot be unpacked: %v", err)
+		return invalid("failed to decompress: %v", err)
 	}
 	defer decoder.Close()
 	copied, err := io.Copy(to, io.LimitReader(decoder, maxMetadata+1))
 	if err != nil {
-		return invalid("it cannot be unpacked: %v", err)
+		return invalid("failed to decompress: %v", err)
 	}
 	if copied > maxMetadata {
-		return invalid("it is larger than metadata may be")
+		return invalid("decompressed size exceeds the maximum allowed")
 	}
 	return nil
 }
@@ -220,7 +220,7 @@ func (r *Repository) require() error {
 		return err
 	}
 	if !found {
-		return errorf(orbital.CodeNoSuchRepository, "there is no repository at %s", r)
+		return errorf(orbital.CodeNoSuchRepository, "repository %s not found", r)
 	}
 	return nil
 }
@@ -338,14 +338,14 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 	policy opki.VerifyPolicy, cover func(signers []opki.KeyID) (*opki.DomainTrust, error)) (*PlatformRefresh, error) {
 	if trust.Domain != r.publisher {
 		return nil, errorf(orbital.CodeNotOfRepository,
-			"the trust is of %s, and the repository is of %s", trust.Domain, r.publisher)
+			"the trust data is for %s, but the repository is published by %s", trust.Domain, r.publisher)
 	}
 	// Said once here, and not by every header in turn.
 	switch {
 	case policy.MaxTrustAge > 0 && policy.Now.Sub(trust.FetchedAt) > policy.MaxTrustAge:
-		return nil, errorf(orbital.Code(opki.CodeTrustTooOld), "the trust of %s is too old", r.publisher)
+		return nil, errorf(orbital.Code(opki.CodeTrustTooOld), "the trust data for %s is older than the allowed maximum age", r.publisher)
 	case policy.MaxTrustAge <= 0 && policy.Now.After(trust.ExpiresAt):
-		return nil, errorf(orbital.Code(opki.CodeTrustExpired), "the trust of %s has run out", r.publisher)
+		return nil, errorf(orbital.Code(opki.CodeTrustExpired), "the trust data for %s has expired", r.publisher)
 	}
 	trusted := trustID(trust)
 
@@ -479,7 +479,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 			if more != nil {
 				if more.Domain != r.publisher {
 					return errorf(orbital.CodeNotOfRepository,
-						"the trust is of %s, and the repository is of %s", more.Domain, r.publisher)
+						"the trust data is for %s, but the repository is published by %s", more.Domain, r.publisher)
 				}
 				trust, trusted = more, trustID(more)
 			}
@@ -618,7 +618,7 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 	}
 	if !is {
 		return "", errorf(orbital.CodeInvalidArchive,
-			"invalid archive: what the repository has as %s is not the package it listed", id)
+			"invalid archive: the archive the repository serves for %s does not match the package listed in its metadata", id)
 	}
 	if err := os.Chmod(fetched.Name(), 0o644); err != nil {
 		return "", ioAt(dest, err)
@@ -632,7 +632,7 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 // writable returns the store, or fails for a repository that is only read.
 func (r *Repository) writable() (Store, error) {
 	if r.store == nil {
-		return nil, errorf(orbital.CodeAccessDenied, "access denied: %s is in a store that is only read", r)
+		return nil, errorf(orbital.CodeAccessDenied, "access denied: %s is in a read-only store", r)
 	}
 	return r.store, nil
 }
@@ -649,7 +649,7 @@ func (r *Repository) Init() error {
 		return err
 	}
 	if there {
-		return errorf(orbital.CodeRepositoryExists, "there is a repository %s/%s already", r.publisher, r.name)
+		return errorf(orbital.CodeRepositoryExists, "repository %s/%s already exists", r.publisher, r.name)
 	}
 	objects, err := store.List(AllKeys())
 	if err != nil {
@@ -657,7 +657,7 @@ func (r *Repository) Init() error {
 	}
 	if len(objects) > 0 {
 		return errorf(orbital.CodeInvalidRepository,
-			"the store that %s/%s is to be made in has %s in it, and is no repository: one is made in a store that has nothing in it",
+			"cannot create %s/%s: the store already contains %s and is not a repository. A repository can only be created in an empty store",
 			r.publisher, r.name, objects[0].Key)
 	}
 	empty, err := os.CreateTemp("", "orbital-*")
@@ -797,7 +797,7 @@ func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, erro
 		// nothing says whether it is still what was read
 		if !draft.tag.Said() {
 			return false, errorf(orbital.CodeInvalidRepository,
-				"the store of %s does not say which version its metadata is, so it cannot be changed without losing what another may write", r)
+				"the store of %s does not report a version for its metadata, so it cannot be changed without risking the loss of concurrent changes", r)
 		}
 		when = Is(*draft.tag)
 	}
@@ -806,7 +806,7 @@ func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, erro
 }
 
 func (r *Repository) busy(platform orbital.Platform) error {
-	return errorf(orbital.CodeBusy, "%s for %s was changed by others each time: try again", r, platform)
+	return errorf(orbital.CodeBusy, "%s for %s was modified concurrently on every attempt: try again", r, platform)
 }
 
 func (r *Repository) deleteArchives(platform orbital.Platform, removed []orbital.ID) error {
@@ -853,7 +853,7 @@ func (r *Repository) Publish(archives []string, channels []Channel, prune uint32
 	}
 	// said of nothing to publish too
 	if len(channels) == 0 {
-		return nil, errorf(orbital.CodeInvalidChannel, "invalid channel: a package is published to at least one channel")
+		return nil, errorf(orbital.CodeInvalidChannel, "invalid channel: a package must be published to at least one channel")
 	}
 	byPlatform := map[string][]offered{}
 	for _, path := range archives {

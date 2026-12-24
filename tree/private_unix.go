@@ -22,10 +22,10 @@ func private(dir, file string) error {
 		}
 		if mode := info.Mode().Perm(); mode&entry.open != 0 {
 			return errorf(orbital.CodeInvalidKey,
-				"invalid key: %s can be read or written by others: its mode is %04o", entry.path, mode)
+				"invalid key: %s has mode %04o, which is too permissive: the key store must be accessible only by its owner", entry.path, mode)
 		}
 		if stat, ok := info.Sys().(*syscall.Stat_t); ok && int(stat.Uid) != os.Geteuid() {
-			return errorf(orbital.CodeInvalidKey, "invalid key: %s is another user's", entry.path)
+			return errorf(orbital.CodeInvalidKey, "invalid key: %s is owned by another user", entry.path)
 		}
 	}
 	return nil

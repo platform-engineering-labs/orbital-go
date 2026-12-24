@@ -58,10 +58,10 @@ func dbError(err error) error {
 	if errors.As(err, &failure) {
 		switch failure.Code() & 0xff {
 		case sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT:
-			return errorf(orbital.CodeInvalidTree, "invalid tree: the registry is not one: %v", err)
+			return errorf(orbital.CodeInvalidTree, "invalid tree: the tree registry is corrupt or not a database: %v", err)
 		}
 	}
-	return errorf(orbital.CodeDatabase, "database: %v", err)
+	return errorf(orbital.CodeDatabase, "database error: %v", err)
 }
 
 // UserDir returns the user's directory for orbital: orbital under
@@ -74,7 +74,7 @@ func UserDir() (string, error) {
 	if home := os.Getenv("HOME"); home != "" {
 		return filepath.Join(home, ".config", "orbital"), nil
 	}
-	return "", errorf(orbital.CodeNoTree, "there is no tree: neither XDG_CONFIG_HOME nor HOME says where the registry is")
+	return "", errorf(orbital.CodeNoTree, "no tree: cannot locate the tree registry: neither XDG_CONFIG_HOME nor HOME is set")
 }
 
 // IsTree reports whether a directory is a tree: it has a configuration,
@@ -179,7 +179,7 @@ func OpenRegistry(dir string) (*Registry, error) {
 		return nil, dbError(err)
 	case id != RegistryApplicationID:
 		db.Close()
-		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: %s is not a registry of trees", file)
+		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: %s is not a tree registry", file)
 	case version != RegistryVersion:
 		db.Close()
 		return nil, errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of the registry", version)
@@ -187,7 +187,7 @@ func OpenRegistry(dir string) (*Registry, error) {
 	rows, err := db.Query("SELECT name, path FROM tree LIMIT 0")
 	if err != nil {
 		db.Close()
-		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: the registry is not one: %v", err)
+		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: the tree registry does not have the expected schema: %v", err)
 	}
 	rows.Close()
 	return &Registry{dir: absolute, db: db}, nil
@@ -264,7 +264,7 @@ func OpenOrAdoptRegistry(dir, executable string) (*Registry, error) {
 	}
 	if !found {
 		return nil, errorf(orbital.CodeNoTree,
-			"there is no tree: none is registered: make one with tree init, or register one with tree add")
+			"no tree: no trees are registered: create one with `tree init` or register one with `tree add`")
 	}
 	registry, err := OpenOrCreateRegistry(dir)
 	if err != nil {
@@ -299,12 +299,12 @@ func (r *Registry) Close() error {
 func (r *Registry) Dir() string { return r.dir }
 
 func noSuchTree(format string, args ...any) error {
-	return errorf(orbital.CodeNoSuchTree, "there is no tree %s in the registry", fmt.Sprintf(format, args...))
+	return errorf(orbital.CodeNoSuchTree, "tree %s is not registered", fmt.Sprintf(format, args...))
 }
 
 func gone(tree Registered) error {
 	return errorf(orbital.CodeInvalidTree,
-		"invalid tree: %s is registered at %s, and there is no tree there: forget it with tree forget, or register where it is with tree add",
+		"invalid tree: %s is registered at %s, but no tree exists there: remove it with `tree forget` or register its new location with `tree add`",
 		tree.Name, tree.Path)
 }
 
@@ -322,7 +322,7 @@ func (r *Registry) Add(name orbital.Name, path string) error {
 		return err
 	}
 	if !IsTree(path) {
-		return errorf(orbital.CodeInvalidTree, "invalid tree: there is no tree at %s", path)
+		return errorf(orbital.CodeInvalidTree, "invalid tree: no tree found at %s", path)
 	}
 	tx, err := r.db.Begin()
 	if err != nil {
@@ -333,9 +333,9 @@ func (r *Registry) Add(name orbital.Name, path string) error {
 	err = tx.QueryRow("SELECT name FROM tree WHERE name = ? OR path = ?", name.String(), path).Scan(&taken)
 	switch {
 	case err == nil && taken == name.String():
-		return errorf(orbital.CodeTreeExists, "a tree named %s is in the registry already", name)
+		return errorf(orbital.CodeTreeExists, "a tree named %s is already registered", name)
 	case err == nil:
-		return errorf(orbital.CodeTreeExists, "%s, as %s, is in the registry already", path, taken)
+		return errorf(orbital.CodeTreeExists, "%s is already registered as %s", path, taken)
 	case !errors.Is(err, sql.ErrNoRows):
 		return dbError(err)
 	}
@@ -373,7 +373,7 @@ func (r *Registry) MayForget(name orbital.Name) error {
 	}
 	if trees == 1 {
 		return errorf(orbital.CodeInvalidRequest,
-			"%s: it is the current tree, and the only one: there is no other to make current", name)
+			"%s: it is the current tree and the only one registered, so no other tree can become current", name)
 	}
 	return nil
 }
@@ -458,7 +458,7 @@ func (r *Registry) Find(path string) (*Registered, error) {
 func registeredName(text string) (orbital.Name, error) {
 	name, err := orbital.ParseName(text)
 	if err != nil {
-		return "", errorf(orbital.CodeInvalidTree, "invalid tree: the registry has a tree named %q: %v", text, err)
+		return "", errorf(orbital.CodeInvalidTree, "invalid tree: the tree registry has an invalid tree name %q: %v", text, err)
 	}
 	return name, nil
 }
@@ -482,7 +482,7 @@ func (r *Registry) Current() (*Registered, error) {
 		return nil, err
 	}
 	if tree == nil {
-		return nil, noSuchTree("at %s, which is where %s points", target, link)
+		return nil, noSuchTree("at %s (the target of %s)", target, link)
 	}
 	return tree, nil
 }
@@ -561,7 +561,7 @@ func (r *Registry) Resolve(named string) (Registered, error) {
 			return Registered{}, err
 		}
 		if current == nil {
-			return Registered{}, errorf(orbital.CodeNoTree, "there is no tree: none is current: choose one with tree switch")
+			return Registered{}, errorf(orbital.CodeNoTree, "no tree: no current tree is set: choose one with `tree switch`")
 		}
 		tree = *current
 	// what has a / in it is a path, and anything else a name
@@ -571,7 +571,7 @@ func (r *Registry) Resolve(named string) (Registered, error) {
 			return Registered{}, err
 		}
 		if found == nil {
-			return Registered{}, noSuchTree("at %s: register it with tree add", named)
+			return Registered{}, noSuchTree("at %s (register it with `tree add`)", named)
 		}
 		tree = *found
 	default:

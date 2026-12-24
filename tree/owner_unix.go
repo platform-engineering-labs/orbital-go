@@ -56,22 +56,22 @@ func BecomeOwner(root string) (bool, error) {
 		return false, nil
 	}
 	failed := func(what string, err error) (bool, error) {
-		return false, ioAt(root, fmt.Errorf("could not %s, to become the tree's owner: %w", what, err))
+		return false, ioAt(root, fmt.Errorf("failed to %s while switching to the tree's owner: %w", what, err))
 	}
 	// The groups first and the user last: once the user is not root, the
 	// rest could not be done.
 	if err := syscall.Setgroups([]int{int(stat.Gid)}); err != nil {
-		return failed("give up root's groups", err)
+		return failed("drop root's supplementary groups", err)
 	}
 	if err := syscall.Setgid(int(stat.Gid)); err != nil {
-		return failed("take the tree's group", err)
+		return failed("set the group to the tree's group", err)
 	}
 	if err := syscall.Setuid(int(stat.Uid)); err != nil {
-		return failed("take the tree's user", err)
+		return failed("set the user to the tree's owner", err)
 	}
 	// it is not root any more, and cannot be again
 	if os.Geteuid() != int(stat.Uid) || syscall.Setuid(0) == nil {
-		return failed("stop being root", os.ErrPermission)
+		return failed("drop root privileges permanently", os.ErrPermission)
 	}
 	return true, nil
 }

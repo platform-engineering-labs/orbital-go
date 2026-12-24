@@ -144,7 +144,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 			}
 		}
 		if best == nil {
-			return nil, errorf(orbital.CodeNoSuchPackage, "the repository has no package %s", requirement.Name)
+			return nil, errorf(orbital.CodeNoSuchPackage, "package %s not found", requirement.Name)
 		}
 		id, err := best.ID()
 		if err != nil {
@@ -159,7 +159,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 		for _, other := range chosen {
 			if other.path == path && other.id != id {
 				return nil, errorf(orbital.CodeInvalidRequest,
-					"%s and %s: their archives have one name, and would be one file: fetch them to two directories", id, other.id)
+					"%s and %s: their archives have the same file name and would overwrite each other: fetch them to separate directories", id, other.id)
 			}
 		}
 		if isFile(path) {
@@ -171,7 +171,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 			}
 			if !same {
 				return nil, errorf(orbital.CodeInvalidRequest,
-					"%s: it is there already, and is not the package that would be fetched to it", path)
+					"%s: a file already exists there and is not the package that would be fetched", path)
 			}
 		}
 		chosen = append(chosen, choice{id, at, path})

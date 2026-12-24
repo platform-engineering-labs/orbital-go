@@ -101,15 +101,15 @@ func regionOf(ctx context.Context, bucket string) (string, error) {
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		return "", fmt.Errorf("is in a region that could not be asked for: %w", err)
+		return "", fmt.Errorf("names a bucket whose region could not be determined: %w", err)
 	}
 	response.Body.Close()
 	if response.StatusCode == http.StatusNotFound {
-		return "", errors.New("names a bucket that there is not")
+		return "", errors.New("names a bucket that does not exist")
 	}
 	region := response.Header.Get("x-amz-bucket-region")
 	if region == "" {
-		return "", errors.New("is in a region that S3 did not say")
+		return "", errors.New("names a bucket whose region S3 did not report")
 	}
 	return region, nil
 }
@@ -148,7 +148,7 @@ func New(ctx context.Context, url string, given Credentials) (*Store, error) {
 	}
 	if strings.Contains(authority, "@") || strings.ContainsAny(rest, "?#") ||
 		strings.ContainsFunc(rest, func(r rune) bool { return unicode.IsControl(r) || r == ' ' }) {
-		return bad("has a user, a query or a fragment: a bucket is named, and nothing more")
+		return bad("must not contain user information, a query, a fragment, spaces or control characters")
 	}
 	bucket, path, _ := strings.Cut(rest, "/")
 	if bucket == "" {
@@ -235,7 +235,7 @@ func (s *Store) failed(key string, err error) error {
 
 func (s *Store) writable() error {
 	if s.anonymous {
-		return errorf(orbital.CodeAccessDenied, "access denied: s3://%s: there are no credentials to write with", s.bucket)
+		return errorf(orbital.CodeAccessDenied, "access denied: s3://%s: no credentials available for writing", s.bucket)
 	}
 	return nil
 }
@@ -304,7 +304,7 @@ func (s *Store) Write(named repository.ObjectKey, from string) error {
 		if failure := s.failed(key, err); failure != nil {
 			return failure
 		}
-		return &orbital.Error{Code: orbital.CodeIO, Message: s.at(key) + ": the bucket is not there to write to"}
+		return &orbital.Error{Code: orbital.CodeIO, Message: s.at(key) + ": the bucket does not exist"}
 	}
 	return nil
 }

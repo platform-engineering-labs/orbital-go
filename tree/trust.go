@@ -64,13 +64,13 @@ func (e TrustEntry) Repository() repository.RepositoryName { return e.Address.Re
 // is another repository, or a credential's name is empty.
 func (e TrustEntry) Validate() error {
 	if len(e.Channels) == 0 {
-		return errorf(orbital.CodeInvalidChannel, "invalid channel: %s has no channel: an entry names at least one", e.Repository())
+		return errorf(orbital.CodeInvalidChannel, "invalid channel: %s has no channels: at least one is required", e.Repository())
 	}
 	if e.Publish != nil && (e.Publish.Publisher != e.Address.Publisher || e.Publish.Name != e.Address.Name) {
-		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s: where it publishes to is another repository", e.Repository())
+		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s: its publish address is for a different repository", e.Repository())
 	}
 	if (e.HasFetchCredential && e.FetchCredential == "") || (e.HasPublishCredential && e.PublishCredential == "") {
-		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s: a credential's name is empty", e.Repository())
+		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s: a credential name must not be empty", e.Repository())
 	}
 	return nil
 }
@@ -132,9 +132,9 @@ func (s *State) putRepository(entry TrustEntry, there bool) error {
 		case err != nil:
 			return err
 		case exists && !there:
-			return errorf(orbital.CodeRepositoryExists, "%s is in the trust list already", entry.Repository())
+			return errorf(orbital.CodeRepositoryExists, "repository %s is already in the tree", entry.Repository())
 		case !exists && there:
-			return errorf(orbital.CodeNoSuchRepository, "no such repository: %s", entry.Repository())
+			return errorf(orbital.CodeNoSuchRepository, "repository %s not found", entry.Repository())
 		}
 		return writeEntry(tx, entry)
 	})
@@ -166,7 +166,7 @@ func (s *State) RemoveRepository(named repository.RepositoryName) (*TrustEntry, 
 		return nil, err
 	}
 	if entry == nil {
-		return nil, errorf(orbital.CodeNoSuchRepository, "no such repository: %s", named)
+		return nil, errorf(orbital.CodeNoSuchRepository, "repository %s not found", named)
 	}
 	publisher, name := named.Publisher, named.Name
 	return entry, s.within(func(tx *sql.Tx) error {
@@ -216,7 +216,7 @@ func (s *State) entries(only *repository.RepositoryName) ([]TrustEntry, error) {
 		channel, err := repository.ParseChannel(text)
 		if err != nil {
 			rows.Close()
-			return nil, invalidState("the repository %s/%s: %v", publisher, name, err)
+			return nil, invalidState("repository %s/%s: %v", publisher, name, err)
 		}
 		key := [2]string{publisher, name}
 		channels[key] = append(channels[key], channel)
@@ -241,12 +241,12 @@ func (s *State) entries(only *repository.RepositoryName) ([]TrustEntry, error) {
 			&entry.Prune, &entry.Enabled, &fetchWith, &publishWith); err != nil {
 			return nil, stateError(err)
 		}
-		bad := func(err error) error { return invalidState("the repository %s/%s: %v", publisher, name, err) }
+		bad := func(err error) error { return invalidState("repository %s/%s: %v", publisher, name, err) }
 		if entry.Address, err = repository.ParseAddress(address); err != nil {
 			return nil, bad(err)
 		}
 		if entry.Address.Publisher.String() != publisher || entry.Address.Name.String() != name {
-			return nil, bad(errors.New("its address is of another repository"))
+			return nil, bad(errors.New("its address belongs to a different repository"))
 		}
 		if publish.Valid {
 			parsed, err := repository.ParseAddress(publish.String)
@@ -294,10 +294,10 @@ func (s *State) Trust(publisher opki.Domain) (*opki.DomainTrust, error) {
 	}
 	trust, err := opki.ParseDomainTrust([]byte(text))
 	if err != nil {
-		return nil, invalidState("the trust snapshot of %s: %v", publisher, err)
+		return nil, invalidState("trust data for %s: %v", publisher, err)
 	}
 	if trust.Domain != publisher {
-		return nil, invalidState("the trust snapshot of %s is of another publisher", publisher)
+		return nil, invalidState("trust data for %s belongs to a different publisher", publisher)
 	}
 	return trust, nil
 }

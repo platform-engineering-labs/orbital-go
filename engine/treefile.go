@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
@@ -64,7 +65,7 @@ func (f *fields) take(name string) any {
 }
 
 func (f *fields) wrong(name, must string) error {
-	return invalidTreefile("%s of %s must be %s", name, f.what, must)
+	return invalidTreefile("`%s` in %s must be %s", name, f.what, must)
 }
 
 // text takes a field that is text, and says whether it was there.
@@ -100,7 +101,7 @@ func (f *fields) number(name string, most, unless uint64) (uint64, error) {
 			return uint64(whole), nil
 		}
 	}
-	return 0, f.wrong(name, "a whole number in range")
+	return 0, f.wrong(name, fmt.Sprintf("an integer from 0 to %d", most))
 }
 
 func (f *fields) boolean(name string, unless bool) (bool, error) {
@@ -116,7 +117,7 @@ func (f *fields) boolean(name string, unless bool) (bool, error) {
 // finish says what is left that was not asked for.
 func (f *fields) finish() error {
 	for name := range f.fields {
-		return invalidTreefile("%s has the unknown field %q", f.what, name)
+		return invalidTreefile("unknown field %q in %s", name, f.what)
 	}
 	return nil
 }
@@ -159,7 +160,7 @@ func LoadTreefile(ctx context.Context, path string) (*Treefile, error) {
 		}
 	}
 	if file.OS == orbital.OSAll || file.Arch == orbital.ArchAll {
-		return nil, invalidTreefile("a tree is for an operating system and an architecture of its own, and not all")
+		return nil, invalidTreefile("`os` and `arch` must name a specific operating system and architecture, not `all`")
 	}
 	if saidOS && saidArch {
 		if _, err := orbital.NewPlatform(file.OS, file.Arch); err != nil {
@@ -176,7 +177,7 @@ func LoadTreefile(ctx context.Context, path string) (*Treefile, error) {
 	case security == string(tree.SecurityOffline):
 		file.Security = tree.SecurityOffline
 	default:
-		return nil, invalidTreefile("the security %q is not default or offline", security)
+		return nil, invalidTreefile("`security` must be `default` or `offline`, found %q", security)
 	}
 	reversible, err := top.number("reversible", 65535, 5)
 	if err != nil {
@@ -196,7 +197,7 @@ func LoadTreefile(ctx context.Context, path string) (*Treefile, error) {
 		if slices.ContainsFunc(file.Repositories, func(other tree.TrustEntry) bool {
 			return other.Repository() == entry.Repository()
 		}) {
-			return nil, invalidTreefile("the repository %s is listed more than once", entry.Repository())
+			return nil, invalidTreefile("repository %s is listed more than once", entry.Repository())
 		}
 		file.Repositories = append(file.Repositories, entry)
 	}
@@ -215,12 +216,12 @@ func LoadTreefile(ctx context.Context, path string) (*Treefile, error) {
 			return nil, err
 		}
 		if request.Reference.Publisher.IsZero() {
-			return nil, invalidTreefile("the package %q is named without its publisher", text)
+			return nil, invalidTreefile("package %q must include its publisher, as publisher/name", text)
 		}
 		if slices.ContainsFunc(file.Packages, func(other orbital.Request) bool {
 			return other.Reference == request.Reference
 		}) {
-			return nil, invalidTreefile("the package %s is listed more than once", request.Reference)
+			return nil, invalidTreefile("package %s is listed more than once", request.Reference)
 		}
 		file.Packages = append(file.Packages, request)
 	}
@@ -245,7 +246,7 @@ func treefileRepository(value any) (tree.TrustEntry, error) {
 		return none, err
 	}
 	if !said {
-		return none, invalidTreefile("a repository has no address")
+		return none, invalidTreefile("`address` is required in a repository")
 	}
 	address, err := repository.ParseAddress(text)
 	if err != nil {
@@ -357,7 +358,7 @@ func (f *Treefile) Config(machine orbital.Platform) (tree.Config, error) {
 // [tree.TrustEntry.Validate] does.
 func (f *Treefile) Validate() error {
 	if f.OS == orbital.OSAll || f.Arch == orbital.ArchAll {
-		return invalidTreefile("a tree is for an operating system and an architecture of its own, and not all")
+		return invalidTreefile("`os` and `arch` must name a specific operating system and architecture, not `all`")
 	}
 	if f.OS != "" && f.Arch != "" {
 		if _, err := orbital.NewPlatform(f.OS, f.Arch); err != nil {
@@ -370,17 +371,17 @@ func (f *Treefile) Validate() error {
 			return err
 		}
 		if repositories[entry.Repository()] {
-			return invalidTreefile("the repository %s is listed more than once", entry.Repository())
+			return invalidTreefile("repository %s is listed more than once", entry.Repository())
 		}
 		repositories[entry.Repository()] = true
 	}
 	packages := map[string]bool{}
 	for _, request := range f.Packages {
 		if request.Reference.Publisher.IsZero() {
-			return invalidTreefile("the package %s is named without its publisher", request)
+			return invalidTreefile("package %s must include its publisher, as publisher/name", request)
 		}
 		if packages[request.Reference.String()] {
-			return invalidTreefile("the package %s is listed more than once", request.Reference)
+			return invalidTreefile("package %s is listed more than once", request.Reference)
 		}
 		packages[request.Reference.String()] = true
 	}

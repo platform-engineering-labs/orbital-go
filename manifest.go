@@ -63,7 +63,7 @@ func NewManifest(header *Header, actions []Action) (*Manifest, error) {
 	sort.SliceStable(contents, func(i, j int) bool { return path(contents[i]) < path(contents[j]) })
 	for i := 1; i < len(contents); i++ {
 		if path(contents[i-1]) == path(contents[i]) {
-			return nil, badManifest("the path %s is used by a %s and a %s",
+			return nil, badManifest("duplicate path %s: used by a %s and a %s",
 				path(contents[i]), contents[i-1].Type(), contents[i].Type())
 		}
 	}
@@ -77,7 +77,7 @@ func NewManifest(header *Header, actions []Action) (*Manifest, error) {
 	for _, action := range contents {
 		for _, ancestor := range path(action).ancestors() {
 			if notDirectories[ancestor] {
-				return nil, badManifest("%s is beneath %s, which is not a directory", path(action), ancestor)
+				return nil, badManifest("%s is inside %s, which is not a directory", path(action), ancestor)
 			}
 		}
 	}
@@ -88,7 +88,7 @@ func NewManifest(header *Header, actions []Action) (*Manifest, error) {
 	})
 	for i := 1; i < len(signatures); i++ {
 		if keyID(signatures[i-1]) == keyID(signatures[i]) {
-			return nil, badManifest("there are two signatures by the key %s", keyID(signatures[i]))
+			return nil, badManifest("more than one signature by the key %s", keyID(signatures[i]))
 		}
 	}
 
@@ -318,9 +318,9 @@ func (m *Manifest) Verify(trust *opki.DomainTrust, policy opki.VerifyPolicy) (*o
 		failures = append(failures, err)
 	}
 	if len(failures) == 0 {
-		return nil, errorf(CodeNoSignature, "there is no signature")
+		return nil, errorf(CodeNoSignature, "the archive is not signed")
 	}
-	return nil, &Error{Code: CodeNoValidSignature, Message: "no signature is valid", Failures: failures}
+	return nil, &Error{Code: CodeNoValidSignature, Message: "no valid signature found", Failures: failures}
 }
 
 // String returns the package's name and version, for messages.

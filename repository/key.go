@@ -39,7 +39,7 @@ func ParseObjectKey(text string) (ObjectKey, error) {
 		sound = sound && soundPart(part)
 	}
 	if !sound {
-		return ObjectKey{}, ioAt(strconv.Quote(text), errors.New("is not a key of a store"))
+		return ObjectKey{}, ioAt(strconv.Quote(text), errors.New("is not a valid object key"))
 	}
 	return ObjectKey{text}, nil
 }
@@ -92,7 +92,7 @@ func ParsePrefix(text string) (Prefix, error) {
 		sound = sound && soundPart(part)
 	}
 	if !sound {
-		return Prefix{}, ioAt(strconv.Quote(text), errors.New("is not a prefix of the keys of a store"))
+		return Prefix{}, ioAt(strconv.Quote(text), errors.New("is not a valid key prefix"))
 	}
 	return Prefix{text}, nil
 }

@@ -72,7 +72,7 @@ func (reader) ListElements(url.URL) ([]pkl.PathElement, error) { return nil, nil
 func (reader) Read(module url.URL) (string, error) {
 	text, err := Files.ReadFile(strings.TrimPrefix(module.Path, "/"))
 	if err != nil {
-		return "", fmt.Errorf("the schema has no module %s", module.String())
+		return "", fmt.Errorf("module %s not found in the schema", module.String())
 	}
 	return string(text), nil
 }
@@ -126,7 +126,7 @@ func Evaluate(ctx context.Context, path string, options Options) (any, error) {
 	decoder.UseNumber()
 	var evaluated any
 	if err := decoder.Decode(&evaluated); err != nil {
-		return cannot(fmt.Errorf("it did not give JSON: %w", err))
+		return cannot(fmt.Errorf("the output is not valid JSON: %w", err))
 	}
 	return evaluated, nil
 }

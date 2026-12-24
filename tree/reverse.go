@@ -24,7 +24,7 @@ type Reversal struct {
 }
 
 func notReversible(id TransactionID, format string, args ...any) error {
-	return errorf(orbital.CodeNotReversible, "the transaction %s cannot be reversed: %s", id, fmt.Sprintf(format, args...))
+	return errorf(orbital.CodeNotReversible, "transaction %s cannot be reversed: %s", id, fmt.Sprintf(format, args...))
 }
 
 // did is what a transaction did to one name.
@@ -89,7 +89,7 @@ func (s *State) Reversal(id TransactionID) (*Reversal, error) {
 		return nil, noSuchTransaction(id)
 	}
 	if transaction.Status == StatusOpen {
-		return nil, invalidTransaction(id, "it is open, and is finished or abandoned before it is reversed")
+		return nil, invalidTransaction(id, "it is unfinished: retry or abandon it first")
 	}
 	names := map[orbital.PackageName]*did{}
 	for index := range transaction.Operations {
@@ -147,9 +147,9 @@ func (s *State) Reversal(id TransactionID) (*Reversal, error) {
 				return nil, err
 			}
 			if later != nil {
-				by = fmt.Sprintf(" by the transaction %s, which is reversed first", *later)
+				by = fmt.Sprintf(" by transaction %s: reverse that one first", *later)
 			}
-			return nil, notReversible(id, "%s was changed since%s", name, by)
+			return nil, notReversible(id, "%s was changed later%s", name, by)
 		}
 		if one.before != nil {
 			version := one.before.Package.Version
@@ -173,7 +173,7 @@ func (s *State) Reversal(id TransactionID) (*Reversal, error) {
 		}
 	}
 	if len(reversal.Jobs) == 0 {
-		return nil, notReversible(id, "it changed nothing")
+		return nil, notReversible(id, "it made no changes")
 	}
 	reversal.Operations = append(reversal.Operations, removes...)
 	return reversal, nil

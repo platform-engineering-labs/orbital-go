@@ -29,18 +29,18 @@ func ParseTreePath(text string) (TreePath, error) {
 	}
 	switch {
 	case text == "":
-		return bad("empty")
+		return bad("must not be empty")
 	case len(text) > maxPath:
-		return bad("longer than 4096 bytes")
+		return bad("must not be longer than 4096 bytes")
 	case hasControl(text):
-		return bad("contains a control character")
+		return bad("must not contain a control character")
 	}
 	for _, component := range strings.Split(text, "/") {
 		switch component {
 		case "":
-			return bad("has an empty component: no leading, trailing or doubled '/'")
+			return bad("has an empty component: leading, trailing and doubled '/' are not allowed")
 		case ".", "..":
-			return bad("has a '.' or '..' component")
+			return bad("must not have a '.' or '..' component")
 		}
 	}
 	return TreePath(text), nil
@@ -71,11 +71,11 @@ func ParseTarget(text string) (Target, error) {
 	}
 	switch {
 	case text == "":
-		return bad("a symlink target is empty")
+		return bad("a symlink target must not be empty")
 	case len(text) > maxPath:
-		return bad("a symlink target is longer than 4096 bytes")
+		return bad("a symlink target must not be longer than 4096 bytes")
 	case hasControl(text):
-		return bad("a symlink target contains a control character")
+		return bad("a symlink target must not contain a control character")
 	}
 	return Target(text), nil
 }
@@ -92,11 +92,11 @@ func ParseOwner(text string) (Owner, error) {
 	}
 	switch {
 	case text == "":
-		return bad("empty")
+		return bad("must not be empty")
 	case len(text) > maxOwner:
-		return bad("longer than 255 bytes")
+		return bad("must not be longer than 255 bytes")
 	case hasControl(text) || strings.ContainsAny(text, "/:"):
-		return bad("contains a control character, '/' or ':'")
+		return bad("must not contain a control character, '/' or ':'")
 	}
 	return Owner(text), nil
 }
@@ -269,7 +269,7 @@ func (l *SymLink) validate() error {
 
 func (s *Signature) validate() error {
 	if s.Header == nil || s.Manifest == nil {
-		return errorf(CodeInvalidAction, "invalid action: a signature needs both of its envelopes")
+		return errorf(CodeInvalidAction, "invalid action: a signature requires both a header envelope and a manifest envelope")
 	}
 	// a signature states its key and its time once, for both
 	if s.Header.KeyID != s.Manifest.KeyID || s.Header.Algorithm != s.Manifest.Algorithm || !s.Header.SignedAt.Equal(s.Manifest.SignedAt) {
@@ -353,7 +353,7 @@ func ParseSignature(data []byte) (*Signature, error) {
 	}
 	signature, ok := action.(*Signature)
 	if !ok {
-		return nil, errorf(CodeInvalidAction, "invalid action: expected a Signature, not a %s", action.Type())
+		return nil, errorf(CodeInvalidAction, "invalid action: expected a Signature action, found a %s action", action.Type())
 	}
 	return signature, nil
 }
@@ -479,7 +479,7 @@ func actionFromJSON(value jsonValue) (Action, error) {
 		}
 		action = signature
 	default:
-		return nil, errorf(CodeInvalidAction, "invalid action: %q is not an action type", kind)
+		return nil, errorf(CodeInvalidAction, "invalid action: unknown action type %q: expected Dir, File, SymLink or Signature", kind)
 	}
 	if err := fields.finish(); err != nil {
 		return nil, err

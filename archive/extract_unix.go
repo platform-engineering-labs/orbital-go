@@ -35,14 +35,14 @@ func (a *Archive) Extract(dest string) error {
 	case err != nil:
 		return ioError(err)
 	case !found.IsDir():
-		return invalidSource("%s is not a directory", dest)
+		return invalidSource("the destination %s is not a directory", dest)
 	default:
 		listed, err := os.ReadDir(dest)
 		if err != nil {
 			return ioError(err)
 		}
 		if len(listed) != 0 {
-			return invalidSource("%s is not empty", dest)
+			return invalidSource("the destination %s is not empty", dest)
 		}
 	}
 

@@ -198,7 +198,7 @@ func TestWhatCannotBeSolvedIsSaidInWords(t *testing.T) {
 	// nothing has the name: the job is said as what it asks, and not by its place
 	asked := orbital.Requirement{Name: name, Method: orbital.Depends, Operator: orbital.Any}
 	_, err = solve.Solve(pool, nil, []solve.Job{solve.Install(asked)}, solve.DefaultOptions())
-	want := "there is no solution: a.example/ghost is to be installed, and no package there is does that"
+	want := "cannot resolve dependencies: a.example/ghost was requested for install, but no available package satisfies that"
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v", err)
 	}

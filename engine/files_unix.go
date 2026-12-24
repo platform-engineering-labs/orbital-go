@@ -72,7 +72,7 @@ func localPath(url string) (string, error) {
 	path := strings.TrimPrefix(strings.TrimPrefix(url, "file://"), "localhost")
 	if !strings.HasPrefix(path, "/") {
 		return "", errorf(orbital.CodeInvalidRequest,
-			"%s: a file URL names a path on this machine: file:///path", url)
+			"%s: a file URL must contain an absolute local path, like file:///path", url)
 	}
 	return path, nil
 }

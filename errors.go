@@ -188,19 +188,19 @@ func (r Reason) Explain() string {
 	case ReasonJob:
 		return r.Asked
 	case ReasonFrozen:
-		return r.ID.String() + " is frozen, and stays as it is"
+		return r.ID.String() + " is frozen and cannot change"
 	case ReasonInstalled:
-		return r.Name.String() + " is installed, and stays unless it is removed"
+		return r.Name.String() + " is installed and was not asked to be removed"
 	case ReasonDepends:
-		text := fmt.Sprintf("%s needs %s", r.ID, r.Requirement.Name)
+		text := fmt.Sprintf("%s requires %s", r.ID, r.Requirement.Name)
 		if r.Requirement.Version != nil {
 			text += fmt.Sprintf(" %s %s", r.Requirement.Operator, r.Requirement.Version)
 		}
 		return text
 	case ReasonConflicts:
-		return fmt.Sprintf("%s cannot be in a tree with %s", r.ID, r.Other)
+		return fmt.Sprintf("%s conflicts with %s", r.ID, r.Other)
 	case ReasonOneVersion:
-		return fmt.Sprintf("a tree has one version of a package, and %s and %s are two", r.ID, r.Other)
+		return fmt.Sprintf("%s and %s cannot both be installed: only one version of a package is allowed", r.ID, r.Other)
 	}
 	return string(r.Kind)
 }

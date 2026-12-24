@@ -8,5 +8,5 @@ import (
 )
 
 func lockFile(*os.File) error {
-	return errors.New("a repository in a directory is not written on this system")
+	return errors.New("writing to a repository in a directory is not supported on this platform")
 }

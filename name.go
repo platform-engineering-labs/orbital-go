@@ -22,13 +22,13 @@ func ParseName(text string) (Name, error) {
 		return "", errorf(CodeInvalidName, "invalid name %q: %s", text, why)
 	}
 	if text == "" {
-		return bad("empty")
+		return bad("must not be empty")
 	}
 	if first := text[0]; !(first >= 'a' && first <= 'z') && !(first >= '0' && first <= '9') {
 		return bad("must start with a lowercase letter or a digit")
 	}
 	if len(text) > maxName {
-		return bad("longer than 64 characters")
+		return bad("must not be longer than 64 characters")
 	}
 	for i := 0; i < len(text); i++ {
 		c := text[i]
@@ -134,7 +134,7 @@ type ID struct {
 // that would name every build of a release.
 func NewID(name PackageName, version Version) (ID, error) {
 	if version.BuildTime.IsZero() {
-		return ID{}, errorf(CodeInvalidName, "invalid name %q: the version of an id must have a build time",
+		return ID{}, errorf(CodeInvalidName, "invalid name %q: a package id requires a version with a build time",
 			name.String()+"@"+version.String())
 	}
 	return ID{Name: name, Version: version}, nil

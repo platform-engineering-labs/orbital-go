@@ -296,7 +296,7 @@ func actionOf(value any) (archive.Declared, error) {
 			return none, err
 		}
 	default:
-		return none, invalid("an action has the type %q, which is not Dir, File or SymLink", kind)
+		return none, invalid("unknown action type %q: expected Dir, File or SymLink", kind)
 	}
 	return action, fields.finish()
 }
@@ -393,7 +393,7 @@ func (f *fields) optionalMode(name string) (*orbital.Mode, error) {
 // finish checks that nothing is left that was not asked for.
 func (f *fields) finish() error {
 	for name := range f.left {
-		return invalid("%s has the unknown field %q", f.what, name)
+		return invalid("%s has an unknown field %q", f.what, name)
 	}
 	return nil
 }

@@ -67,7 +67,7 @@ type outside struct {
 func (o *outside) Fetch(url string, to io.Writer) error {
 	path, there := o.at[url]
 	if !there {
-		return &orbital.Error{Code: orbital.CodeNoSuchPackage, Message: "there is no package at " + url}
+		return &orbital.Error{Code: orbital.CodeNoSuchPackage, Message: "package " + url + " not found"}
 	}
 	bytes, err := os.ReadFile(path)
 	if err != nil {

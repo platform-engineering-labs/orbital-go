@@ -82,10 +82,10 @@ func (p Platform) Validate() error {
 		return err
 	}
 	if p.OS == Darwin && p.Arch == X8664 {
-		return errorf(CodeInvalidPlatform, "invalid platform %q: there are no packages for darwin on x8664", p.String())
+		return errorf(CodeInvalidPlatform, "invalid platform %q: darwin on x8664 is not a supported platform", p.String())
 	}
 	if p.OS == OSAll && p.Arch != ArchAll {
-		return errorf(CodeInvalidPlatform, "invalid platform %q: what is for every operating system is for every architecture: all-all", p.String())
+		return errorf(CodeInvalidPlatform, "invalid platform %q: the operating system all requires the architecture all: use all-all", p.String())
 	}
 	return nil
 }

@@ -127,7 +127,7 @@ func covering(logger *slog.Logger, remote Remote, trust *opki.DomainTrust, signe
 		if err != nil {
 			// the publisher has no such key: what it signed does not verify
 			if errors.Is(err, opki.CodeCertificateNotFound) || orbital.CodeOf(err) == string(opki.CodeCertificateNotFound) {
-				logger.Debug("the publisher has no certificate for a key", "publisher", trust.Domain.String(), "key", signer.String())
+				logger.Debug("publisher has no certificate for key", "publisher", trust.Domain.String(), "key", signer.String())
 				continue
 			}
 			return nil, lookupFailed(trust.Domain, err.Error())
@@ -135,7 +135,7 @@ func covering(logger *slog.Logger, remote Remote, trust *opki.DomainTrust, signe
 		if err := more.Merge(chain); err != nil {
 			return nil, lookupFailed(trust.Domain, err.Error())
 		}
-		logger.Debug("looked up the certificates of a key", "publisher", trust.Domain.String(), "key", signer.String())
+		logger.Debug("fetched the certificate chain for key", "publisher", trust.Domain.String(), "key", signer.String())
 		added = true
 	}
 	if !added {
@@ -152,14 +152,14 @@ func LookedUp(remote Remote, publisher opki.Domain, held *opki.DomainTrust) (*op
 		return nil, lookupFailed(publisher, err.Error())
 	}
 	if fetched.Domain != publisher {
-		return nil, lookupFailed(publisher, "what was found is the trust of "+fetched.Domain.String())
+		return nil, lookupFailed(publisher, "received trust data for "+fetched.Domain.String()+" instead")
 	}
 	return fetched, nil
 }
 
 func lookupFailed(publisher opki.Domain, why string) error {
 	return errorf(orbital.CodeTrustLookup,
-		"the trust of %s could not be looked up: %s. A tree whose security is `offline` uses the snapshot it has", publisher, why)
+		"failed to look up trust data for %s: %s. Set the tree's security to `offline` to use the cached copy", publisher, why)
 }
 
 // Cover returns a trust that has the certificates of more of signers than
@@ -263,7 +263,7 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 	if t.config.Security == SecurityOffline {
 		if held == nil {
 			return nil, errorf(orbital.CodeNoTrust,
-				"the tree has no trust snapshot of %s, and its security is `offline`: one is fetched by a refresh with the security `default`", publisher)
+				"no cached trust data for %s, and the tree's security is `offline`: refresh once with security `default` to fetch it", publisher)
 		}
 		return held, nil
 	}
@@ -276,7 +276,7 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 		return nil, lookup(err.Error())
 	}
 	if fetched.Domain != publisher {
-		return nil, lookup("what was found is the trust of " + fetched.Domain.String())
+		return nil, lookup("received trust data for " + fetched.Domain.String() + " instead")
 	}
 	if err := state.SetTrust(fetched); err != nil {
 		return nil, err
@@ -370,14 +370,14 @@ func (t *Tree) Refresh(remote Remote, now time.Time) (*RefreshReport, error) {
 			trusts[publisher] = trust
 		}
 		if one.Err != nil {
-			t.Logger().Warn("a repository was not refreshed", "repository", one.Repository, "error", one.Err.Error())
+			t.Logger().Warn("failed to refresh repository", "repository", one.Repository, "error", one.Err.Error())
 		}
 		for _, platform := range one.Platforms {
-			t.Logger().Debug("refreshed a repository", "repository", one.Repository,
+			t.Logger().Debug("refreshed repository", "repository", one.Repository,
 				"platform", platform.Platform.String(), "state", platform.State,
 				"left out", len(platform.Unverified))
 			for _, unverified := range platform.Unverified {
-				t.Logger().Warn("a repository lists a package that does not verify",
+				t.Logger().Warn("repository lists a package that failed verification",
 					"repository", one.Repository, "package", unverified.ID.String(), "why", unverified.Why.Error())
 			}
 		}

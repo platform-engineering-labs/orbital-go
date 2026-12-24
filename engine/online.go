@@ -68,11 +68,11 @@ func (o *Online) client(uri string) (repository.Source, error) {
 	case "s3":
 		if o.S3 == nil {
 			return nil, errorf(orbital.CodeInvalidRepository,
-				"%s is in a bucket, and this was built without the store for one", uri)
+				"%s is an S3 address, but this program was built without S3 support", uri)
 		}
 		client, err = o.S3(o.context(), uri)
 	default:
-		return nil, errorf(orbital.CodeInvalidRepository, "%s is in no kind of store that is known", uri)
+		return nil, errorf(orbital.CodeInvalidRepository, "%s has an unsupported URL scheme", uri)
 	}
 	if err != nil {
 		return nil, err
@@ -116,10 +116,10 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 	cut := strings.LastIndex(url, "/")
 	scheme, _, isURL := strings.Cut(url, "://")
 	if !isURL || cut < len(scheme)+3 || cut == len(url)-1 {
-		return errorf(orbital.CodeInvalidRequest, "%s: a URL to a package names a file", url)
+		return errorf(orbital.CodeInvalidRequest, "%s: a package URL must include the path to a file", url)
 	}
 	if scheme != "https" && scheme != "http" && scheme != "s3" {
-		return errorf(orbital.CodeInvalidRequest, "%s: it is not a URL a package can be fetched from", url)
+		return errorf(orbital.CodeInvalidRequest, "%s: unsupported URL scheme: packages can be fetched from https, http and s3 URLs", url)
 	}
 	source, err := o.client(url[:cut])
 	if err != nil {
@@ -134,7 +134,7 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 		return err
 	}
 	if !found {
-		return errorf(orbital.CodeNoSuchPackage, "there is no package at %s", url)
+		return errorf(orbital.CodeNoSuchPackage, "package %s not found", url)
 	}
 	return nil
 }
@@ -155,7 +155,7 @@ func (o *Online) Store(entry tree.TrustEntry) (repository.Store, error) {
 	store, writes := client.(repository.Store)
 	if !writes {
 		return nil, errorf(orbital.CodeInvalidRepository,
-			"%s is read over HTTPS, which nothing is published over: the entry says where it is published to", address)
+			"%s is an HTTP(S) address, which is read-only: set a separate publish address for the repository", address)
 	}
 	return store, nil
 }

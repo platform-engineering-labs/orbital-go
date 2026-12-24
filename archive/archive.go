@@ -106,14 +106,14 @@ type Archive struct {
 // cannot read, and with whatever the manifest breaks of its own rules.
 func Open(r io.ReaderAt, size int64) (*Archive, error) {
 	if size < preambleSize {
-		return nil, invalid("shorter than the 16 bytes an archive starts with")
+		return nil, invalid("the file is shorter than the 16-byte preamble")
 	}
 	var preamble [preambleSize]byte
 	if _, err := r.ReadAt(preamble[:], 0); err != nil {
 		return nil, ioError(err)
 	}
 	if string(preamble[:4]) != Magic {
-		return nil, invalid("does not start with OPKG")
+		return nil, invalid("the file does not start with OPKG")
 	}
 	// the version decides how everything after it is read
 	if preamble[4] != orbital.FormatVersion {
@@ -126,7 +126,7 @@ func Open(r io.ReaderAt, size int64) (*Archive, error) {
 			"unsupported compression %d: this implementation reads Zstandard, which is 1", preamble[5])
 	}
 	if preamble[6] != 0 || preamble[7] != 0 {
-		return nil, invalid("the reserved bytes are not zero")
+		return nil, invalid("the reserved bytes must be zero")
 	}
 	stored := int64(binary.LittleEndian.Uint32(preamble[8:12]))
 	jsonSize := binary.LittleEndian.Uint32(preamble[12:16])
@@ -134,7 +134,7 @@ func Open(r io.ReaderAt, size int64) (*Archive, error) {
 		return nil, invalid("the manifest is larger than 64 MiB")
 	}
 	if stored > size-preambleSize {
-		return nil, invalid("the manifest runs past the end of the file")
+		return nil, invalid("the manifest extends past the end of the file")
 	}
 
 	var json bytes.Buffer
@@ -151,9 +151,9 @@ func Open(r io.ReaderAt, size int64) (*Archive, error) {
 		}
 		switch stopped.kind {
 		case damaged:
-			return nil, invalid("the manifest cannot be decompressed: %v", stopped.err)
+			return nil, invalid("failed to decompress the manifest: %v", stopped.err)
 		case tooLong, tooShort:
-			return nil, invalid("the manifest is not the size the archive gives")
+			return nil, invalid("the manifest size does not match the size recorded in the archive")
 		default:
 			return nil, ioError(stopped.err)
 		}
@@ -163,7 +163,7 @@ func Open(r io.ReaderAt, size int64) (*Archive, error) {
 		return nil, err
 	}
 	if !bytes.Equal(manifest.JSON(), json.Bytes()) {
-		return nil, invalid("the manifest is not written in its one form")
+		return nil, invalid("the manifest is not in canonical form")
 	}
 
 	// The payload is the files' contents in the order of the manifest, with
@@ -173,20 +173,20 @@ func Open(r io.ReaderAt, size int64) (*Archive, error) {
 	var next uint64
 	for _, file := range files(manifest) {
 		if file.Offset != next {
-			return nil, invalid("the contents of %s are at %d in the payload, where %d is the next free byte",
+			return nil, invalid("the contents of %s start at offset %d in the payload, expected offset %d",
 				file.Path, file.Offset, next)
 		}
 		if (file.Size == 0) != (file.Csize == 0) {
-			return nil, invalid("%s has %d bytes and takes %d in the payload: an empty file takes none, and no other does",
+			return nil, invalid("%s is %d bytes but takes %d bytes in the payload: an empty file must take none and any other file must take some",
 				file.Path, file.Size, file.Csize)
 		}
 		if file.Csize > room-next {
-			return nil, invalid("the payload is %d bytes, and the manifest accounts for more", room)
+			return nil, invalid("the payload is %d bytes but the manifest accounts for more", room)
 		}
 		next += file.Csize
 	}
 	if next != room {
-		return nil, invalid("the payload is %d bytes, and the manifest accounts for %d", room, next)
+		return nil, invalid("the payload is %d bytes but the manifest accounts for %d", room, next)
 	}
 	return &Archive{reader: r, manifest: manifest, payload: payload, length: size}, nil
 }
@@ -209,7 +209,7 @@ func (a *Archive) ReadFile(path orbital.TreePath, out io.Writer) error {
 	action, _ := a.manifest.At(path)
 	file, ok := action.(*orbital.File)
 	if !ok {
-		return fail(orbital.CodeNoSuchFile, "%s is not a file of the package", path)
+		return fail(orbital.CodeNoSuchFile, "the package has no file %s", path)
 	}
 	decoder, err := newDecoder()
 	if err != nil {
@@ -223,7 +223,7 @@ func (a *Archive) ReadFile(path orbital.TreePath, out io.Writer) error {
 // the caller's to close, so that the files of a package are read with one.
 func (a *Archive) readFile(decoder *zstd.Decoder, file *orbital.File, out io.Writer) error {
 	wrong := func(why string) error {
-		return fail(orbital.CodeContentsMismatch, "the contents of %s %s", file.Path, why)
+		return fail(orbital.CodeContentsMismatch, "contents mismatch for %s: %s", file.Path, why)
 	}
 	digest := opki.DigestOf(nil)
 	if file.Size != 0 {
@@ -237,18 +237,18 @@ func (a *Archive) readFile(decoder *zstd.Decoder, file *orbital.File, out io.Wri
 			}
 			switch stopped.kind {
 			case damaged:
-				return wrong("cannot be decompressed")
+				return wrong("the data cannot be decompressed")
 			case tooLong:
-				return wrong("are longer than the manifest says")
+				return wrong("the data is longer than the size in the manifest")
 			case tooShort:
-				return wrong("are shorter than the manifest says")
+				return wrong("the data is shorter than the size in the manifest")
 			default:
 				return ioError(stopped.err)
 			}
 		}
 	}
 	if digest != file.Digest {
-		return wrong("do not have the digest the manifest gives")
+		return wrong("the digest does not match the manifest")
 	}
 	return nil
 }
@@ -277,7 +277,7 @@ func (a *Archive) CheckContents() error {
 func (a *Archive) WriteWith(manifest *orbital.Manifest, out io.Writer) error {
 	if !bytes.Equal(manifest.SigningJSON(), a.manifest.SigningJSON()) {
 		return fail(orbital.CodeInvalidManifest,
-			"invalid manifest: differs from the archive's own in more than its signatures")
+			"invalid manifest: the new manifest differs from the archive's manifest in more than its signatures")
 	}
 	payload := io.NewSectionReader(a.reader, a.payload, a.length-a.payload)
 	return write(out, manifest, payload, DefaultLevel)
