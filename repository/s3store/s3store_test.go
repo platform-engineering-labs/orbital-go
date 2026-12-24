@@ -304,10 +304,17 @@ func TestARepositoryInABucket(t *testing.T) {
 	if left, _ := store.List(under("linux-arm64/")); len(left) != 1 {
 		t.Errorf("after the yank: %v", left)
 	}
-	// initialising a repository that is there empties it
-	fatal(repo.Init())
-	if left, _ := store.List(under("")); len(left) != 1 {
+	// a repository that is there is not made again, and nothing of it is
+	// deleted to make one: emptying it is asked for by its name
+	if err := repo.Init(); code(err) != "repository-exists" {
+		t.Errorf("initialising one that is there: %v", err)
+	}
+	if left, _ := store.List(under("")); len(left) <= 1 {
 		t.Errorf("after initialising: %v", left)
+	}
+	fatal(repo.Reset())
+	if left, _ := store.List(under("")); len(left) != 1 {
+		t.Errorf("after emptying: %v", left)
 	}
 }
 
