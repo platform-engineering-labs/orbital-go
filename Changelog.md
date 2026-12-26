@@ -3,6 +3,18 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.7.1 - 2026-12-26
+
+Changed:
+
+- **An update does not pass the first repository that has a package.** Where that repository has
+  nothing newer than what is installed, the package stays, whatever a later repository has, and
+  `Status` and `Releases.Update` say there is no update. Before, the later repository's newer
+  version was taken, which let a later repository get past one that was put first. A later
+  repository's version is still installed when it is named, and when something needs it. This
+  is a rule of the solver, as in orbital v0.6.1, and the `solve.json` and `releases.json`
+  vectors changed with it.
+
 ## v0.7.0 - 2026-12-24
 
 **A program that embeds the library is built with no Pkl and no cgo.** The packages `tree` and

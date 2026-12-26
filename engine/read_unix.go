@@ -43,21 +43,16 @@ func statusIn(name orbital.PackageName, installed []solve.Installed, pool *solve
 	if status.Installed == nil && len(status.Candidates) == 0 {
 		return nil, nil
 	}
-	// the best there is that is not older than what is installed: an update
-	// does not move a package back
-	if held := status.Installed; held != nil && !held.Frozen {
-		for _, best := range status.Candidates {
-			if best.Version.Compare(held.Header.Version) < 0 {
-				continue
+	// the best of the first repository that has the name, where it is newer
+	// than what is installed: an update does not move a package back, and a
+	// later repository does not pass the first
+	if held := status.Installed; held != nil && !held.Frozen && len(status.Candidates) > 0 {
+		if best := status.Candidates[0]; best.Version.Compare(held.Header.Version) > 0 {
+			id, err := best.ID()
+			if err != nil {
+				return nil, err
 			}
-			if best.Version != held.Header.Version {
-				id, err := best.ID()
-				if err != nil {
-					return nil, err
-				}
-				status.Update = &id
-			}
-			break
+			status.Update = &id
 		}
 	}
 	return status, nil

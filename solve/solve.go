@@ -596,6 +596,9 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 		// What is older than the installed package of the name is worse
 		// than everything that is not, the installed one among it: so
 		// nothing moves a package back that was not asked to by its version.
+		// And of what is not older, only the first repository that has the
+		// name is better than the installed package: where that repository
+		// has nothing newer, the package stays, whatever a later one has.
 		if place := slices.IndexFunc(versions, func(c candidate) bool { return c.installed }); place >= 0 {
 			held := versions[place].id.Version
 			older := make([]candidate, 0, len(versions))
@@ -606,6 +609,19 @@ func Solve(pool *Pool, installed []Installed, jobs []Job, options Options) (*Sol
 				} else {
 					rest = append(rest, c)
 				}
+			}
+			first := versions[0].priority
+			for _, c := range versions {
+				first = min(first, c.priority)
+			}
+			if at := slices.IndexFunc(rest, func(c candidate) bool { return c.installed }); at >= 0 && rest[at].priority != first {
+				kept := rest[at]
+				rest = slices.Delete(rest, at, at+1)
+				below := slices.IndexFunc(rest, func(c candidate) bool { return c.priority == first })
+				if below < 0 {
+					below = len(rest)
+				}
+				rest = slices.Insert(rest, below, kept)
 			}
 			versions = append(older, rest...)
 		}

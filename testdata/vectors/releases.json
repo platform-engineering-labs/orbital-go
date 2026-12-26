@@ -183,7 +183,7 @@
     }
   },
   {
-    "name": "what-is-older-is-passed-over-for-an-update",
+    "name": "no-update-where-the-first-repository-has-only-what-is-older",
     "package": "a.example/app",
     "installed": {
       "id": "a.example/app@2.0.0_20261221T093000Z"
@@ -222,8 +222,8 @@
       ],
       "installed": "2.0.0",
       "newest": "3.0.0",
-      "update": "3.0.0",
-      "update_build": "a.example/app@3.0.0_20261221T093000Z"
+      "update": null,
+      "update_build": null
     }
   },
   {

@@ -2024,7 +2024,7 @@
     }
   },
   {
-    "name": "updated-passes-over-what-is-older-in-the-first-repository",
+    "name": "updated-stays-where-the-first-repository-has-only-what-is-older",
     "host": "linux-arm64",
     "pool": [
       {
@@ -2053,8 +2053,74 @@
     "policy": "updated",
     "expect": {
       "result": "ok",
+      "install": [],
+      "remove": []
+    }
+  },
+  {
+    "name": "an-update-by-name-stays-where-the-first-repository-has-only-what-is-older",
+    "host": "linux-arm64",
+    "pool": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "priority": 1
+      }
+    ],
+    "installed": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "requested": true
+      }
+    ],
+    "jobs": [
+      {
+        "job": "update",
+        "package": "a.example/app"
+      }
+    ],
+    "policy": "installed",
+    "expect": {
+      "result": "ok",
+      "install": [],
+      "remove": []
+    }
+  },
+  {
+    "name": "what-is-newer-in-a-later-repository-is-taken-where-it-is-needed",
+    "host": "linux-arm64",
+    "pool": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}"
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"3.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "priority": 1
+      },
+      {
+        "header": "{\"v\":1,\"name\":\"tool\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[{\"name\":\"a.example/app\",\"method\":\"depends\",\"operator\":\"GTE\",\"version\":\"3.0.0\"}],\"metadata\":{}}"
+      }
+    ],
+    "installed": [
+      {
+        "header": "{\"v\":1,\"name\":\"app\",\"version\":\"2.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"all\",\"os\":\"all\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+        "requested": true
+      }
+    ],
+    "jobs": [
+      {
+        "job": "install",
+        "package": "a.example/tool"
+      }
+    ],
+    "policy": "updated",
+    "expect": {
+      "result": "ok",
       "install": [
-        "a.example/app@3.0.0_20261221T093000Z"
+        "a.example/app@3.0.0_20261221T093000Z",
+        "a.example/tool@1.0.0_20261221T093000Z"
       ],
       "remove": [
         "a.example/app@2.0.0_20261221T093000Z"

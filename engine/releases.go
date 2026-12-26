@@ -90,11 +90,11 @@ func builtOf(header *orbital.Header) (orbital.BuildTime, error) {
 //     not the one that was built last where those are not the same.
 //   - The installed build is a build of its release whether or not it is
 //     among candidates. One that is among them is listed once.
-//   - What an update would move to is the first of candidates that is not
-//     older than the installed build, where it is not that build and the
-//     installed package is not frozen. An update does not move a package
-//     back: where there are only older builds to install, there is no
-//     update.
+//   - What an update would move to is the first of candidates, where it is
+//     newer than the installed build and the installed package is not
+//     frozen. The first is the best of the first repository that has the
+//     name: where that has nothing newer there is no update, whatever a
+//     later repository has, and an update does not move a package back.
 //
 // It fails with [orbital.CodeInvalidHeader] for a header whose version has
 // no build time.
@@ -158,21 +158,16 @@ func ReleasesOf(name orbital.PackageName, installed *solve.Installed, candidates
 			version: found.version, preferred: preferred, builtAt: builtAt, builds: found.builds, standing: standing,
 		})
 	}
-	// the best there is that is not older than what is installed: an update
-	// does not move a package back
-	if installed != nil && !installed.Frozen {
-		for _, best := range candidates {
-			if best.Version.Compare(installed.Header.Version) < 0 {
-				continue
+	// the best there is, where it is newer than what is installed: an
+	// update does not move a package back, and a later repository does not
+	// pass the first
+	if installed != nil && !installed.Frozen && len(candidates) > 0 {
+		if best := candidates[0]; best.Version.Compare(installed.Header.Version) > 0 {
+			id, err := best.ID()
+			if err != nil {
+				return nil, err
 			}
-			if best.Version != installed.Header.Version {
-				id, err := best.ID()
-				if err != nil {
-					return nil, err
-				}
-				releases.update = &id
-			}
-			break
+			releases.update = &id
 		}
 	}
 	return releases, nil
