@@ -47,13 +47,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
-      # No key is kept: the workflow is let impersonate a service account
-      # that may write to the bucket, through workload identity federation.
-      # The service account is bound to this repository by name.
+      # No key is kept, and no service account is impersonated: the
+      # workflow's own identity, through workload identity federation, is
+      # what may write to the bucket.
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       - name: A store and a repository in the bucket
         env:
           ORBITAL_GCS_TEST: gs://ops-test.platform.engineering
