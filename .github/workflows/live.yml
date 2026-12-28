@@ -1,7 +1,8 @@
 name: Live
 
-# Tests against a real S3 bucket, orbital-repo-test in us-west-2.
-# Not run for pull requests: they use AWS credentials.
+# Tests against real buckets: orbital-repo-test in S3, in us-west-2, and
+# ops-test.platform.engineering in Google Cloud Storage.
+# Not run for pull requests: they use cloud credentials.
 on:
   schedule:
     - cron: "47 6 * * *"
@@ -9,7 +10,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # to assume the AWS role through OIDC
+  id-token: write # to assume the AWS role, and the Google service account, through OIDC
 
 concurrency:
   group: live
@@ -33,6 +34,31 @@ jobs:
           ORBITAL_S3_TEST: s3://orbital-repo-test
         run: |
           go test -count=1 -v ./repository/s3store/ > live.log || { tail -n 50 live.log; exit 1; }
+          # a test that was skipped would pass
+          for test in AStoreInABucket ARepositoryInABucket; do
+            grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
+          done
+
+  gcs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      # No key is kept: the workflow is let impersonate a service account
+      # that may write to the bucket, through workload identity federation.
+      # The service account is bound to this repository by name.
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - name: A store and a repository in the bucket
+        env:
+          ORBITAL_GCS_TEST: gs://ops-test.platform.engineering
+        run: |
+          go test -count=1 -v ./repository/gcsstore/ > live.log || { tail -n 50 live.log; exit 1; }
           # a test that was skipped would pass
           for test in AStoreInABucket ARepositoryInABucket; do
             grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }

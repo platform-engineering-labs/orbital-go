@@ -44,6 +44,28 @@
     }
   },
   {
+    "name": "gs",
+    "kind": "address",
+    "text": "gs://bucket/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "gs",
+      "uri": "gs://bucket/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "gs-at-the-root-of-a-bucket",
+    "kind": "address",
+    "text": "gs://bucket/a.example/main/",
+    "expect": {
+      "result": "ok",
+      "kind": "gs",
+      "uri": "gs://bucket/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
     "name": "s3-at-the-root-of-a-bucket",
     "kind": "address",
     "text": "s3://bucket/a.example/main",
@@ -201,6 +223,22 @@
     "name": "no-bucket",
     "kind": "address",
     "text": "s3:///a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-gs-bucket",
+    "kind": "address",
+    "text": "gs:///a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "gcs-is-no-scheme",
+    "kind": "address",
+    "text": "gcs://bucket/a.example/main",
     "expect": {
       "result": "invalid-repository"
     }

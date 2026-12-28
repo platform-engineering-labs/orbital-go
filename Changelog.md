@@ -3,6 +3,14 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.10.0 - unreleased
+
+Added:
+
+- **A repository in a Google Cloud Storage bucket**, at `gs://bucket/path`: package
+  `repository/gcsstore`, which is apart so that only a program that uses it carries Google's
+  client, as `repository/s3store` is. `engine.Online` has `GCS`, to be given what opens one.
+
 ## v0.9.0 - 2026-12-28
 
 Changed:

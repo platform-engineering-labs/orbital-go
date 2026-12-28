@@ -19,6 +19,9 @@ const (
 	KindHTTPS Kind = "https"
 	// KindS3 is a bucket: s3://bucket/repos/a.example/main.
 	KindS3 Kind = "s3"
+	// KindGCS is a bucket of Google Cloud Storage:
+	// gs://bucket/repos/a.example/main.
+	KindGCS Kind = "gs"
 )
 
 // Address is where a repository is: a URI whose path ends in the
@@ -103,7 +106,7 @@ func ParseAddress(text string) (Address, error) {
 			return bad("refers to another host: a file URI must be local")
 		}
 		kind = KindFile
-	case "https", "s3":
+	case "https", "s3", "gs":
 		if authority == "" {
 			return bad("has no host")
 		}
@@ -116,7 +119,7 @@ func ParseAddress(text string) (Address, error) {
 	case "ops":
 		return bad("is a repository server URI, which is not supported yet")
 	default:
-		return bad("is not a file, https or s3 URI")
+		return bad("is not a file, https, s3 or gs URI")
 	}
 	uri := strings.TrimRight(text, "/")
 	parts := strings.Split(uri[len(scheme)+3+len(authority):], "/")
