@@ -5,6 +5,13 @@ while the version is 0.x, a minor release may change the API.
 
 ## v0.8.0 - 2026-12-28
 
+Added:
+
+- **`engine.Open.Security`** says how publishers' keys are checked for the tree that is opened,
+  whatever its configuration says: `tree.SecurityOffline` to look nothing up and use the trust
+  the tree has. Nothing is written. `Tree.SetSecurity` and `Tree.Security` are the same on a
+  tree, as in orbital v0.7.0.
+
 Changed:
 
 - **`Nuke` is now `Purge`**: `Orbital.Purge`, `Tree.Purge` and `Tree.MayPurge`, as in orbital

@@ -76,7 +76,7 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 	if err != nil {
 		return nil, err
 	}
-	offline := t.Config().Security == tree.SecurityOffline
+	offline := t.Security() == tree.SecurityOffline
 	policy := t.VerifyPolicy(now)
 	scratch, err := os.MkdirTemp("", "orbital-*")
 	if err != nil {

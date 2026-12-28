@@ -64,6 +64,9 @@ type Tree struct {
 	// channels is the channels every repository is read in, where they are
 	// not those of its entry in the trust list, or nil.
 	channels []repository.Channel
+	// security is how publishers' keys are checked, where it is not as the
+	// configuration says: empty where it is.
+	security Security
 	// progress is what listens to what is done to the tree, or nil.
 	progress Progress
 	// logger is where what is done is logged, or nil for nowhere.
@@ -247,6 +250,21 @@ func (t *Tree) Root() string { return t.root }
 
 // Config returns the tree's configuration.
 func (t *Tree) Config() Config { return t.config }
+
+// SetSecurity says how publishers' keys are checked from here on, in the
+// place of what the tree's configuration says, or as it says again for the
+// empty value. Nothing is written: this is of the tree that is open and not
+// of the tree, and the configuration says what it said.
+func (t *Tree) SetSecurity(security Security) { t.security = security }
+
+// Security returns how publishers' keys are checked: as was said for the
+// tree that is open, or where nothing was, as its configuration says.
+func (t *Tree) Security() Security {
+	if t.security != "" {
+		return t.security
+	}
+	return t.config.Security
+}
 
 // SetChannels says the channels every repository of the trust list is read
 // in from here on, in the place of those of its entry: what the repositories

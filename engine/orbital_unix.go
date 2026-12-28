@@ -126,6 +126,15 @@ type Open struct {
 	// not changed by it, and neither is a refresh: the metadata a tree keeps
 	// is of every channel.
 	Channels []repository.Channel
+	// Security is how publishers' keys are checked, in the place of what
+	// the tree's configuration says: [tree.SecurityOffline] to look nothing
+	// up and use the trust the tree has, however old it is, or
+	// [tree.SecurityDefault] to look up what has run out for a tree that is
+	// offline. Empty is as the configuration says.
+	//
+	// It is of what is opened and not of the tree: nothing is written, and
+	// the configuration says what it said.
+	Security tree.Security
 	// SwitchUser is to switch user where a tree that is opened to be changed
 	// is another user's: a user on a tree that root owns runs the program
 	// again under sudo, and root on a user's tree becomes that user.
@@ -227,6 +236,7 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 	}
 	opened.SetProgress(o.Progress)
 	opened.SetLogger(o.Logger)
+	opened.SetSecurity(o.Security)
 	if len(o.Channels) > 0 {
 		// at least one, so it is not refused
 		opened.SetChannels(o.Channels)
@@ -300,6 +310,7 @@ func (o Open) Init(config tree.Config) (*Orbital, error) {
 		return nil, err
 	}
 	opened.SetLogger(o.Logger)
+	opened.SetSecurity(o.Security)
 	opened.Logger().Info("created a tree", "tree", root, "platform", config.Platform.String())
 	state, err := opened.State()
 	if err == nil {

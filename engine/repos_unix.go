@@ -34,7 +34,7 @@ func trustToRead(t *tree.Tree, remote tree.Remote, publisher opki.Domain, now ti
 	if err != nil {
 		return nil, err
 	}
-	offline := t.Config().Security == tree.SecurityOffline
+	offline := t.Security() == tree.SecurityOffline
 	switch {
 	case held != nil && (offline || !now.After(held.ExpiresAt)):
 		return held, nil
@@ -60,7 +60,7 @@ type copied struct {
 // trust they were verified against is returned.
 func fresh(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry, of []orbital.Platform, dir string,
 	trust *opki.DomainTrust, policy opki.VerifyPolicy) ([]copied, *opki.DomainTrust, error) {
-	offline := t.Config().Security == tree.SecurityOffline
+	offline := t.Security() == tree.SecurityOffline
 	source, err := remote.Source(entry)
 	if err != nil {
 		return nil, trust, err

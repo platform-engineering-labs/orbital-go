@@ -159,7 +159,7 @@ func LookedUp(remote Remote, publisher opki.Domain, held *opki.DomainTrust) (*op
 
 func lookupFailed(publisher opki.Domain, why string) error {
 	return errorf(orbital.CodeTrustLookup,
-		"failed to look up trust data for %s: %s. Set the tree's security to `offline` to use the cached copy", publisher, why)
+		"failed to look up trust data for %s: %s. To use the copy the tree has, set its security to `offline`", publisher, why)
 }
 
 // Cover returns a trust that has the certificates of more of signers than
@@ -177,7 +177,7 @@ func (t *Tree) Cover(remote Remote, trust *opki.DomainTrust, signers []opki.KeyI
 }
 
 func (t *Tree) cover(state *State, remote Remote, trust *opki.DomainTrust, signers []opki.KeyID) (*opki.DomainTrust, error) {
-	if t.config.Security == SecurityOffline {
+	if t.Security() == SecurityOffline {
 		return nil, nil
 	}
 	more, err := covering(t.Logger(), remote, trust, signers)
@@ -235,7 +235,7 @@ func (t *Tree) Snapshot(publisher opki.Domain, now time.Time) (*Snapshot, error)
 // the one the tree has, however old it is.
 func (t *Tree) VerifyPolicy(now time.Time) opki.VerifyPolicy {
 	policy := opki.PolicyAt(now)
-	if t.config.Security == SecurityOffline {
+	if t.Security() == SecurityOffline {
 		policy.MaxTrustAge = time.Duration(math.MaxInt64)
 	}
 	return policy
@@ -260,7 +260,7 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 	if err != nil {
 		return nil, err
 	}
-	if t.config.Security == SecurityOffline {
+	if t.Security() == SecurityOffline {
 		if held == nil {
 			return nil, errorf(orbital.CodeNoTrust,
 				"no cached trust data for %s, and the tree's security is `offline`: refresh once with security `default` to fetch it", publisher)

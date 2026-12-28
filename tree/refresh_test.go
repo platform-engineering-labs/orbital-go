@@ -384,6 +384,48 @@ func TestOfflineNothingIsLookedUp(t *testing.T) {
 	}
 }
 
+func TestHowKeysAreCheckedIsSaidForWhatIsOpened(t *testing.T) {
+	o := newOutside(t)
+	o.publisher("a.example")
+	o.publish("a.example", "lib@1.0.0", "linux-arm64")
+	opened := refreshTree(t, tree.SecurityDefault, "a.example")
+	publisher := opki.MustParseDomain("a.example")
+	old := *o.trusts["a.example"]
+	old.FetchedAt, old.ExpiresAt = refreshNow.Add(-90*24*time.Hour), refreshNow.Add(-89*24*time.Hour)
+	state := mustGet[*tree.State](t)(opened.State())
+	if err := state.SetTrust(&old); err != nil {
+		t.Fatal(err)
+	}
+	state.Close()
+
+	// offline for a tree that is not: nothing is looked up, the snapshot
+	// that has run out is used, and the configuration says what it said
+	opened.SetSecurity(tree.SecurityOffline)
+	if opened.Security() != tree.SecurityOffline || opened.Config().Security != tree.SecurityDefault {
+		t.Errorf("%q %q", opened.Security(), opened.Config().Security)
+	}
+	refreshed := mustGet[*tree.RefreshReport](t)(opened.Refresh(o, refreshNow)).Repositories
+	expectLines(t, "offline", said(t, refreshed),
+		"a.example/main: linux-arm64 changed, linux-all absent, all-all absent")
+	expectLines(t, "lookups", o.lookups)
+	if snapshot := mustGet[*tree.Snapshot](t)(opened.Snapshot(publisher, refreshNow)); !snapshot.Trust.ExpiresAt.Equal(old.ExpiresAt) {
+		t.Errorf("%+v", snapshot)
+	}
+
+	// and as the configuration says again: what has run out is looked up
+	opened.SetSecurity("")
+	if opened.Security() != tree.SecurityDefault {
+		t.Errorf("%q", opened.Security())
+	}
+	if _, err := opened.Refresh(o, refreshNow); err != nil {
+		t.Fatal(err)
+	}
+	expectLines(t, "lookups", o.lookups, "a.example")
+	if snapshot := mustGet[*tree.Snapshot](t)(opened.Snapshot(publisher, refreshNow)); snapshot.Trust.ExpiresAt.Equal(old.ExpiresAt) {
+		t.Errorf("%+v", snapshot)
+	}
+}
+
 func TestATreeThatWasOpenedToReadIsNotRefreshed(t *testing.T) {
 	o := newOutside(t)
 	o.publisher("a.example")
