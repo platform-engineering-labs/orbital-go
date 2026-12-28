@@ -385,15 +385,15 @@ func (t *Tree) Destroy() error {
 	return t.Close()
 }
 
-// Nuke destroys the tree and everything in its directory, whoever put it
+// Purge destroys the tree and everything in its directory, whoever put it
 // there: the directory is deleted whole. [Tree.Destroy] is the one that
 // leaves what no package put there. The tree is closed.
 //
 // It fails with [orbital.CodeReadOnly] on a tree that was opened to read,
 // and with [orbital.CodeInvalidRequest] for a tree whose directory is /,
 // which is never deleted: with nothing deleted.
-func (t *Tree) Nuke() error {
-	real, err := t.nukeable()
+func (t *Tree) Purge() error {
+	real, err := t.purgeable()
 	if err != nil {
 		return err
 	}
@@ -408,16 +408,16 @@ func (t *Tree) Nuke() error {
 // changed.
 func (t *Tree) MayDestroy() error { return t.writable() }
 
-// MayNuke reports whether the tree may be destroyed with everything in it:
+// MayPurge reports whether the tree may be destroyed with everything in it:
 // it was opened to be changed, and its directory is not /.
-func (t *Tree) MayNuke() error {
-	_, err := t.nukeable()
+func (t *Tree) MayPurge() error {
+	_, err := t.purgeable()
 	return err
 }
 
-// nukeable returns the directory that destroying the tree with everything in
+// purgeable returns the directory that destroying the tree with everything in
 // it would delete, where that may be done.
-func (t *Tree) nukeable() (string, error) {
+func (t *Tree) purgeable() (string, error) {
 	if err := t.writable(); err != nil {
 		return "", err
 	}

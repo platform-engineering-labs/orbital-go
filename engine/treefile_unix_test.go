@@ -616,7 +616,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	// with everything in it, when that is asked for: what no package put
 	// there goes too
 	whole := mustGet[*engine.Orbital](t)(open.Init(linuxTree(t)))
-	if err := whole.Nuke(); err != nil || gone(mine) == false || !gone(root) {
+	if err := whole.Purge(); err != nil || gone(mine) == false || !gone(root) {
 		t.Errorf("%v", err)
 	}
 
@@ -665,7 +665,7 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 		opened := mustGet[*engine.Orbital](t)(registered.Open(t.Context()))
 		destroy := opened.Destroy
 		if everything {
-			destroy = opened.Nuke
+			destroy = opened.Purge
 		}
 		must(destroy())
 		if open.Ready() || listed() != "1 other" {
@@ -684,13 +684,13 @@ func TestATreeIsDestroyedAndOneIsMadeOverAnother(t *testing.T) {
 	}
 	unregistered := open
 	unregistered.Writable = true
-	must(mustGet[*engine.Orbital](t)(unregistered.Open(t.Context())).Nuke())
+	must(mustGet[*engine.Orbital](t)(unregistered.Open(t.Context())).Purge())
 
 	// one that was opened to read is not destroyed
 	mustGet[*engine.Orbital](t)(open.Init(linuxTree(t))).Close()
 	reader := mustGet[*engine.Orbital](t)(open.Open(t.Context()))
 	defer reader.Close()
-	if err := reader.Nuke(); codeOf(err) != "read-only" {
+	if err := reader.Purge(); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)
 	}
 	if err := reader.Destroy(); codeOf(err) != "read-only" {
@@ -725,7 +725,7 @@ func TestATreeThatMayNotBeDestroyedIsNotForgotten(t *testing.T) {
 			reader := mustGet[*engine.Orbital](t)(open(which).Open(t.Context()))
 			destroy := reader.Destroy
 			if everything {
-				destroy = reader.Nuke
+				destroy = reader.Purge
 			}
 			if err := destroy(); codeOf(err) != "read-only" {
 				t.Errorf("%v", err)

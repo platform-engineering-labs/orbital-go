@@ -3,6 +3,13 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.8.0 - 2026-12-28
+
+Changed:
+
+- **`Nuke` is now `Purge`**: `Orbital.Purge`, `Tree.Purge` and `Tree.MayPurge`, as in orbital
+  v0.7.0, where the flag of `ops tree destroy` is `--purge`.
+
 ## v0.7.1 - 2026-12-26
 
 Changed:

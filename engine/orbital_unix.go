@@ -1039,10 +1039,10 @@ func (o *Orbital) destroyed(may func() error, destroy func() error) (failed erro
 // [orbital.CodeInvalidRequest], with nothing deleted. It is closed.
 func (o *Orbital) Destroy() error { return o.destroyed(o.tree.MayDestroy, o.tree.Destroy) }
 
-// Nuke destroys the tree and everything in its directory: see
-// [tree.Tree.Nuke]. It is forgotten in the registry as [Orbital.Destroy]
+// Purge destroys the tree and everything in its directory: see
+// [tree.Tree.Purge]. It is forgotten in the registry as [Orbital.Destroy]
 // forgets it. It is closed.
-func (o *Orbital) Nuke() error { return o.destroyed(o.tree.MayNuke, o.tree.Nuke) }
+func (o *Orbital) Purge() error { return o.destroyed(o.tree.MayPurge, o.tree.Purge) }
 
 // Fetch fetches the package each of requests asks for into dir, for
 // platform, or with nil for what the tree is for: see [FetchPackages]. A name
