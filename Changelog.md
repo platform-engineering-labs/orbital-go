@@ -3,7 +3,7 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
-## v0.10.0 - unreleased
+## v0.10.0 - 2026-12-28
 
 Added:
 
