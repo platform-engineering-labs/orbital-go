@@ -806,7 +806,7 @@ func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, erro
 }
 
 func (r *Repository) busy(platform orbital.Platform) error {
-	return errorf(orbital.CodeBusy, "%s for %s was modified concurrently on every attempt: try again", r, platform)
+	return errorf(orbital.CodeBusy, "%s for %s was modified concurrently on every attempt", r, platform)
 }
 
 func (r *Repository) deleteArchives(platform orbital.Platform, removed []orbital.ID) error {

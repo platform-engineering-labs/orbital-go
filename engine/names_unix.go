@@ -33,7 +33,7 @@ func settle(request orbital.Reference, found []orbital.PackageName, chooser Choo
 		for index, name := range found {
 			names[index] = name.String()
 		}
-		return errorf(orbital.CodeAmbiguous, "%s is ambiguous, it matches %s: specify it as publisher/name",
+		return errorf(orbital.CodeAmbiguous, "%s is ambiguous, it matches %s",
 			request, strings.Join(names, ", "))
 	}
 	switch {

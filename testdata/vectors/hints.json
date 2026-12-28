@@ -1,0 +1,12 @@
+{
+  "description": "What is to be done about an error, by its code: every code that has a hint, and its hint. A code that is not here has none. The message of an error says what went wrong and not this.",
+  "hints": {
+    "ambiguous": "specify it as publisher/name",
+    "busy": "try again",
+    "frozen": "thaw it before changing it",
+    "no-tree": "create a tree with `tree init`, register one with `tree add`, or choose one with `tree switch`",
+    "no-trust": "refresh once with security `default` to fetch it",
+    "trust-lookup": "to use the copy the tree has, set its security to `offline`",
+    "unfinished-transaction": "retry it to finish it, or abandon it to close it as it is"
+  }
+}

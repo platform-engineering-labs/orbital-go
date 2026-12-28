@@ -253,6 +253,38 @@ func (e *Error) Is(target error) bool {
 	return false
 }
 
+// Hint returns what to do about the error, where there is something to do,
+// and "" where there is not. It is said apart from what went wrong, which is
+// what the message says, so that a program can show it its own way or not at
+// all. It is a clause with no capital and no full stop, as a message is.
+//
+// It is of the kind of error and not of the one that was raised: see
+// [HintOf].
+func (e *Error) Hint() string { return HintOf(e.Code) }
+
+// HintOf returns the hint of a code, or "" for a code that has none. Each
+// code that has one has the same one wherever the error came from, and the
+// same as in the Rust library: both are held to testdata/vectors/hints.json.
+func HintOf(code Code) string {
+	switch code {
+	case CodeAmbiguous:
+		return "specify it as publisher/name"
+	case CodeBusy:
+		return "try again"
+	case CodeFrozen:
+		return "thaw it before changing it"
+	case CodeNoTree:
+		return "create a tree with `tree init`, register one with `tree add`, or choose one with `tree switch`"
+	case CodeNoTrust:
+		return "refresh once with security `default` to fetch it"
+	case CodeTrustLookup:
+		return "to use the copy the tree has, set its security to `offline`"
+	case CodeUnfinishedTransaction:
+		return "retry it to finish it, or abandon it to close it as it is"
+	}
+	return ""
+}
+
 // ErrorCode returns the code as a string. It is the method shared tooling
 // reads a code through, whatever module the error comes from.
 func (e *Error) ErrorCode() string { return string(e.Code) }

@@ -310,7 +310,10 @@ func TestARepositoryThatCannotBeRefreshedDoesNotStopTheOthers(t *testing.T) {
 		"b.example/main: trust-lookup",
 		"c.example/main: no-such-repository")
 	expectLines(t, "lookups", o.lookups, "a.example", "b.example", "c.example")
-	if !strings.Contains(refreshed[1].Err.Error(), "`offline`") {
+	// what to do about it is said apart from what went wrong
+	var failed *orbital.Error
+	if !errors.As(refreshed[1].Err, &failed) || strings.Contains(failed.Error(), "offline") ||
+		!strings.Contains(failed.Hint(), "`offline`") {
 		t.Errorf("%v", refreshed[1].Err)
 	}
 	expectLines(t, "linux", keptIn(t, opened, "a.example", "linux-arm64"), "lib@1.0.0")

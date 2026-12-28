@@ -40,7 +40,7 @@ func trustToRead(t *tree.Tree, remote tree.Remote, publisher opki.Domain, now ti
 		return held, nil
 	case offline:
 		return nil, errorf(orbital.CodeNoTrust,
-			"no cached trust data for %s, and the tree's security is `offline`: refresh once with security `default` to fetch it", publisher)
+			"no cached trust data for %s, and the tree's security is `offline`", publisher)
 	}
 	trust, err := tree.LookedUp(remote, publisher, held)
 	if err == nil {

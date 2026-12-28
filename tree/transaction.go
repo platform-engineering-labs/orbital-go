@@ -118,7 +118,7 @@ func (s *State) settled() error {
 		return err
 	}
 	return errorf(orbital.CodeUnfinishedTransaction,
-		"transaction %[1]s is unfinished: resume it with `transaction retry %[1]s` or close it with `transaction abandon %[1]s`", *open)
+		"transaction %[1]s is unfinished", *open)
 }
 
 // Begin begins a transaction: it records what was asked for and every

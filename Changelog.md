@@ -3,6 +3,17 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.9.0 - 2026-12-28
+
+Changed:
+
+- **What to do about an error is apart from its message.** `(*Error).Hint` says it, and
+  `HintOf` says it of a code: "" where there is nothing. The message says what went wrong
+  and no longer what to do: `a.example/app is frozen`, where it said
+  `… is frozen: thaw it before changing it`. The codes that have a hint are `frozen`, `busy`,
+  `unfinished-transaction`, `no-trust`, `trust-lookup`, `ambiguous` and `no-tree`, and each
+  has the hint the Rust library has: both are held to `testdata/vectors/hints.json`.
+
 ## v0.8.0 - 2026-12-28
 
 Added:

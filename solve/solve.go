@@ -837,7 +837,7 @@ func removals(held map[orbital.PackageName]*Installed, heldNames []orbital.Packa
 				return nil, errorf(orbital.CodeNotInstalled, "%s is not installed", job.Name)
 			}
 			if pkg.Frozen {
-				return nil, errorf(orbital.CodeFrozen, "%s is frozen: thaw it before changing it", job.Name)
+				return nil, errorf(orbital.CodeFrozen, "%s is frozen", job.Name)
 			}
 			if _, already := removed[job.Name]; !already {
 				removed[job.Name] = place
@@ -874,7 +874,7 @@ func removals(held map[orbital.PackageName]*Installed, heldNames []orbital.Packa
 				}
 				name := heldNames[taken]
 				if held[name].Frozen {
-					return nil, errorf(orbital.CodeFrozen, "%s is frozen: thaw it before changing it", name)
+					return nil, errorf(orbital.CodeFrozen, "%s is frozen", name)
 				}
 				removed[name] = place
 			}

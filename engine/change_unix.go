@@ -497,7 +497,7 @@ func ProposeExactly(t *tree.Tree, requirements []orbital.Requirement) (*Proposal
 			if err != nil {
 				return nil, err
 			}
-			return nil, errorf(orbital.CodeFrozen, "%s is frozen: thaw it before changing it", id)
+			return nil, errorf(orbital.CodeFrozen, "%s is frozen", id)
 		}
 	}
 	var going []orbital.PackageName
@@ -751,7 +751,7 @@ func Apply(t *tree.Tree, remote tree.Remote, proposal *Proposal, now time.Time) 
 	}
 	if open != nil {
 		return nil, errorf(orbital.CodeUnfinishedTransaction,
-			"transaction %[1]s is unfinished: resume it with `transaction retry %[1]s` or close it with `transaction abandon %[1]s`", *open)
+			"transaction %[1]s is unfinished", *open)
 	}
 	if !proposal.IsEmpty() {
 		id, marked, err := transact(t, remote, proposal, now)

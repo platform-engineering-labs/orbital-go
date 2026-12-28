@@ -264,7 +264,7 @@ func OpenOrAdoptRegistry(dir, executable string) (*Registry, error) {
 	}
 	if !found {
 		return nil, errorf(orbital.CodeNoTree,
-			"no tree: no trees are registered: create one with `tree init` or register one with `tree add`")
+			"no tree: no trees are registered")
 	}
 	registry, err := OpenOrCreateRegistry(dir)
 	if err != nil {
@@ -561,7 +561,7 @@ func (r *Registry) Resolve(named string) (Registered, error) {
 			return Registered{}, err
 		}
 		if current == nil {
-			return Registered{}, errorf(orbital.CodeNoTree, "no tree: no current tree is set: choose one with `tree switch`")
+			return Registered{}, errorf(orbital.CodeNoTree, "no tree: no current tree is set")
 		}
 		tree = *current
 	// what has a / in it is a path, and anything else a name

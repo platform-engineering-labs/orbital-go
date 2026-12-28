@@ -218,7 +218,7 @@ func (o Open) Root() (string, error) {
 				return "", err
 			}
 		}
-		return "", errorf(orbital.CodeNoTree, "no tree: this program is not installed in a tree and no current tree is set: specify one")
+		return "", errorf(orbital.CodeNoTree, "no tree: this program is not installed in a tree and no current tree is set")
 	}
 	return o.Which.path, nil
 }
@@ -474,7 +474,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		}
 		if open != nil {
 			return errorf(orbital.CodeUnfinishedTransaction,
-				"transaction %[1]s is unfinished: resume it with `transaction retry %[1]s` or close it with `transaction abandon %[1]s`", *open)
+				"transaction %[1]s is unfinished", *open)
 		}
 		config, err := file.Config(held.Platform)
 		if err != nil {

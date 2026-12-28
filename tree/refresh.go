@@ -159,7 +159,7 @@ func LookedUp(remote Remote, publisher opki.Domain, held *opki.DomainTrust) (*op
 
 func lookupFailed(publisher opki.Domain, why string) error {
 	return errorf(orbital.CodeTrustLookup,
-		"failed to look up trust data for %s: %s. To use the copy the tree has, set its security to `offline`", publisher, why)
+		"failed to look up trust data for %s: %s", publisher, why)
 }
 
 // Cover returns a trust that has the certificates of more of signers than
@@ -263,7 +263,7 @@ func (t *Tree) trustOf(state *State, remote Remote, publisher opki.Domain, now t
 	if t.Security() == SecurityOffline {
 		if held == nil {
 			return nil, errorf(orbital.CodeNoTrust,
-				"no cached trust data for %s, and the tree's security is `offline`: refresh once with security `default` to fetch it", publisher)
+				"no cached trust data for %s, and the tree's security is `offline`", publisher)
 		}
 		return held, nil
 	}
