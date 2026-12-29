@@ -5,25 +5,25 @@
       "os=linux",
       "arch=arm64",
       "security=default",
-      "reversible=5"
+      "history=5"
     ],
     "expect": {
       "result": "ok",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=linux",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
   {
     "name": "in-any-order",
     "settings": [
-      "reversible=5",
+      "history=5",
       "security=default",
       "arch=arm64",
       "os=linux"
@@ -32,12 +32,12 @@
       "result": "ok",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=linux",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
@@ -51,12 +51,12 @@
       "result": "ok",
       "platform": "linux-x8664",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=linux",
         "arch:String=x8664",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
@@ -70,12 +70,12 @@
       "result": "ok",
       "platform": "darwin-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=darwin",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
@@ -85,18 +85,18 @@
       "os=linux",
       "arch=arm64",
       "security=offline",
-      "reversible=0"
+      "history=0"
     ],
     "expect": {
       "result": "ok",
       "platform": "linux-arm64",
       "security": "offline",
-      "reversible": 0,
+      "history": 0,
       "written": [
         "os:String=linux",
         "arch:String=arm64",
         "security:String=offline",
-        "reversible:Int=0"
+        "history:Int=0"
       ]
     }
   },
@@ -105,18 +105,18 @@
     "settings": [
       "os=linux",
       "arch=arm64",
-      "reversible=65535"
+      "history=65535"
     ],
     "expect": {
       "result": "ok",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 65535,
+      "history": 65535,
       "written": [
         "os:String=linux",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=65535"
+        "history:Int=65535"
       ]
     }
   },
@@ -130,12 +130,12 @@
       "result": "ok",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=linux",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
@@ -147,12 +147,12 @@
       "result": "ok",
       "platform": "darwin-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=darwin",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
@@ -160,19 +160,19 @@
     "name": "no-platform-with-the-rest-said",
     "settings": [
       "security=offline",
-      "reversible=2"
+      "history=2"
     ],
     "machine": "linux-x8664",
     "expect": {
       "result": "ok",
       "platform": "linux-x8664",
       "security": "offline",
-      "reversible": 2,
+      "history": 2,
       "written": [
         "os:String=linux",
         "arch:String=x8664",
         "security:String=offline",
-        "reversible:Int=2"
+        "history:Int=2"
       ]
     }
   },
@@ -187,12 +187,12 @@
       "result": "ok",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "written": [
         "os:String=linux",
         "arch:String=arm64",
         "security:String=default",
-        "reversible:Int=5"
+        "history:Int=5"
       ]
     }
   },
@@ -300,7 +300,7 @@
     "settings": [
       "os=linux",
       "arch=arm64",
-      "reversible=-1"
+      "history=-1"
     ],
     "expect": {
       "result": "invalid-tree"
@@ -311,7 +311,7 @@
     "settings": [
       "os=linux",
       "arch=arm64",
-      "reversible=65536"
+      "history=65536"
     ],
     "expect": {
       "result": "invalid-tree"
@@ -322,7 +322,7 @@
     "settings": [
       "os=linux",
       "arch=arm64",
-      "reversible=five"
+      "history=five"
     ],
     "expect": {
       "result": "invalid-tree"
@@ -333,7 +333,7 @@
     "settings": [
       "os=linux",
       "arch=arm64",
-      "reversible=+5"
+      "history=+5"
     ],
     "expect": {
       "result": "invalid-tree"
@@ -344,7 +344,7 @@
     "settings": [
       "os=linux",
       "arch=arm64",
-      "reversible="
+      "history="
     ],
     "expect": {
       "result": "invalid-tree"

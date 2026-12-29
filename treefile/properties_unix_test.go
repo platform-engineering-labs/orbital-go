@@ -31,7 +31,7 @@ class Props {
   tool: Boolean = false
 
   /// How many transactions can be reversed.
-  reversible: UInt16 = 5
+  history: UInt16 = 5
 
   /// The version of the app. Left out, the newest.
   @Flag { name = "app-version" }
@@ -44,7 +44,7 @@ class Props {
 
 os = "linux"
 arch = "arm64"
-reversible = properties.reversible
+history = properties.history
 
 repositories {
   new {
@@ -122,7 +122,7 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	want := []string{
 		"app-version/appVersion/String/-/false",
 		"channel/channel/String/stable/false",
-		"reversible/reversible/Int/5/false",
+		"history/history/Int/5/false",
 		"token/token/String/-/true",
 		"tool/tool/Boolean/false/false",
 	}
@@ -145,44 +145,57 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 		t.Errorf("%v %v", none, err)
 	}
 
+	// and so does one that does not amend the schema at all, which is a
+	// Treefile still
+	bare := filepath.Join(t.TempDir(), "Treefile")
+	if err := os.WriteFile(bare, []byte("os = \"linux\"\narch = \"arm64\"\npackages = new Listing { \"a.example/app\" }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if none, err := treefile.Properties(ctx, bare); err != nil || len(none) != 0 {
+		t.Errorf("%v %v", none, err)
+	}
+	if said, keep, err := engine.ResolveTreefile(loader, bare, nil, nil); err != nil || len(said.Packages) != 1 || len(keep) != 0 {
+		t.Errorf("%v %v %v", said, keep, err)
+	}
+
 	// with nothing given it is its defaults, and the tree keeps nothing
 	opened, file := applied(path, false, nil)
-	if packages(file) != "a.example/app" || file.Reversible != 5 || kept(opened) != "" {
-		t.Errorf("defaults: %s, %d, kept %q", packages(file), file.Reversible, kept(opened))
+	if packages(file) != "a.example/app" || file.History != 5 || kept(opened) != "" {
+		t.Errorf("defaults: %s, %d, kept %q", packages(file), file.History, kept(opened))
 	}
 	opened.Close()
 
 	// what is given is what it says, and is kept: but for what is sensitive,
 	// which is used and not kept
 	opened, file = applied(path, false, map[string]string{
-		"channel": "beta", "tool": "true", "reversible": "9", "app-version": "1.0.0", "token": "s3cr3t",
+		"channel": "beta", "tool": "true", "history": "9", "app-version": "1.0.0", "token": "s3cr3t",
 	})
-	if packages(file) != "a.example/app@1.0.0 a.example/tool" || file.Reversible != 9 {
-		t.Errorf("given: %s, %d", packages(file), file.Reversible)
+	if packages(file) != "a.example/app@1.0.0 a.example/tool" || file.History != 9 {
+		t.Errorf("given: %s, %d", packages(file), file.History)
 	}
 	if file.Repositories[0].FetchCredential != "token" {
 		t.Errorf("the credential is %q", file.Repositories[0].FetchCredential)
 	}
-	if got := kept(opened); got != "app-version:String=1.0.0 channel:String=beta reversible:Int=9 tool:Boolean=true" {
+	if got := kept(opened); got != "app-version:String=1.0.0 channel:String=beta history:Int=9 tool:Boolean=true" {
 		t.Errorf("kept %q", got)
 	}
-	if opened.Tree().Config().Reversible != 9 {
-		t.Errorf("the tree reverses %d", opened.Tree().Config().Reversible)
+	if opened.Tree().Config().History != 9 {
+		t.Errorf("the tree reverses %d", opened.Tree().Config().History)
 	}
 	opened.Close()
 
 	// given nothing the next time, it is what the tree kept: and one that is
 	// given takes the place of the one that was kept
 	opened, file = applied(path, false, map[string]string{"tool": "false"})
-	if packages(file) != "a.example/app@1.0.0" || file.Reversible != 9 || file.Repositories[0].FetchCredential != "" {
-		t.Errorf("kept: %s, %d, %q", packages(file), file.Reversible, file.Repositories[0].FetchCredential)
+	if packages(file) != "a.example/app@1.0.0" || file.History != 9 || file.Repositories[0].FetchCredential != "" {
+		t.Errorf("kept: %s, %d, %q", packages(file), file.History, file.Repositories[0].FetchCredential)
 	}
-	if got := kept(opened); got != "app-version:String=1.0.0 channel:String=beta reversible:Int=9 tool:Boolean=false" {
+	if got := kept(opened); got != "app-version:String=1.0.0 channel:String=beta history:Int=9 tool:Boolean=false" {
 		t.Errorf("kept %q", got)
 	}
 	// to see what applying would do keeps nothing
-	seen, err := opened.TreefileAt(loader, path, map[string]string{"reversible": "2"}, false)
-	if err != nil || seen.Reversible != 2 || !strings.Contains(kept(opened), "reversible:Int=9") {
+	seen, err := opened.TreefileAt(loader, path, map[string]string{"history": "2"}, false)
+	if err != nil || seen.History != 2 || !strings.Contains(kept(opened), "history:Int=9") {
 		t.Errorf("%v %v %q", seen, err, kept(opened))
 	}
 	opened.Close()
@@ -206,10 +219,10 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	// a value that will not do is refused by the Treefile's own types
 	for _, bad := range [][3]string{
 		{"channel", "nightly", "pkl"},
-		{"reversible", "70000", "pkl"},
+		{"history", "70000", "pkl"},
 		{"app-version", "latest", "pkl"},
 		// nothing that is given is evaluated
-		{"reversible", "1 + 1", "invalid-treefile"},
+		{"history", "1 + 1", "invalid-treefile"},
 		{"tool", `read("env:HOME") != null`, "invalid-treefile"},
 		{"tool", "maybe", "invalid-treefile"},
 		{"chanel", "beta", "invalid-treefile"},

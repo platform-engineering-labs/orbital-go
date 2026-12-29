@@ -73,13 +73,17 @@ func (o Open) WithTreefileAt(ctx context.Context, loader TreefileLoader, path st
 			return nil, nil, err
 		}
 	}
-	file, keep, err := ResolveTreefile(loader, source, kept, given)
+	file, keep, notGiven, err := resolveTreefile(loader, source, kept, given)
 	if err != nil {
 		return nil, nil, err
 	}
 	opened, err := o.WithTreefile(ctx, file)
 	if err != nil {
 		return nil, nil, err
+	}
+	// said, since nothing else would show it
+	for _, name := range notGiven {
+		opened.tree.Logger().Warn(notRemembered, "property", name)
 	}
 	if err := opened.KeepProperties(keep); err != nil {
 		opened.Close()
@@ -215,7 +219,7 @@ func (o *Orbital) Settings() ([]tree.NamedSetting, error) {
 // noSuchSetting is a name that the tree's configuration does not have.
 func noSuchSetting(name string) error {
 	return errorf(orbital.CodeInvalidTree,
-		"invalid tree: the tree's configuration has no setting `%s`: it has os, arch, security and reversible", name)
+		"invalid tree: the tree's configuration has no setting `%s`: it has os, arch, security and history", name)
 }
 
 // Set tells the tree setting in namespace, in place of what it had there of
@@ -224,7 +228,7 @@ func noSuchSetting(name string) error {
 // none.
 //
 // The namespace [tree.TreeNamespace] is what the tree itself is, and is held
-// to what a tree may be: security is default or offline, and reversible a
+// to what a tree may be: security is default or offline, and history a
 // number from 0 to 65535, or it is [orbital.CodeInvalidTree]. os and arch
 // are what a tree is for, and are not changed: either is
 // [orbital.CodeInvalidPlatform] unless it is what the tree is already. Any
@@ -243,8 +247,8 @@ func (o *Orbital) Set(namespace string, setting tree.Setting) error {
 	switch setting.Name {
 	case "security":
 		config.Security, err = tree.SecurityOf(setting.Value)
-	case "reversible":
-		config.Reversible, err = tree.ReversibleOf(setting.Value)
+	case "history":
+		config.History, err = tree.HistoryOf(setting.Value)
 	case "os", "arch":
 		held := config.Platform.OS.String()
 		if setting.Name == "arch" {
@@ -286,8 +290,8 @@ func (o *Orbital) Unset(namespace, name string) (bool, error) {
 		switch name {
 		case "security":
 			config.Security = fresh.Security
-		case "reversible":
-			config.Reversible = fresh.Reversible
+		case "history":
+			config.History = fresh.History
 		case "os", "arch":
 			return false, errorf(orbital.CodeInvalidPlatform,
 				"invalid platform %q: the platform a tree was created for cannot be unset", was.Platform)
@@ -347,6 +351,9 @@ func (o *Orbital) TreefileAt(loader TreefileLoader, path string, given map[strin
 			return nil, err
 		}
 	}
-	file, _, err := ResolveTreefile(loader, path, kept, given)
+	file, _, notGiven, err := resolveTreefile(loader, path, kept, given)
+	for _, name := range notGiven {
+		o.tree.Logger().Warn(notRemembered, "property", name)
+	}
 	return file, err
 }

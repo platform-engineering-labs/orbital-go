@@ -62,7 +62,7 @@ for _, change := range applied.Changes() {
 opened, err = engine.Open{Which: engine.At("/opt/pel"), Channels: channels}.Open(ctx)
 
 // what a tree is, and what it was told: kept in its database, by namespace
-err = opened.Set(tree.TreeNamespace, tree.Setting{Name: "reversible", Kind: "Int", Value: "10"})
+err = opened.Set(tree.TreeNamespace, tree.Setting{Name: "history", Kind: "Int", Value: "10"})
 settings, err := opened.Settings()
 
 // a repository of the trust list, by its one name

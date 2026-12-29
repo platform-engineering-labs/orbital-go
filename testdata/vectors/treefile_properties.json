@@ -23,7 +23,7 @@
     "path": "file:///srv/Treefile",
     "expect": {
       "result": "ok",
-      "text": "import \"pkl:reflect\"\nimport \"file:///srv/Treefile\" as t\n\nproperties = if (t.properties == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
+      "text": "import \"pkl:reflect\"\nimport \"file:///srv/Treefile\" as t\n\nproperties = if (t.toMap().getOrNull(\"properties\") == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
     }
   },
   {
@@ -47,8 +47,8 @@
         "kind": "Boolean"
       },
       {
-        "name": "reversible",
-        "member": "reversible",
+        "name": "history",
+        "member": "history",
         "kind": "Int"
       },
       {
@@ -60,13 +60,13 @@
     "values": {
       "channel": "beta",
       "formae-version": "0.86.2",
+      "history": "9",
       "plugins": "false",
-      "ratio": "0.5",
-      "reversible": "9"
+      "ratio": "0.5"
     },
     "expect": {
       "result": "ok",
-      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  channel = \"beta\"\n  formaeVersion = \"0.86.2\"\n  plugins = false\n  ratio = 0.5\n  reversible = 9\n}\n"
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  channel = \"beta\"\n  formaeVersion = \"0.86.2\"\n  history = 9\n  plugins = false\n  ratio = 0.5\n}\n"
     }
   },
   {

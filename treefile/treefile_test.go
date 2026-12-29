@@ -20,7 +20,7 @@ type treefileOutcome struct {
 	Said         *string  `json:"said"`
 	Platform     *string  `json:"platform"`
 	Security     *string  `json:"security"`
-	Reversible   *uint16  `json:"reversible"`
+	History      *uint16  `json:"history"`
 	Repositories []string `json:"repositories"`
 	Packages     []string `json:"packages"`
 }
@@ -29,7 +29,7 @@ func (o treefileOutcome) String() string {
 	if o.Said == nil {
 		return o.Result
 	}
-	return fmt.Sprintf("%s %s %s %s %d %q %q", o.Result, *o.Said, *o.Platform, *o.Security, *o.Reversible, o.Repositories, o.Packages)
+	return fmt.Sprintf("%s %s %s %s %d %q %q", o.Result, *o.Said, *o.Platform, *o.Security, *o.History, o.Repositories, o.Packages)
 }
 
 type treefileCase struct {
@@ -87,7 +87,7 @@ func readTreefile(t *testing.T, c treefileCase) (treefileOutcome, error) {
 	said := part(string(file.OS)) + "-" + part(string(file.Arch))
 	platform, security := config.Platform.String(), string(config.Security)
 	got := treefileOutcome{
-		Result: "ok", Said: &said, Platform: &platform, Security: &security, Reversible: &config.Reversible,
+		Result: "ok", Said: &said, Platform: &platform, Security: &security, History: &config.History,
 		Repositories: []string{}, Packages: []string{},
 	}
 	for _, entry := range file.Repositories {

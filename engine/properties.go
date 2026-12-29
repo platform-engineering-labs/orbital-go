@@ -201,9 +201,11 @@ func ModuleURI(path string) string {
 // properties are. It evaluates to properties, a mapping from each property's
 // name to what is said of it, which [PropertiesOf] reads.
 func AskingModule(uri string) string {
-	// the class is found by its name, which is why it has one
+	// The class is found by its name, which is why it has one. A Treefile
+	// that does not amend the schema has no properties at all, and takes
+	// none.
 	return "import \"pkl:reflect\"\nimport " + quotedPkl(uri) +
-		" as t\n\nproperties = if (t.properties == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
+		" as t\n\nproperties = if (t.toMap().getOrNull(\"properties\") == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
 }
 
 // AmendingModule returns the module that is the Treefile at uri with values
@@ -289,9 +291,17 @@ type TreefileLoader interface {
 //   - The value of a property that is sensitive is not kept: it is given
 //     each time, or is its default.
 func ResolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, given map[string]string) (*Treefile, []tree.Setting, error) {
+	file, keep, _, err := resolveTreefile(loader, path, kept, given)
+	return file, keep, err
+}
+
+// resolveTreefile is [ResolveTreefile], and gives too the names of the
+// properties that are sensitive and were not given: each is its default,
+// whatever it was the last time, since a sensitive value is not kept.
+func resolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, given map[string]string) (*Treefile, []tree.Setting, []string, error) {
 	properties, err := loader.Properties(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	values := maps.Clone(given)
 	if values == nil {
@@ -305,9 +315,15 @@ func ResolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, gi
 			values[property.Name] = kept[at].Value
 		}
 	}
+	var notGiven []string
+	for _, property := range properties {
+		if _, said := values[property.Name]; property.Sensitive && !said {
+			notGiven = append(notGiven, property.Name)
+		}
+	}
 	file, err := loader.LoadWith(path, values)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	keep := []tree.Setting{}
 	for _, property := range properties {
@@ -315,5 +331,8 @@ func ResolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, gi
 			keep = append(keep, tree.Setting{Name: property.Name, Kind: string(property.Kind), Value: value})
 		}
 	}
-	return file, keep, nil
+	return file, keep, notGiven, nil
 }
+
+// notRemembered is what is said of a sensitive property that was not given.
+const notRemembered = "the Treefile's property is sensitive, and is not remembered by the tree: it was not given, so its default is used"

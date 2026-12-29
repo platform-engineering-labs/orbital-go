@@ -28,11 +28,14 @@ Added:
 Changed:
 
 - **A tree's configuration is in its database, and `tree.pkl` is gone.** What a tree is (its
-  platform, security and reversible) is the namespace `tree` of `config`, so **a tree is
+  platform, security and history) is the namespace `tree` of `config`, so **a tree is
   opened with no Pkl and with nothing given**: `tree.Open(root, access)` and `engine.Open`
   need no configuration and no loader. `Orbital.Set` and `Orbital.Unset` change it under its
   rules, and the platform is not changed. A directory is a tree by having a tree's database
   at `.ops/state.db`.
+- **`reversible` is `history`**: `tree.Config.History`, `engine.Treefile.History`, and
+  `history` in a Treefile and in a tree's settings. It is how many of the last transactions
+  keep what they removed in the cache, and never was whether one could be reversed.
 - Removed with it: `engine.Open.Config` and `LoadConfig`, `tree.ConfigLoader`,
   `tree.OpenGiven`, `tree.InitGiven`, `tree.ConfigOf`, `tree.Config.PKL`, `tree.TreeFile`,
   `treefile.Config` and `treefile.LoadConfig`. `tree.ConfigOfSettings` and

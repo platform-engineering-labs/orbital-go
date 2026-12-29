@@ -137,7 +137,7 @@ func (t *Tree) kept() (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	last := len(transactions) - int(t.config.Reversible)
+	last := len(transactions) - int(t.config.History)
 	for index, listed := range transactions {
 		open := listed.Status == StatusOpen
 		if !open && index < last {
@@ -176,7 +176,7 @@ func (t *Tree) kept() (map[string]bool, error) {
 //     platforms the tree takes packages of;
 //   - the archives of the packages that are installed;
 //   - the archives of the packages that the last transactions removed, as
-//     many transactions as the tree's Reversible says, so that they can be
+//     many transactions as the tree's History says, so that they can be
 //     reversed;
 //   - the archives of every package of a transaction that is open.
 //

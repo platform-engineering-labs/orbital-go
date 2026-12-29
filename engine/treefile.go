@@ -31,9 +31,9 @@ type Treefile struct {
 	OS orbital.OS
 	// Arch is the architecture the tree's packages are for, or "" where it
 	// is not said.
-	Arch       orbital.Arch
-	Security   tree.Security
-	Reversible uint16
+	Arch     orbital.Arch
+	Security tree.Security
+	History  uint16
 	// Repositories are the tree's repositories: all of them.
 	Repositories []tree.TrustEntry
 	// Packages are the tree's packages, each with its publisher: these and
@@ -178,11 +178,11 @@ func TreefileOf(evaluated any) (*Treefile, error) {
 	default:
 		return nil, invalidTreefile("`security` must be `default` or `offline`, found %q", security)
 	}
-	reversible, err := top.number("reversible", 65535, 5)
+	history, err := top.number("history", 65535, 5)
 	if err != nil {
 		return nil, err
 	}
-	file.Reversible = uint16(reversible)
+	file.History = uint16(history)
 
 	repositories, err := top.list("repositories")
 	if err != nil {
@@ -342,7 +342,7 @@ func (f *Treefile) Config(machine orbital.Platform) (tree.Config, error) {
 	if err != nil {
 		return tree.Config{}, err
 	}
-	config.Security, config.Reversible = f.Security, f.Reversible
+	config.Security, config.History = f.Security, f.History
 	return config, nil
 }
 

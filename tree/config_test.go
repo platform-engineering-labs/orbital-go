@@ -15,18 +15,18 @@ import (
 // The vectors are shared with the Rust implementation, which generates them.
 
 type configOutcome struct {
-	Result     string   `json:"result"`
-	Platform   *string  `json:"platform"`
-	Security   *string  `json:"security"`
-	Reversible *uint16  `json:"reversible"`
-	Written    []string `json:"written"`
+	Result   string   `json:"result"`
+	Platform *string  `json:"platform"`
+	Security *string  `json:"security"`
+	History  *uint16  `json:"history"`
+	Written  []string `json:"written"`
 }
 
 func (o configOutcome) String() string {
 	if o.Platform == nil {
 		return o.Result
 	}
-	return fmt.Sprintf("%s %s %s %d %q", o.Result, *o.Platform, *o.Security, *o.Reversible, o.Written)
+	return fmt.Sprintf("%s %s %s %d %q", o.Result, *o.Platform, *o.Security, *o.History, o.Written)
 }
 
 type configCase struct {
@@ -57,7 +57,7 @@ func TestTreeConfigVectors(t *testing.T) {
 			got := configOutcome{Result: orbital.CodeOf(err)}
 			if err == nil {
 				platform, security := config.Platform.String(), string(config.Security)
-				got = configOutcome{Result: "ok", Platform: &platform, Security: &security, Reversible: &config.Reversible}
+				got = configOutcome{Result: "ok", Platform: &platform, Security: &security, History: &config.History}
 				for _, one := range config.Settings() {
 					got.Written = append(got.Written, one.Name+":"+one.Kind+"="+one.Value)
 				}
@@ -76,10 +76,10 @@ func TestWhatIsWrittenIsReadBack(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, set := range []struct {
-			security   tree.Security
-			reversible uint16
+			security tree.Security
+			history  uint16
 		}{{tree.SecurityDefault, 5}, {tree.SecurityOffline, 0}, {tree.SecurityDefault, 12}} {
-			config.Security, config.Reversible = set.security, set.reversible
+			config.Security, config.History = set.security, set.history
 			if back, err := tree.ConfigOfSettings(config.Settings(), orbital.Platform{}, false); err != nil || back != config {
 				t.Errorf("%+v: %+v %v", config, back, err)
 			}
@@ -99,7 +99,7 @@ func TestWhatIsWrittenIsReadBack(t *testing.T) {
 func TestATreeIsOpenedWithWhatItsDatabaseSays(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	config := linuxConfig(t)
-	config.Reversible = 2
+	config.History = 2
 	made, err := tree.Init(root, config)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestATreeIsOpenedWithWhatItsDatabaseSays(t *testing.T) {
 		}
 		return all
 	}
-	if got := said(); !slices.Equal(got, []string{"arch=arm64", "os=linux", "reversible=2", "security=default"}) {
+	if got := said(); !slices.Equal(got, []string{"arch=arm64", "history=2", "os=linux", "security=default"}) {
 		t.Errorf("the database says %q", got)
 	}
 
@@ -161,7 +161,7 @@ func TestATreeIsOpenedWithWhatItsDatabaseSays(t *testing.T) {
 	}
 	// it is written again whole, and its platform is not changed
 	changed := opened.Config()
-	changed.Reversible = 9
+	changed.History = 9
 	if err := opened.SetConfig(changed); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestATreeIsOpenedWithWhatItsDatabaseSays(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 	opened.Close()
-	if got := said(); !slices.Equal(got, []string{"arch=arm64", "os=linux", "reversible=9", "security=offline"}) {
+	if got := said(); !slices.Equal(got, []string{"arch=arm64", "history=9", "os=linux", "security=offline"}) {
 		t.Errorf("the database says %q", got)
 	}
 
@@ -198,7 +198,7 @@ func TestATreeIsOpenedWithWhatItsDatabaseSays(t *testing.T) {
 			t.Fatal(err)
 		}
 		writer.Close()
-		want := []string{"arch=" + machine.Arch.String(), "os=" + machine.OS.String(), "reversible=5", "security=default"}
+		want := []string{"arch=" + machine.Arch.String(), "history=5", "os=" + machine.OS.String(), "security=default"}
 		if got := said(); !slices.Equal(got, want) {
 			t.Errorf("the database says %q, want %q", got, want)
 		}

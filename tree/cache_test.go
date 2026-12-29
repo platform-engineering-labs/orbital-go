@@ -18,7 +18,7 @@ import (
 
 type cacheCase struct {
 	Name         string   `json:"name"`
-	Reversible   uint16   `json:"reversible"`
+	History      uint16   `json:"history"`
 	Repositories []string `json:"repositories"`
 	Transactions []struct {
 		ID         string   `json:"id"`
@@ -119,7 +119,7 @@ func TestTreeCacheVectors(t *testing.T) {
 		func(c cacheCase) string { return c.Name },
 		func(t *testing.T, c cacheCase) {
 			config := linuxConfig(t)
-			config.Reversible = c.Reversible
+			config.History = c.History
 			opened, err := tree.Init(filepath.Join(t.TempDir(), "tree"), config)
 			if err != nil {
 				t.Fatal(err)

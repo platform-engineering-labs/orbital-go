@@ -8,21 +8,21 @@
       "said": "---",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": []
     }
   },
   {
     "name": "everything-a-treefile-says",
-    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"x8664\"\nsecurity = \"offline\"\nreversible = 2\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    publish = \"s3://bucket/a.example/main\"\n    channels { \"stable\"; \"dev\" }\n    priority = 3\n    prune = 4\n    enabled = false\n    fetchCredential = \"reader\"\n    publishCredential = \"writer\"\n  }\n  new {\n    address = \"file:///srv/b.example/extra\"\n    channels { \"stable\" }\n  }\n}\npackages {\n  \"a.example/app\"\n  \"b.example/tool@1.2.3\"\n  \"a.example/lib@2.0.0_20261221T093000Z\"\n}\n",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"x8664\"\nsecurity = \"offline\"\nhistory = 2\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    publish = \"s3://bucket/a.example/main\"\n    channels { \"stable\"; \"dev\" }\n    priority = 3\n    prune = 4\n    enabled = false\n    fetchCredential = \"reader\"\n    publishCredential = \"writer\"\n  }\n  new {\n    address = \"file:///srv/b.example/extra\"\n    channels { \"stable\" }\n  }\n}\npackages {\n  \"a.example/app\"\n  \"b.example/tool@1.2.3\"\n  \"a.example/lib@2.0.0_20261221T093000Z\"\n}\n",
     "machine": "linux-arm64",
     "expect": {
       "result": "ok",
       "said": "linux-x8664",
       "platform": "linux-x8664",
       "security": "offline",
-      "reversible": 2,
+      "history": 2,
       "repositories": [
         "https://r.example/a.example/main channels=dev,stable priority=3 prune=4 enabled=false publish=s3://bucket/a.example/main fetch-credential=reader publish-credential=writer",
         "file:///srv/b.example/extra channels=stable priority=0 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
@@ -43,7 +43,7 @@
       "said": "---",
       "platform": "darwin-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": []
     }
@@ -57,7 +57,7 @@
       "said": "linux--",
       "platform": "linux-x8664",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": []
     }
@@ -71,7 +71,7 @@
       "said": "--arm64",
       "platform": "darwin-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": []
     }
@@ -85,7 +85,7 @@
       "said": "linux-x8664",
       "platform": "linux-x8664",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": []
     }
@@ -132,7 +132,7 @@
   },
   {
     "name": "more-reversed-than-a-number-holds",
-    "text": "amends \"orbital:/treefile.pkl\"\n\nreversible = 65536\n",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nhistory = 65536\n",
     "machine": "linux-arm64",
     "expect": {
       "result": "pkl"
@@ -155,7 +155,7 @@
       "said": "---",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [
         "https://r.example/a.example/main channels=stable priority=0 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
       ],
@@ -259,7 +259,7 @@
       "said": "---",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": [
         "a.example/app",
@@ -325,14 +325,14 @@
   },
   {
     "name": "a-module-that-does-not-amend-the-schema",
-    "text": "os = \"linux\"\nreversible = 1\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\npackages { \"a.example/app\" }\n",
+    "text": "os = \"linux\"\nhistory = 1\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\npackages { \"a.example/app\" }\n",
     "machine": "linux-arm64",
     "expect": {
       "result": "ok",
       "said": "linux--",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 1,
+      "history": 1,
       "repositories": [
         "https://r.example/a.example/main channels=stable priority=0 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
       ],
@@ -343,14 +343,14 @@
   },
   {
     "name": "a-module-that-says-nothing",
-    "text": "reversible = 5\n",
+    "text": "history = 5\n",
     "machine": "linux-arm64",
     "expect": {
       "result": "ok",
       "said": "---",
       "platform": "linux-arm64",
       "security": "default",
-      "reversible": 5,
+      "history": 5,
       "repositories": [],
       "packages": []
     }
@@ -389,7 +389,7 @@
   },
   {
     "name": "a-module-with-a-count-that-is-not-one",
-    "text": "reversible = 65536\n",
+    "text": "history = 65536\n",
     "machine": "linux-arm64",
     "expect": {
       "result": "invalid-treefile"

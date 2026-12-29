@@ -893,29 +893,29 @@ func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 	set := func(namespace, name, value string) error {
 		return opened.Set(namespace, tree.Setting{Name: name, Kind: "String", Value: value})
 	}
-	if got := said(); got != "tree.arch:String=arm64 tree.os:String=linux tree.reversible:Int=5 tree.security:String=default" {
+	if got := said(); got != "tree.arch:String=arm64 tree.history:Int=5 tree.os:String=linux tree.security:String=default" {
 		t.Fatalf("a new tree says %q", got)
 	}
 	if err := set(tree.TreeNamespace, "security", "offline"); err != nil {
 		t.Fatal(err)
 	}
-	if err := set(tree.TreeNamespace, "reversible", "9"); err != nil {
+	if err := set(tree.TreeNamespace, "history", "9"); err != nil {
 		t.Fatal(err)
 	}
 	if err := set("site", "owner", "ops"); err != nil {
 		t.Fatal(err)
 	}
-	if config := opened.Tree().Config(); config.Security != tree.SecurityOffline || config.Reversible != 9 {
+	if config := opened.Tree().Config(); config.Security != tree.SecurityOffline || config.History != 9 {
 		t.Errorf("the tree is %+v", config)
 	}
-	if got := said(); got != "site.owner:String=ops tree.arch:String=arm64 tree.os:String=linux tree.reversible:Int=9 tree.security:String=offline" {
+	if got := said(); got != "site.owner:String=ops tree.arch:String=arm64 tree.history:Int=9 tree.os:String=linux tree.security:String=offline" {
 		t.Errorf("it says %q", got)
 	}
 	// what a tree is not is refused, and it is as it was
 	for _, bad := range [][3]string{
 		{"security", "none", "invalid-tree"},
-		{"reversible", "many", "invalid-tree"},
-		{"reversible", "70000", "invalid-tree"},
+		{"history", "many", "invalid-tree"},
+		{"history", "70000", "invalid-tree"},
 		{"os", "darwin", "invalid-platform"},
 		{"arch", "x8664", "invalid-platform"},
 		{"name", "main", "invalid-tree"},
@@ -940,7 +940,7 @@ func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 			t.Errorf("unset %d: %v %v", index, changed, err)
 		}
 	}
-	if config := opened.Tree().Config(); config.Security != tree.SecurityDefault || config.Reversible != 9 {
+	if config := opened.Tree().Config(); config.Security != tree.SecurityDefault || config.History != 9 {
 		t.Errorf("the tree is %+v", config)
 	}
 	// and it is what the tree is opened with the next time
@@ -950,7 +950,7 @@ func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	if config := again.Config(); config.Security != tree.SecurityDefault || config.Reversible != 9 || config.Platform.String() != "linux-arm64" {
+	if config := again.Config(); config.Security != tree.SecurityDefault || config.History != 9 || config.Platform.String() != "linux-arm64" {
 		t.Errorf("opened with %+v", config)
 	}
 }
@@ -975,11 +975,11 @@ func (byText) LoadWith(path string, _ map[string]string) (*engine.Treefile, erro
 		}
 		count = strings.TrimSpace(string(beside))
 	}
-	reversible, err := json.Number(count).Int64()
+	history, err := json.Number(count).Int64()
 	if err != nil {
 		return nil, &orbital.Error{Code: orbital.CodePkl, Message: err.Error()}
 	}
-	return engine.TreefileOf(map[string]any{"os": "linux", "arch": "arm64", "reversible": json.Number(strconv.FormatInt(reversible, 10))})
+	return engine.TreefileOf(map[string]any{"os": "linux", "arch": "arm64", "history": json.Number(strconv.FormatInt(history, 10))})
 }
 
 // A tree keeps the Treefile that was applied to it, and it is the one that
@@ -1013,7 +1013,7 @@ func TestATreeKeepsTheTreefileThatWasAppliedToIt(t *testing.T) {
 	// the one that is applied is kept, whole
 	first := write("Treefile", "3\n")
 	opened, file, err := apply(first)
-	if err != nil || file.Reversible != 3 {
+	if err != nil || file.History != 3 {
 		t.Fatalf("%v %v", file, err)
 	}
 	if path, has := opened.KeptTreefile(); !has || path != kept {
@@ -1028,11 +1028,11 @@ func TestATreeKeepsTheTreefileThatWasAppliedToIt(t *testing.T) {
 	// the file it was
 	write("Treefile", "8\n")
 	opened, file, err = apply("")
-	if err != nil || file.Reversible != 3 || opened.Tree().Config().Reversible != 3 {
+	if err != nil || file.History != 3 || opened.Tree().Config().History != 3 {
 		t.Fatalf("%v %v", file, err)
 	}
 	// to see what applying it would do, too
-	if seen, err := opened.TreefileAt(byText{}, "", nil, false); err != nil || seen.Reversible != 3 {
+	if seen, err := opened.TreefileAt(byText{}, "", nil, false); err != nil || seen.History != 3 {
 		t.Errorf("%v %v", seen, err)
 	}
 	// the one the tree keeps, applied again by its path, is kept as it is
@@ -1043,7 +1043,7 @@ func TestATreeKeepsTheTreefileThatWasAppliedToIt(t *testing.T) {
 
 	// another that is applied takes its place
 	opened, file, err = apply(first)
-	if err != nil || file.Reversible != 8 {
+	if err != nil || file.History != 8 {
 		t.Fatalf("%v %v", file, err)
 	}
 	opened.Close()
@@ -1057,7 +1057,7 @@ func TestATreeKeepsTheTreefileThatWasAppliedToIt(t *testing.T) {
 	write("count", "6\n")
 	importing := write("Importing", "beside\n")
 	opened, file, err = apply(importing)
-	if err != nil || file.Reversible != 6 {
+	if err != nil || file.History != 6 {
 		t.Fatalf("%v %v", file, err)
 	}
 	if _, has := opened.KeptTreefile(); has {

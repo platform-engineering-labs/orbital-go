@@ -45,10 +45,10 @@ func treefileOf(t *testing.T, more map[string]any, packages ...string) *engine.T
 	return treefileFrom(t, said)
 }
 
-// withReversible is what a Treefile says of how many transactions can be
+// withHistory is what a Treefile says of how many transactions can be
 // reversed.
-func withReversible(count int) map[string]any {
-	return map[string]any{"reversible": json.Number(strconv.Itoa(count))}
+func withHistory(count int) map[string]any {
+	return map[string]any{"history": json.Number(strconv.Itoa(count))}
 }
 
 // treefileFrom is the Treefile that a file which says said evaluates to:
@@ -96,10 +96,10 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	// another file: what it lists that is missing comes, what it does not
 	// list and nothing needs goes, and what stays is asked for as the file
 	// has it
-	file = treefileOf(t, withReversible(2), "tool", "lib")
+	file = treefileOf(t, withHistory(2), "tool", "lib")
 	opened := with(file)
-	if reversible := opened.Tree().Config().Reversible; reversible != 2 {
-		t.Errorf("reversible is %d", reversible)
+	if history := opened.Tree().Config().History; history != 2 {
+		t.Errorf("history is %d", history)
 	}
 	proposal := mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
 	expect(t, "proposed", written(proposal.Operations()), "+tool@1.0.0!", "-app@1.0.0")
@@ -119,8 +119,8 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	opened.Close()
 	// the configuration was written, and is what the tree is opened with
 	reader := mustGet[*engine.Orbital](t)(open().Open(t.Context()))
-	if reversible := reader.Tree().Config().Reversible; reversible != 2 {
-		t.Errorf("reversible is %d", reversible)
+	if history := reader.Tree().Config().History; history != 2 {
+		t.Errorf("history is %d", history)
 	}
 	// what a Treefile did is a transaction
 	if all := mustGet[[]tree.TransactionStatus](t)(reader.Transactions()); len(all) != 2 || second == nil {
@@ -128,7 +128,7 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	}
 	reader.Close()
 
-	file = treefileOf(t, withReversible(2), "tool")
+	file = treefileOf(t, withHistory(2), "tool")
 	opened = with(file)
 	lib := refOf(t, "lib")
 	mustGet[[]bool](t)(opened.Freeze(lib))
@@ -139,8 +139,8 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	mustGet[[]bool](t)(opened.Thaw(lib))
 	apply(opened, file)
 	expect(t, "installed", installedOf(t, opened.Tree()), "tool@1.0.0!")
-	apply(opened, treefileOf(t, withReversible(2), "tool", "lib"))
-	file = treefileOf(t, withReversible(2), "tool", "app")
+	apply(opened, treefileOf(t, withHistory(2), "tool", "lib"))
+	file = treefileOf(t, withHistory(2), "tool", "app")
 	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(file))
 	expect(t, "proposed", written(proposal.Operations()), "+app@1.0.0!")
 	mustGet[*engine.Applied](t)(opened.Apply(proposal))
@@ -160,8 +160,8 @@ func TestATreefileMakesATreeAndMakesItBeWhatItSays(t *testing.T) {
 	opened = with(nothing)
 	defer opened.Close()
 	expect(t, "listed", listedIn(t, opened))
-	if reversible := opened.Tree().Config().Reversible; reversible != 5 {
-		t.Errorf("reversible is %d", reversible)
+	if history := opened.Tree().Config().History; history != 5 {
+		t.Errorf("history is %d", history)
 	}
 	proposal = mustGet[*engine.Proposal](t)(opened.ProposeTreefile(nothing))
 	expect(t, "proposed", written(proposal.Operations()), "-tool@1.0.0", "-app@1.0.0", "-lib@1.0.0")

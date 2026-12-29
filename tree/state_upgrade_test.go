@@ -104,7 +104,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	}
 	settings := []tree.Setting{
 		{Name: "channel", Kind: "String", Value: "beta"},
-		{Name: "reversible", Kind: "Int", Value: "9"},
+		{Name: "history", Kind: "Int", Value: "9"},
 	}
 	kept := func(namespace string) []tree.Setting {
 		t.Helper()
@@ -143,7 +143,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 		t.Errorf("%v %v", kept(tree.PropertiesNamespace), kept("other"))
 	}
 	for index, want := range []bool{true, false} {
-		if gone, err := state.Unset(tree.PropertiesNamespace, "reversible"); err != nil || gone != want {
+		if gone, err := state.Unset(tree.PropertiesNamespace, "history"); err != nil || gone != want {
 			t.Errorf("unset %d: %v %v", index, gone, err)
 		}
 	}

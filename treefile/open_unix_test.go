@@ -46,13 +46,13 @@ func TestATreefileThatWasEvaluatedMakesATreeBeWhatItSays(t *testing.T) {
 		}
 		return names
 	}
-	first := treefileSaying(t, "os = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nreversible = 3\n"+
+	first := treefileSaying(t, "os = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nhistory = 3\n"+
 		"repositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n")
 	made, err := open().WithTreefile(t.Context(), first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := made.Tree().Config(); got.Platform.String() != "linux-arm64" || got.Security != tree.SecurityOffline || got.Reversible != 3 {
+	if got := made.Tree().Config(); got.Platform.String() != "linux-arm64" || got.Security != tree.SecurityOffline || got.History != 3 {
 		t.Errorf("made with %+v", got)
 	}
 	if names := listed(made); len(names) != 1 || names[0] != "a.example/main" {
@@ -61,7 +61,7 @@ func TestATreefileThatWasEvaluatedMakesATreeBeWhatItSays(t *testing.T) {
 	made.Close()
 
 	// one that says nothing of the platform, and other things of the rest
-	second := treefileSaying(t, "reversible = 4\n")
+	second := treefileSaying(t, "history = 4\n")
 	opened, err := open().WithTreefile(t.Context(), second)
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestATreefileThatWasEvaluatedMakesATreeBeWhatItSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if got := reader.Tree().Config(); got.Platform.String() != "linux-arm64" || got.Security != tree.SecurityDefault || got.Reversible != 4 {
+	if got := reader.Tree().Config(); got.Platform.String() != "linux-arm64" || got.Security != tree.SecurityDefault || got.History != 4 {
 		t.Errorf("opened with %+v", got)
 	}
 	// a file for another platform is not this tree's

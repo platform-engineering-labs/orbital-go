@@ -42,7 +42,7 @@ security: "default"|"offline" = "default"
 
 /// How many of the last transactions keep what they removed in the cache,
 /// so that they are reversed without fetching.
-reversible: UInt16 = 5
+history: UInt16 = 5
 
 /// A repository the tree takes packages from.
 class Repository {

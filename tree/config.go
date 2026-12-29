@@ -18,9 +18,9 @@ const (
 	SecurityOffline Security = "offline"
 )
 
-// defaultReversible is how many transactions can be reversed unless a tree
+// defaultHistory is how many transactions can be reversed unless a tree
 // says otherwise.
-const defaultReversible = 5
+const defaultHistory = 5
 
 // Config is what a tree is, and nothing about what is in it: what the
 // namespace tree of its config says.
@@ -30,10 +30,10 @@ type Config struct {
 	// tree's, and need not be that of the machine the tree is on.
 	Platform orbital.Platform
 	Security Security
-	// Reversible is how many of the last transactions can be reversed
+	// History is how many of the last transactions can be reversed
 	// without fetching: cleaning the cache keeps the archives of what they
 	// removed.
-	Reversible uint16
+	History uint16
 }
 
 // NewConfig returns the configuration of a new tree for platform, with the
@@ -47,17 +47,17 @@ func NewConfig(platform orbital.Platform) (Config, error) {
 		return Config{}, errorf(orbital.CodeInvalidPlatform,
 			"invalid platform %q: a tree requires a specific operating system and architecture, not `all`", platform)
 	}
-	return Config{Platform: platform, Security: SecurityDefault, Reversible: defaultReversible}, nil
+	return Config{Platform: platform, Security: SecurityDefault, History: defaultHistory}, nil
 }
 
 // Settings returns the configuration as the tree's database has it: os,
-// arch, security and reversible, in that order.
+// arch, security and history, in that order.
 func (c Config) Settings() []Setting {
 	return []Setting{
 		{Name: "os", Kind: "String", Value: c.Platform.OS.String()},
 		{Name: "arch", Kind: "String", Value: c.Platform.Arch.String()},
 		{Name: "security", Kind: "String", Value: string(c.Security)},
-		{Name: "reversible", Kind: "Int", Value: strconv.FormatUint(uint64(c.Reversible), 10)},
+		{Name: "history", Kind: "Int", Value: strconv.FormatUint(uint64(c.History), 10)},
 	}
 }
 
@@ -75,16 +75,16 @@ func SecurityOf(text string) (Security, error) {
 	return "", invalidConfig("`security` must be `default` or `offline`, found %q", text)
 }
 
-// ReversibleOf returns how many transactions can be reversed, from digits: 0
+// HistoryOf returns how many transactions can be reversed, from digits: 0
 // to 65535. It fails with [orbital.CodeInvalidTree] for anything else.
-func ReversibleOf(text string) (uint16, error) {
+func HistoryOf(text string) (uint16, error) {
 	digits := text != ""
 	for index := range len(text) {
 		digits = digits && text[index] >= '0' && text[index] <= '9'
 	}
 	count, err := strconv.ParseUint(text, 10, 16)
 	if !digits || err != nil {
-		return 0, invalidConfig("`reversible` must be an integer from 0 to 65535")
+		return 0, invalidConfig("`history` must be an integer from 0 to 65535")
 	}
 	return uint16(count), nil
 }
@@ -101,7 +101,7 @@ func ConfigOfSettings(settings []Setting, machine orbital.Platform, hasMachine b
 	var operatingSystem orbital.OS
 	var arch orbital.Arch
 	saidOS, saidArch := false, false
-	security, reversible := SecurityDefault, uint16(defaultReversible)
+	security, history := SecurityDefault, uint16(defaultHistory)
 	for _, setting := range settings {
 		var err error
 		switch setting.Name {
@@ -113,8 +113,8 @@ func ConfigOfSettings(settings []Setting, machine orbital.Platform, hasMachine b
 			saidArch = true
 		case "security":
 			security, err = SecurityOf(setting.Value)
-		case "reversible":
-			reversible, err = ReversibleOf(setting.Value)
+		case "history":
+			history, err = HistoryOf(setting.Value)
 		default:
 			err = invalidConfig("unknown setting `%s`", setting.Name)
 		}
@@ -138,6 +138,6 @@ func ConfigOfSettings(settings []Setting, machine orbital.Platform, hasMachine b
 	if err != nil {
 		return Config{}, err
 	}
-	config.Security, config.Reversible = security, reversible
+	config.Security, config.History = security, history
 	return config, nil
 }
