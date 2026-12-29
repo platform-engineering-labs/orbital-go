@@ -55,6 +55,28 @@
     }
   },
   {
+    "name": "az",
+    "kind": "address",
+    "text": "az://account/container/repos/a.example/main",
+    "expect": {
+      "result": "ok",
+      "kind": "az",
+      "uri": "az://account/container/repos/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
+    "name": "az-at-the-root-of-a-container",
+    "kind": "address",
+    "text": "az://account/container/a.example/main/",
+    "expect": {
+      "result": "ok",
+      "kind": "az",
+      "uri": "az://account/container/a.example/main",
+      "repository": "a.example/main"
+    }
+  },
+  {
     "name": "gs-at-the-root-of-a-bucket",
     "kind": "address",
     "text": "gs://bucket/a.example/main/",
@@ -231,6 +253,22 @@
     "name": "no-gs-bucket",
     "kind": "address",
     "text": "gs:///a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "no-az-account",
+    "kind": "address",
+    "text": "az:///c/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "az-with-no-container",
+    "kind": "address",
+    "text": "az://account/a.example/main",
     "expect": {
       "result": "invalid-repository"
     }

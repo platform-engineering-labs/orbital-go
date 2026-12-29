@@ -62,3 +62,31 @@ jobs:
           for test in AStoreInABucket ARepositoryInABucket PublishersInABucketAtOnceLoseNothing; do
             grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
           done
+
+  # Run once a container is named: the variable ORBITAL_AZURE_TEST, as
+  # az://account/container.
+  azure:
+    if: vars.ORBITAL_AZURE_TEST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      # No secret is kept: the workflow's own identity, as a federated
+      # credential of an application, is what may write to the container.
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: A store and a repository in the container
+        env:
+          ORBITAL_AZURE_TEST: ${{ vars.ORBITAL_AZURE_TEST }}
+        run: |
+          go test -count=1 -v ./repository/azstore/ > live.log || { tail -n 50 live.log; exit 1; }
+          # a test that was skipped would pass
+          for test in AStoreInAContainer ARepositoryInAContainer PublishersInAContainerAtOnceLoseNothing; do
+            grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
+          done

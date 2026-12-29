@@ -18,8 +18,8 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 Orbital is being built a layer at a time, each in Rust and then here. Six are done: the model,
 in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, solving, in the
-package `solve`, repositories, in the packages `repository`, `repository/s3store` and
-`repository/gcsstore`, trees, in
+package `solve`, repositories, in the packages `repository`, `repository/s3store`,
+`repository/gcsstore` and `repository/azstore`, trees, in
 the package `tree`, and the engine, in the package `engine`, which is what a program that embeds
 Orbital uses: its documentation says what is for a program and what is beneath.
 
@@ -80,8 +80,9 @@ repository in a store unless what opens the stores is a `tree.Operator` and says
 The model, `archive`, `solve`, `repository`, `tree` and `engine` are Go alone: they are built
 with no tags and no cgo, `CGO_ENABLED=0` too, and `repository` and `tree` keep what they keep
 with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
-carries AWS's client, and `repository/gcsstore` so that only one that uses Google Cloud Storage
-carries Google's.
+carries AWS's client, `repository/gcsstore` so that only one that uses Google Cloud Storage
+carries Google's, and `repository/azstore` so that only one that uses Azure Blob Storage carries
+Microsoft's.
 
 Pkl is apart in the same way. It is used in one place, the package `schema`, which has the Pkl
 modules and evaluates a file against them, and two packages read a file through it: `opkgfile`

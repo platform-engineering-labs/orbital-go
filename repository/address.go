@@ -22,6 +22,9 @@ const (
 	// KindGCS is a bucket of Google Cloud Storage:
 	// gs://bucket/repos/a.example/main.
 	KindGCS Kind = "gs"
+	// KindAzure is a container of Azure Blob Storage, after the storage
+	// account it is in: az://account/container/repos/a.example/main.
+	KindAzure Kind = "az"
 )
 
 // Address is where a repository is: a URI whose path ends in the
@@ -111,6 +114,22 @@ func ParseAddress(text string) (Address, error) {
 			return bad("has no host")
 		}
 		kind = Kind(scheme)
+	case "az":
+		if authority == "" {
+			return bad("has no host")
+		}
+		// the storage account is where a bucket is, and the container comes
+		// before the publisher and the name
+		named := 0
+		for part := range strings.SplitSeq(rest[len(authority):], "/") {
+			if part != "" {
+				named++
+			}
+		}
+		if named < 3 {
+			return bad("has no container: an address is az://account/container/…/publisher/reponame")
+		}
+		kind = KindAzure
 	case "http":
 		if !isLoopback(hostOf(authority)) {
 			return bad("must use https: http is allowed only for localhost")
@@ -119,7 +138,7 @@ func ParseAddress(text string) (Address, error) {
 	case "ops":
 		return bad("is a repository server URI, which is not supported yet")
 	default:
-		return bad("is not a file, https, s3 or gs URI")
+		return bad("is not a file, https, s3, gs or az URI")
 	}
 	uri := strings.TrimRight(text, "/")
 	parts := strings.Split(uri[len(scheme)+3+len(authority):], "/")

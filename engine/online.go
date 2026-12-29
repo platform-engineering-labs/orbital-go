@@ -32,6 +32,10 @@ type Online struct {
 	// is nil in a program that does not use package repository/gcsstore,
 	// where such a repository is [orbital.CodeInvalidRepository].
 	GCS func(ctx context.Context, url string) (repository.Store, error)
+	// Azure opens a repository that is in a container of Azure Blob Storage.
+	// It is nil in a program that does not use package repository/azstore,
+	// where such a repository is [orbital.CodeInvalidRepository].
+	Azure func(ctx context.Context, url string) (repository.Store, error)
 
 	// clients is the clients that were made, each by where it reaches and
 	// whose credentials it has: one is made once and used for whatever is
@@ -81,6 +85,12 @@ func (o *Online) client(uri string) (repository.Source, error) {
 				"%s is a Google Cloud Storage address, but this program was built without Cloud Storage support", uri)
 		}
 		client, err = o.GCS(o.context(), uri)
+	case "az":
+		if o.Azure == nil {
+			return nil, errorf(orbital.CodeInvalidRepository,
+				"%s is an Azure Blob Storage address, but this program was built without Blob Storage support", uri)
+		}
+		client, err = o.Azure(o.context(), uri)
 	default:
 		return nil, errorf(orbital.CodeInvalidRepository, "%s has an unsupported URL scheme", uri)
 	}
@@ -128,8 +138,8 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 	if !isURL || cut < len(scheme)+3 || cut == len(url)-1 {
 		return errorf(orbital.CodeInvalidRequest, "%s: a package URL must include the path to a file", url)
 	}
-	if scheme != "https" && scheme != "http" && scheme != "s3" && scheme != "gs" {
-		return errorf(orbital.CodeInvalidRequest, "%s: unsupported URL scheme: packages can be fetched from https, http, s3 and gs URLs", url)
+	if scheme != "https" && scheme != "http" && scheme != "s3" && scheme != "gs" && scheme != "az" {
+		return errorf(orbital.CodeInvalidRequest, "%s: unsupported URL scheme: packages can be fetched from https, http, s3, gs and az URLs", url)
 	}
 	source, err := o.client(url[:cut])
 	if err != nil {

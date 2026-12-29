@@ -3,6 +3,15 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Added:
+
+- **A repository in a container of Azure Blob Storage**, at `az://account/container/path`:
+  package `repository/azstore`, which is apart so that only a program that uses it carries
+  Microsoft's client, as `repository/s3store` and `repository/gcsstore` are. `engine.Online`
+  has `Azure`, to be given what opens one, and an address of the kind is `KindAzure`.
+
 ## v0.10.0 - 2026-12-28
 
 Added:
