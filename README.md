@@ -104,8 +104,9 @@ nothing given and nothing evaluated. A program carries Pkl only to read a Treefi
 go get github.com/platform-engineering-labs/orbital-go@latest
 ```
 
-The version is 0.x: the API may change in a minor release. Versions are numbered to match the
-orbitalv3 release they correspond to.
+The version is 0.x: the API may change in a minor release. **The version is orbitalv3's:**
+from v0.14.0 the two are released together, and one number is the same behaviour in both, held
+to the same test vectors. There is no v0.13: it was passed over to bring the two into step.
 
 ```go
 // what a person types, before the publisher of formae is known
