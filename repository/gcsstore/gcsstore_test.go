@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -325,6 +326,121 @@ func TestARepositoryInABucket(t *testing.T) {
 	fatal(repo.Reset())
 	if left, _ := store.List(under("")); len(left) != 1 {
 		t.Errorf("after emptying: %v", left)
+	}
+}
+
+// signedPackage builds a package of a name for linux-arm64 and signs it
+// with a key of its own.
+func signedPackage(t *testing.T, dir, name string) string {
+	t.Helper()
+	fatal := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().UTC()
+	newKey := func() *opki.PrivateKey {
+		key, err := opki.GenerateKey(opki.Ed25519)
+		fatal(err)
+		return key
+	}
+	rootKey, issuerKey, signerKey := newKey(), newKey(), newKey()
+	at := func(name string) ca.Params { return ca.Params{Name: name, NotBefore: now.Add(-72 * time.Hour)} }
+	domain := opki.MustParseDomain("a.example")
+	root, err := ca.Root(domain, rootKey, at("root"))
+	fatal(err)
+	issuer, err := ca.Issuer(root, rootKey, issuerKey.PublicKeyDER(), at("issuer"))
+	fatal(err)
+	_, err = ca.Signer(issuer, issuerKey, signerKey.PublicKeyDER(), at("release"))
+	fatal(err)
+	id, err := orbital.ParseID("a.example/" + name + "@1.0.0_20261221T093000Z")
+	fatal(err)
+	linux, _ := orbital.ParsePlatform("linux-arm64")
+	header := &orbital.Header{Name: id.Name.Name, Version: id.Version, Publisher: domain, OS: linux.OS, Arch: linux.Arch}
+	_, built, err := archive.NewBuilder(header).WriteInto(dir)
+	fatal(err)
+	file, err := os.Open(built)
+	fatal(err)
+	info, _ := file.Stat()
+	opened, err := archive.Open(file, info.Size())
+	fatal(err)
+	var signed bytes.Buffer
+	_, err = opened.Sign(signerKey, now.Add(-12*time.Hour), &signed)
+	fatal(err)
+	file.Close()
+	fatal(os.WriteFile(built, signed.Bytes(), 0o644))
+	return built
+}
+
+// Publishers that change one platform of a repository at the same moment, as
+// the jobs of a release do: each with a store of its own, as each job has.
+// The bucket refuses the write of one that read the metadata before another
+// wrote it, and that one does its work over.
+func TestPublishersInABucketAtOnceLoseNothing(t *testing.T) {
+	bucket := os.Getenv("ORBITAL_GCS_TEST")
+	if bucket == "" {
+		t.Skip("ORBITAL_GCS_TEST names no bucket")
+	}
+	if os.Getenv("ORBITAL_GCS_ANONYMOUS") != "" {
+		t.Skip("there are no credentials to write with")
+	}
+	url := fmt.Sprintf("%s/tests/go-publishers-%d/a.example/main", strings.TrimRight(bucket, "/"), time.Now().UnixNano())
+	open := func() *gcsstore.Store {
+		made, err := gcsstore.New(context.Background(), url, gcsstore.Credentials{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return made
+	}
+	name, _ := orbital.ParseName("main")
+	of := repository.RepositoryName{Publisher: opki.MustParseDomain("a.example"), Name: name}
+	first := open()
+	defer empty(t, first)
+	if err := repository.New(first, of).Init(); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	stable := []repository.Channel{"stable"}
+	var wait sync.WaitGroup
+	for n := range 4 {
+		built := signedPackage(t, dir, fmt.Sprintf("p%d", n))
+		store := open()
+		wait.Go(func() {
+			// each may lose a few times, and four cannot all lose five
+			for {
+				_, err := repository.New(store, of).Publish([]string{built}, stable, 0)
+				if err == nil {
+					return
+				}
+				if code(err) != "busy" {
+					t.Error(err)
+					return
+				}
+			}
+		})
+	}
+	wait.Wait()
+
+	// every one of them is listed, and has its archive: nothing of any was
+	// written over by another
+	linux, _ := orbital.ParsePlatform("linux-arm64")
+	checked, err := repository.New(first, of).Check(linux)
+	if err != nil || len(checked.Unlisted) != 0 || len(checked.Missing) != 0 {
+		t.Errorf("checked: %+v %v", checked, err)
+	}
+	listed, err := first.List(under("linux-arm64/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	archives := 0
+	for _, object := range listed {
+		if strings.HasSuffix(object.Key.String(), ".opkg") {
+			archives++
+		}
+	}
+	if archives != 4 {
+		t.Errorf("%d archives: %v", archives, listed)
 	}
 }
 
