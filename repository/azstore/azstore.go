@@ -352,6 +352,14 @@ func (s *Store) ReadVersioned(named repository.ObjectKey, known *repository.Tag,
 		}
 		return repository.Missing, "", s.failed(key, err)
 	}
+	// Microsoft's client takes "not modified" for an answer and no error:
+	// one with nothing in it.
+	if found.Body == nil {
+		if known != nil {
+			return repository.Unchanged, *known, nil
+		}
+		return repository.Missing, "", &orbital.Error{Code: orbital.CodeIO, Message: s.at(key) + ": answered with nothing"}
+	}
 	defer found.Body.Close()
 	if _, err := io.Copy(to, found.Body); err != nil {
 		return repository.Missing, "", &orbital.Error{Code: orbital.CodeIO, Message: s.at(key) + ": " + err.Error(), Err: err}
