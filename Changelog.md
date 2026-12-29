@@ -3,6 +3,18 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Added:
+
+- **A tree is looked at against what is installed, and put right.** `Orbital.Verify` gives
+  every way the tree is not as its packages have it: what is missing, a file's size and
+  contents, where a symlink leads, permissions, and owners in a tree that root owns.
+  `Orbital.Repair` puts that right, writing only the files that differ, from the package's
+  archive, which is fetched and verified where the cache has it no more. What cannot be put
+  right is given back with why. Beneath them are `Tree.Verify`, `Tree.Repair`,
+  `tree.VerifyFiles` and `tree.RepairFiles`.
+
 ## v0.11.0 - 2026-12-29
 
 Added:

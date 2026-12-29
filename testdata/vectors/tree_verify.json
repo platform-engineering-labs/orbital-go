@@ -1,0 +1,1153 @@
+[
+  {
+    "name": "what-was-installed-is-sound",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        []
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-file-that-is-gone",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "bin/app"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [
+          "app bin/app missing"
+        ],
+        [
+          "repaired app bin/app missing"
+        ],
+        []
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-file-of-another-length",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:etc/app.conf=changed!"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [
+          "app etc/app.conf size expected=4 found=8"
+        ],
+        [
+          "repaired app etc/app.conf size expected=4 found=8"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-file-of-the-same-length-and-other-contents",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:etc/app.conf=CONF"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [
+          "app etc/app.conf contents"
+        ],
+        [
+          "repaired app etc/app.conf contents"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "permissions-are-put-right-without-the-archive",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "mode",
+        "path": "bin/app",
+        "mode": "0600"
+      },
+      {
+        "op": "mode",
+        "path": "etc",
+        "mode": "0700"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        },
+        "archive": false
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [
+          "app bin/app mode expected=0755 found=0600",
+          "app etc mode expected=0750 found=0700"
+        ],
+        [
+          "repaired app bin/app mode expected=0755 found=0600",
+          "repaired app etc mode expected=0750 found=0700"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "contents-and-permissions-at-once",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:bin/app=PROGRAM"
+        ]
+      },
+      {
+        "op": "mode",
+        "path": "bin/app",
+        "mode": "0700"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [
+          "app bin/app contents",
+          "app bin/app mode expected=0755 found=0700"
+        ],
+        [
+          "repaired app bin/app contents",
+          "repaired app bin/app mode expected=0755 found=0700"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "without-the-archive-a-file-is-not-written",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "bin/app"
+      },
+      {
+        "op": "rm",
+        "path": "bin/a"
+      },
+      {
+        "op": "mode",
+        "path": "etc/app.conf",
+        "mode": "0600"
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        },
+        "archive": false
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [],
+        [
+          "repaired app bin/a missing",
+          "repaired app etc/app.conf mode expected=0644 found=0600",
+          "unrepaired app bin/app missing"
+        ],
+        [
+          "app bin/app missing"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-symlink-that-leads-elsewhere",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "bin/a"
+      },
+      {
+        "op": "put",
+        "things": [
+          "l:bin/a>other"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        },
+        "archive": false
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [
+          "app bin/a target expected=app found=other"
+        ],
+        [
+          "repaired app bin/a target expected=app found=other"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-file-where-a-symlink-is-to-be",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "bin/a"
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:bin/a=file"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        },
+        "archive": false
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [
+          "app bin/a wrong-kind found=file"
+        ],
+        [
+          "repaired app bin/a wrong-kind found=file"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-symlink-where-a-file-is-to-be",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:elsewhere=conf"
+        ]
+      },
+      {
+        "op": "rm",
+        "path": "etc/app.conf"
+      },
+      {
+        "op": "put",
+        "things": [
+          "l:etc/app.conf>../elsewhere"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [],
+        [
+          "app etc/app.conf wrong-kind found=symlink"
+        ],
+        [
+          "repaired app etc/app.conf wrong-kind found=symlink"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "file 0644 elsewhere conf",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "directories-that-are-gone",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "etc/app.conf"
+      },
+      {
+        "op": "rm",
+        "path": "etc"
+      },
+      {
+        "op": "rm",
+        "path": "bin/app"
+      },
+      {
+        "op": "rm",
+        "path": "bin/a"
+      },
+      {
+        "op": "rm",
+        "path": "bin"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          "app bin missing",
+          "app bin/a missing",
+          "app bin/app missing",
+          "app etc missing",
+          "app etc/app.conf missing"
+        ],
+        [
+          "repaired app bin missing",
+          "repaired app bin/a missing",
+          "repaired app bin/app missing",
+          "repaired app etc missing",
+          "repaired app etc/app.conf missing"
+        ],
+        []
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-file-where-a-directory-is-to-be",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "etc/app.conf"
+      },
+      {
+        "op": "rm",
+        "path": "etc"
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:etc=file"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [],
+        [
+          "app etc wrong-kind found=file",
+          "app etc/app.conf missing"
+        ],
+        [
+          "repaired app etc wrong-kind found=file",
+          "repaired app etc/app.conf missing"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "an-empty-directory-where-a-file-is-to-be",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "bin/app"
+      },
+      {
+        "op": "put",
+        "things": [
+          "d:bin/app"
+        ]
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [
+          "app bin/app wrong-kind found=directory"
+        ],
+        [
+          "repaired app bin/app wrong-kind found=directory"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "file 0755 bin/app program",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-directory-with-something-in-it-is-left",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      },
+      {
+        "op": "rm",
+        "path": "bin/app"
+      },
+      {
+        "op": "put",
+        "things": [
+          "f:bin/app/kept=mine"
+        ]
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"SymLink\",\"path\":\"bin/a\",\"owner\":\"root\",\"group\":\"root\",\"target\":\"app\"},{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\",\"digest\":\"sha512:057fa977ae9945da55affa3b09eb296488543695eb96eeaf445d6e93fc17e7e960e4724d716959d76c4b7f7146551e1ea30ddcfd9216afbc2c59c96dc9976b42\",\"offset\":0,\"csize\":0,\"size\":7},{\"type\":\"Dir\",\"path\":\"etc\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0750\"},{\"type\":\"File\",\"path\":\"etc/app.conf\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:348acce3b4011c67d7e662caf994ba62b48fbabb4507ca0c52791ca452f52d3e9a2e7edc45552830f5bce48c07db10d80ff30f74adc417b518a2407021cd804f\",\"offset\":0,\"csize\":0,\"size\":4}]}"
+        ],
+        "contents": {
+          "bin/app": "program",
+          "etc/app.conf": "conf"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [
+          "unrepaired app bin/app wrong-kind found=directory"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "symlink bin/a -> app",
+        "dir 0755 bin/app",
+        "file 0644 bin/app/kept mine",
+        "dir 0750 etc",
+        "file 0644 etc/app.conf conf"
+      ]
+    }
+  },
+  {
+    "name": "a-directory-of-two-packages-is-as-either-has-it",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"one\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"share/one\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:4dff4ea340f0a823f15d3f4f01ab62eae0e5da579ccb851f8db9dfe84c58b2b37b89903a740e1ee172da793a6e79d560e5f7f9bd058a12a280433ed6fa46510a\",\"offset\":0,\"csize\":0,\"size\":1}]}",
+          "{\"v\":1,\"name\":\"two\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0700\"},{\"type\":\"File\",\"path\":\"share/two\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:40b244112641dd78dd4f93b6c9190dd46e0099194d5a44257b7efad6ef9ff4683da1eda0244448cb343aa688f5d3efd7314dafe580ac0bcbf115aeca9e8dc114\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "share/one": "1",
+          "share/two": "2"
+        }
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"one\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"share/one\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:4dff4ea340f0a823f15d3f4f01ab62eae0e5da579ccb851f8db9dfe84c58b2b37b89903a740e1ee172da793a6e79d560e5f7f9bd058a12a280433ed6fa46510a\",\"offset\":0,\"csize\":0,\"size\":1}]}",
+          "{\"v\":1,\"name\":\"two\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0700\"},{\"type\":\"File\",\"path\":\"share/two\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:40b244112641dd78dd4f93b6c9190dd46e0099194d5a44257b7efad6ef9ff4683da1eda0244448cb343aa688f5d3efd7314dafe580ac0bcbf115aeca9e8dc114\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "share/one": "1",
+          "share/two": "2"
+        }
+      },
+      {
+        "op": "mode",
+        "path": "share",
+        "mode": "0755"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"one\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"share/one\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:4dff4ea340f0a823f15d3f4f01ab62eae0e5da579ccb851f8db9dfe84c58b2b37b89903a740e1ee172da793a6e79d560e5f7f9bd058a12a280433ed6fa46510a\",\"offset\":0,\"csize\":0,\"size\":1}]}",
+          "{\"v\":1,\"name\":\"two\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0700\"},{\"type\":\"File\",\"path\":\"share/two\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:40b244112641dd78dd4f93b6c9190dd46e0099194d5a44257b7efad6ef9ff4683da1eda0244448cb343aa688f5d3efd7314dafe580ac0bcbf115aeca9e8dc114\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "share/one": "1",
+          "share/two": "2"
+        }
+      },
+      {
+        "op": "mode",
+        "path": "share",
+        "mode": "0711"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"one\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0755\"},{\"type\":\"File\",\"path\":\"share/one\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:4dff4ea340f0a823f15d3f4f01ab62eae0e5da579ccb851f8db9dfe84c58b2b37b89903a740e1ee172da793a6e79d560e5f7f9bd058a12a280433ed6fa46510a\",\"offset\":0,\"csize\":0,\"size\":1}]}",
+          "{\"v\":1,\"name\":\"two\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"Dir\",\"path\":\"share\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0700\"},{\"type\":\"File\",\"path\":\"share/two\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:40b244112641dd78dd4f93b6c9190dd46e0099194d5a44257b7efad6ef9ff4683da1eda0244448cb343aa688f5d3efd7314dafe580ac0bcbf115aeca9e8dc114\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "share/one": "1",
+          "share/two": "2"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          "one share mode expected=0755 found=0711",
+          "two share mode expected=0700 found=0711"
+        ]
+      ],
+      "tree": [
+        "dir 0711 share",
+        "file 0644 share/one 1",
+        "file 0644 share/two 2"
+      ]
+    }
+  },
+  {
+    "name": "bits-that-are-not-applied-are-not-looked-for",
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/su\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"4755\",\"digest\":\"sha512:2c1ee68372215b1ce064426b5cdbd4ef2581ace0dd3b21fa2be27f364827242e83f68b68be03f5b3e24be5d1b4315f98a0a96d19713fb3a19dc455fb6adc3431\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/su": "s"
+        }
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/su\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"4755\",\"digest\":\"sha512:2c1ee68372215b1ce064426b5cdbd4ef2581ace0dd3b21fa2be27f364827242e83f68b68be03f5b3e24be5d1b4315f98a0a96d19713fb3a19dc455fb6adc3431\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/su": "s"
+        }
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        []
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "file 0755 bin/su s"
+      ]
+    }
+  },
+  {
+    "name": "in-a-tree-that-root-owns-they-are",
+    "owned": true,
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/su\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"4755\",\"digest\":\"sha512:2c1ee68372215b1ce064426b5cdbd4ef2581ace0dd3b21fa2be27f364827242e83f68b68be03f5b3e24be5d1b4315f98a0a96d19713fb3a19dc455fb6adc3431\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/su": "s"
+        }
+      },
+      {
+        "op": "mode",
+        "path": "bin/su",
+        "mode": "0755"
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/su\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"4755\",\"digest\":\"sha512:2c1ee68372215b1ce064426b5cdbd4ef2581ace0dd3b21fa2be27f364827242e83f68b68be03f5b3e24be5d1b4315f98a0a96d19713fb3a19dc455fb6adc3431\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/su": "s"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/su\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"4755\",\"digest\":\"sha512:2c1ee68372215b1ce064426b5cdbd4ef2581ace0dd3b21fa2be27f364827242e83f68b68be03f5b3e24be5d1b4315f98a0a96d19713fb3a19dc455fb6adc3431\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/su": "s"
+        },
+        "archive": false
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [],
+        [
+          "app bin/su mode expected=4755 found=0755"
+        ],
+        [
+          "repaired app bin/su mode expected=4755 found=0755"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "file 4755 bin/su s"
+      ]
+    }
+  },
+  {
+    "name": "an-owner-the-machine-does-not-have",
+    "owned": true,
+    "steps": [
+      {
+        "op": "install",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"root\",\"group\":\"root\",\"mode\":\"0644\",\"digest\":\"sha512:929872838cb9cfe6578e11f0a323438aee5ae7f61d41412d62db72b25dac52019de2d6a355eb2d033336fb70e73f0ec0afeca3ef36dd8a90d83f998fee23b78d\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/app": "p"
+        }
+      },
+      {
+        "op": "verify",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"nobody\",\"group\":\"staff\",\"mode\":\"0644\",\"digest\":\"sha512:929872838cb9cfe6578e11f0a323438aee5ae7f61d41412d62db72b25dac52019de2d6a355eb2d033336fb70e73f0ec0afeca3ef36dd8a90d83f998fee23b78d\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/app": "p"
+        }
+      },
+      {
+        "op": "repair",
+        "manifests": [
+          "{\"v\":1,\"name\":\"app\",\"version\":\"1.0.0_20261221T093000Z\",\"publisher\":\"a.example\",\"arch\":\"arm64\",\"os\":\"linux\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{},\"actions\":[{\"type\":\"File\",\"path\":\"bin/app\",\"owner\":\"nobody\",\"group\":\"staff\",\"mode\":\"0644\",\"digest\":\"sha512:929872838cb9cfe6578e11f0a323438aee5ae7f61d41412d62db72b25dac52019de2d6a355eb2d033336fb70e73f0ec0afeca3ef36dd8a90d83f998fee23b78d\",\"offset\":0,\"csize\":0,\"size\":1}]}"
+        ],
+        "contents": {
+          "bin/app": "p"
+        },
+        "archive": false
+      }
+    ],
+    "expect": {
+      "steps": [
+        [],
+        [
+          "app bin/app owner expected=nobody:staff"
+        ],
+        [
+          "unrepaired app bin/app owner expected=nobody:staff"
+        ]
+      ],
+      "tree": [
+        "dir 0755 bin",
+        "file 0644 bin/app p"
+      ]
+    }
+  }
+]

@@ -1088,3 +1088,74 @@ func TestATreeIsNotOpenedWithNoWayToHaveItsConfiguration(t *testing.T) {
 		}
 	}
 }
+
+// A tree is looked at against what is installed, and put right: only what
+// differs is written, from an archive that is fetched again where the cache
+// has it no more.
+func TestATreeIsLookedAtAndPutRight(t *testing.T) {
+	opened, root := embedTree(t)
+	mustGet[*engine.Applied](t)(opened.Install(embedTarget(t, "app"), embedTarget(t, "aws")))
+	said := func(issues []tree.Issue) string {
+		lines := []string{}
+		for _, issue := range issues {
+			lines = append(lines, issue.Package.Name.String()+" "+issue.Path+" "+string(issue.Fault.Code))
+		}
+		return strings.Join(lines, ", ")
+	}
+	if got := said(mustGet[[]tree.Issue](t)(opened.Verify())); got != "" {
+		t.Fatalf("what was installed: %s", got)
+	}
+	was, err := os.ReadFile(filepath.Join(root, "bin/app"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(root, "bin/app"), []byte("something else entirely"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "bin/aws")); err != nil {
+		t.Fatal(err)
+	}
+	if got := said(mustGet[[]tree.Issue](t)(opened.Verify())); got != "app bin/app size, aws bin/aws missing" {
+		t.Errorf("found: %s", got)
+	}
+	// one package alone, by its name
+	if got := said(mustGet[[]tree.Issue](t)(opened.Verify(embedRef(t, "app")))); got != "app bin/app size" {
+		t.Errorf("found for app: %s", got)
+	}
+	if _, err := opened.Verify(embedRef(t, "lib")); codeOf(err) != "not-installed" {
+		t.Errorf("%v", err)
+	}
+
+	// the archives are not in the cache any more
+	deleted := 0
+	filepath.WalkDir(filepath.Join(root, ".ops"), func(path string, entry os.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && strings.HasSuffix(path, ".opkg") {
+			if os.Remove(path) == nil {
+				deleted++
+			}
+		}
+		return nil
+	})
+	if deleted == 0 {
+		t.Fatal("no archive was in the cache")
+	}
+	done := mustGet[tree.Repaired](t)(opened.Repair(embedRef(t, "app")))
+	if len(done.Unrepaired) != 0 || said(done.Repaired) != "app bin/app size" {
+		t.Errorf("repaired %s, left %v", said(done.Repaired), done.Unrepaired)
+	}
+	if now, _ := os.ReadFile(filepath.Join(root, "bin/app")); string(now) != string(was) {
+		t.Errorf("bin/app holds %q", now)
+	}
+	// the other package is as it was left
+	if got := said(mustGet[[]tree.Issue](t)(opened.Verify())); got != "aws bin/aws missing" {
+		t.Errorf("left: %s", got)
+	}
+	done = mustGet[tree.Repaired](t)(opened.Repair())
+	if len(done.Unrepaired) != 0 || said(done.Repaired) != "aws bin/aws missing" {
+		t.Errorf("repaired %s, left %v", said(done.Repaired), done.Unrepaired)
+	}
+	if got := said(mustGet[[]tree.Issue](t)(opened.Verify())); got != "" {
+		t.Errorf("after: %s", got)
+	}
+}
