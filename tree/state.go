@@ -25,8 +25,30 @@ const (
 	StateApplicationID = 1330795348
 	// StateVersion is the version of the database's tables that this
 	// implementation reads and writes.
-	StateVersion = 1
+	StateVersion = 2
+	// stateVersion1 is the version before, which is read as it is, and made
+	// this one when it is opened to be changed: it has no config table.
+	stateVersion1 = 1
+	// PropertiesNamespace is the namespace of config that holds the values a
+	// Treefile was applied with.
+	PropertiesNamespace = "properties"
 )
+
+// StateUpgrade1 is the statements that make a database of version 1 one of
+// version 2. It is the file the Rust implementation has as
+// sql/state-1-to-2.sql.
+//
+//go:embed state-1-to-2.sql
+var StateUpgrade1 string
+
+// Setting is something a tree was told, as its config table has it.
+type Setting struct {
+	Name string
+	// Kind is what the value is written as: for a property, String, Int,
+	// Float, Boolean or unknown.
+	Kind  string
+	Value string
+}
 
 // StateSchema is the statements that make the database's tables. It is the
 // file the Rust implementation has as sql/state.sql.
@@ -114,6 +136,8 @@ func (c Clash) compare(other Clash) int {
 // State is a tree's database.
 type State struct {
 	db *sql.DB
+	// version is the version of the database's tables.
+	version int64
 }
 
 func stateError(err error) error {
@@ -187,11 +211,182 @@ func OpenState(path string, access Access) (*State, error) {
 	if err != nil {
 		return nil, stateError(err)
 	}
-	if err := checkState(db); err != nil {
+	// One of the version before is made this one where it may be written.
+	// Where it is only read it is read as it is: whoever reads a tree need
+	// not be who may change it.
+	if access != ReadOnly {
+		if err := upgradeState(db); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	version, err := checkState(db)
+	if err != nil {
 		db.Close()
 		return nil, err
 	}
-	return &State{db: db}, nil
+	return &State{db: db, version: version}, nil
+}
+
+// upgradeState makes a database of the version before one of this version.
+// One that is no tree's, or of any other version, is left as it is, and is
+// said when it is checked.
+func upgradeState(db *sql.DB) error {
+	var id, version int64
+	if err := db.QueryRow("PRAGMA application_id").Scan(&id); err != nil {
+		return stateError(err)
+	}
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return stateError(err)
+	}
+	if id != StateApplicationID || version != stateVersion1 {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return stateError(err)
+	}
+	defer tx.Rollback()
+	// looked at again, now that nobody else is writing
+	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return stateError(err)
+	}
+	if version == stateVersion1 {
+		if _, err := tx.Exec(StateUpgrade1); err != nil {
+			return stateError(err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", StateVersion)); err != nil {
+			return stateError(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return stateError(err)
+	}
+	return nil
+}
+
+// Config returns what the tree was told in namespace, in the order of the
+// names. A database of the version before has none.
+func (s *State) Config(namespace string) ([]Setting, error) {
+	settings := []Setting{}
+	if s.version == stateVersion1 {
+		return settings, nil
+	}
+	rows, err := s.db.Query("SELECT name, type, value FROM config WHERE namespace = ?1 ORDER BY name", namespace)
+	if err != nil {
+		return nil, stateError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var one Setting
+		if err := rows.Scan(&one.Name, &one.Kind, &one.Value); err != nil {
+			return nil, stateError(err)
+		}
+		settings = append(settings, one)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, stateError(err)
+	}
+	return settings, nil
+}
+
+// NamedSetting is a setting with the namespace it is in.
+type NamedSetting struct {
+	Namespace string
+	Setting
+}
+
+// Settings returns everything the tree was told, each with its namespace, in
+// the order of the namespaces and then of the names.
+func (s *State) Settings() ([]NamedSetting, error) {
+	settings := []NamedSetting{}
+	if s.version == stateVersion1 {
+		return settings, nil
+	}
+	rows, err := s.db.Query("SELECT namespace, name, type, value FROM config ORDER BY namespace, name")
+	if err != nil {
+		return nil, stateError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var one NamedSetting
+		if err := rows.Scan(&one.Namespace, &one.Name, &one.Kind, &one.Value); err != nil {
+			return nil, stateError(err)
+		}
+		settings = append(settings, one)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, stateError(err)
+	}
+	return settings, nil
+}
+
+// changeable reports a database of the version before, which has no config
+// to write to, and is one only where it was opened to be read.
+func (s *State) changeable() error {
+	if s.version == stateVersion1 {
+		return invalidState("the database is of an older version, and was not opened to be changed")
+	}
+	return nil
+}
+
+// Set tells the tree setting in namespace, in place of what it had there of
+// that name. The rest of the namespace is as it was.
+func (s *State) Set(namespace string, setting Setting) error {
+	if err := s.changeable(); err != nil {
+		return err
+	}
+	_, err := s.db.Exec("INSERT INTO config (namespace, name, type, value) VALUES (?1, ?2, ?3, ?4) "+
+		"ON CONFLICT (namespace, name) DO UPDATE SET type = excluded.type, value = excluded.value",
+		namespace, setting.Name, setting.Kind, setting.Value)
+	if err != nil {
+		return stateError(err)
+	}
+	return nil
+}
+
+// Unset takes out what the tree was told in namespace by name, and reports
+// whether there was anything.
+func (s *State) Unset(namespace, name string) (bool, error) {
+	if err := s.changeable(); err != nil {
+		return false, err
+	}
+	result, err := s.db.Exec("DELETE FROM config WHERE namespace = ?1 AND name = ?2", namespace, name)
+	if err != nil {
+		return false, stateError(err)
+	}
+	gone, err := result.RowsAffected()
+	if err != nil {
+		return false, stateError(err)
+	}
+	return gone > 0, nil
+}
+
+// SetConfig makes what the tree was told in namespace be settings, and
+// nothing else: what it had there and is not among them is gone.
+func (s *State) SetConfig(namespace string, settings []Setting) error {
+	if err := s.changeable(); err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return stateError(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("DELETE FROM config WHERE namespace = ?1", namespace); err != nil {
+		return stateError(err)
+	}
+	for _, one := range settings {
+		_, err := tx.Exec("INSERT INTO config (namespace, name, type, value) VALUES (?1, ?2, ?3, ?4)",
+			namespace, one.Name, one.Kind, one.Value)
+		if err != nil {
+			return stateError(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return stateError(err)
+	}
+	return nil
 }
 
 func createState(path string) error {
@@ -230,7 +425,9 @@ func createState(path string) error {
 	return nil
 }
 
-func checkState(db *sql.DB) error {
+// checkState reports whether the database is a tree's, of a version that is
+// read, and gives the version.
+func checkState(db *sql.DB) (int64, error) {
 	var id, version int64
 	err := db.QueryRow("PRAGMA application_id").Scan(&id)
 	if err == nil {
@@ -238,16 +435,16 @@ func checkState(db *sql.DB) error {
 	}
 	switch {
 	case err != nil:
-		return stateError(err)
+		return 0, stateError(err)
 	case id != StateApplicationID:
-		return invalidState("the file is not a tree database")
-	case version != StateVersion:
-		return errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of the tree's database", version)
+		return 0, invalidState("the file is not a tree database")
+	case version != StateVersion && version != stateVersion1:
+		return 0, errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of the tree's database", version)
 	}
 	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
-		return stateError(err)
+		return 0, stateError(err)
 	}
-	for _, probe := range []string{
+	probes := []string{
 		"SELECT id, publisher, name, version, header, manifest, requested, frozen, installed_by FROM package LIMIT 0",
 		"SELECT path, package, kind FROM object LIMIT 0",
 		"SELECT id, policy, reverses, status FROM tx LIMIT 0",
@@ -256,14 +453,18 @@ func checkState(db *sql.DB) error {
 		"SELECT publisher, snapshot FROM trust LIMIT 0",
 		"SELECT tx, seq, kind, target, dependents FROM tx_job LIMIT 0",
 		"SELECT tx, seq, change, package, requested, frozen, done FROM tx_operation LIMIT 0",
-	} {
+	}
+	if version == StateVersion {
+		probes = append(probes, "SELECT namespace, name, type, value FROM config LIMIT 0")
+	}
+	for _, probe := range probes {
 		rows, err := db.Query(probe)
 		if err != nil {
-			return invalidState("the tables do not match the expected schema: %v", err)
+			return 0, invalidState("the tables do not match the expected schema: %v", err)
 		}
 		rows.Close()
 	}
-	return nil
+	return version, nil
 }
 
 // Close closes the database.

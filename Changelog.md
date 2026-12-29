@@ -3,6 +3,30 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Added:
+
+- **A Treefile can take properties**: values it is given when it is applied, declared as the
+  members of a class `Props` in a Treefile that extends `orbital:/treefile.pkl`. Package
+  `treefile` has `Properties`, which says what they are, `LoadWith`, which evaluates the
+  Treefile with values, and `Loader`, which is what `engine.Open.WithTreefileAt` and
+  `engine.Orbital.TreefileAt` are given. The engine has no Pkl in it still: it writes the
+  modules that are evaluated, with `AskingModule` and `AmendingModule`.
+- **A tree keeps the values its Treefile was applied with**, and a property that is not given
+  has the value that was kept: `engine.ResolveTreefile`, `Orbital.Properties` and
+  `Orbital.KeepProperties`. A property marked `@Sensitive` is not kept.
+- **What a tree keeps is set and unset one at a time**, by its namespace and name:
+  `Orbital.Set`, `Orbital.Unset` and `Orbital.Settings`, over `State.Set`, `State.Unset` and
+  `State.Settings`.
+
+Changed:
+
+- **A tree's database is version 2**, with a `config` table for what a tree is told:
+  `State.Config` and `State.SetConfig`. One of version 1 is read as it is, and made version 2
+  when it is opened to be changed. **A program built with an orbital-go from before this does
+  not open a tree once this one has changed it.**
+
 ## v0.12.0 - 2026-12-29
 
 Added:

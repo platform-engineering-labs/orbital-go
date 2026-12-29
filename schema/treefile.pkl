@@ -4,7 +4,29 @@
 /// packages. Applying it makes the tree, or makes the tree that is there be
 /// what it says. It reads nothing: not the environment, not a property and
 /// not a file, so that it says the same to whoever evaluates it.
-module orbital.Treefile
+///
+/// A Treefile may take properties: values it is given when it is applied.
+/// One that does extends this module where another amends it, and declares
+/// them as the members of a class named `Props`:
+///
+/// ```
+/// extends "orbital:/treefile.pkl"
+///
+/// properties: Props
+///
+/// class Props {
+///   /// The channel to install from.
+///   channel: "stable"|"beta" = "stable"
+/// }
+///
+/// repositories { new { address = "…"; channels { properties.channel } } }
+/// ```
+///
+/// It still reads nothing: whoever applies it writes the values into a
+/// module that amends it. For the same values it says the same.
+open module orbital.Treefile
+
+import "pkl:reflect"
 
 /// The operating system the tree's packages are for. Left out, it is the
 /// machine's when the tree is made, and the tree's own after.
@@ -56,3 +78,56 @@ repositories: Listing<Repository>
 /// what they need are all the tree has: a package that is installed and is
 /// neither is removed.
 packages: Listing<String>
+
+// --- properties ---
+
+/// What a Treefile is given when it is applied: an instance of its class
+/// `Props`. A member's name is the property's name, its type and
+/// constraints are what a value must be, what it is set to is the default,
+/// and its doc comment is what is said of it. A member is a `String`, an
+/// `Int`, a `Float` or a `Boolean`, which may be nullable or constrained, or
+/// a union of string literals.
+properties: Any?
+
+/// Names the property something else than its member: `formae-version` for
+/// `formaeVersion`.
+open class Flag extends Annotation {
+  name: String
+}
+
+/// Marks a property whose value is not to be shown, and is not kept.
+open class Sensitive extends Annotation {
+  value: Boolean = true
+}
+
+/// What a value of the type is written as: `Int`, `Float`, `Boolean` or
+/// `String`, or null where that cannot be told. The kinds of type are told
+/// by their names, which every evaluator has.
+function written(t): String? =
+  let (kind = t.getClass().simpleName)
+  if (kind == "NullableType") written(t.member)
+  else if (kind == "UnionType")
+    (if (t.members.every((m) -> m.getClass().simpleName == "StringLiteralType")) "String" else null)
+  else if (kind == "StringLiteralType") "String"
+  else if (kind == "DeclaredType")
+    let (to = t.referent)
+    if (to.getClass().simpleName == "TypeAlias") written(to.referent)
+    else if (List("Int", "Float", "Boolean", "String").contains(to.name)) to.name
+    else null
+  else null
+
+/// The properties of a class, for whoever is to give them: each by the name
+/// it is given by, with the member it is, what a value of it is written as,
+/// its default, whether it is sensitive, and what is said of it.
+function described(clazz): Mapping =
+  new Mapping {
+    for (member, p in clazz.properties) {
+      [p.annotations.filter((a) -> a is Flag).firstOrNull?.name ?? member] = new Dynamic {
+        name = member
+        type = written(p.type) ?? p.defaultValue?.getClass()?.simpleName ?? "unknown"
+        fallback = p.defaultValue
+        sensitive = p.annotations.filter((a) -> a is Sensitive).firstOrNull?.value ?? false
+        about = p.docComment
+      }
+    }
+  }

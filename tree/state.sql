@@ -1,6 +1,7 @@
 -- A tree's database: Design.md, under Trees. Both implementations make it
 -- with exactly these statements, with application_id 1330795348 and
--- user_version 1.
+-- user_version 2. One of user_version 1 has every table but `config`, and is
+-- made this by state-1-to-2.sql when it is next opened to be changed.
 
 -- What is installed: a row for each package.
 CREATE TABLE package (
@@ -87,4 +88,15 @@ CREATE TABLE repository_channel (
 CREATE TABLE trust (
   publisher TEXT PRIMARY KEY,
   snapshot TEXT NOT NULL
+) STRICT, WITHOUT ROWID;
+
+-- What the tree was told that is not a package or a repository, by what it
+-- is for: `properties` is the values its Treefile was applied with. A value
+-- is text, with what it is written as beside it.
+CREATE TABLE config (
+  namespace TEXT NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (namespace, name)
 ) STRICT, WITHOUT ROWID;

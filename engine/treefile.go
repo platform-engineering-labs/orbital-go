@@ -137,6 +137,8 @@ func TreefileOf(evaluated any) (*Treefile, error) {
 		return nil, err
 	}
 	file := &Treefile{}
+	// what it was given is in what it says by now
+	top.take("properties")
 
 	osText, saidOS, err := top.text("os")
 	if err != nil {

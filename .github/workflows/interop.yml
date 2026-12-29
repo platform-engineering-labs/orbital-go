@@ -52,7 +52,7 @@ jobs:
           fi
       - name: The tables of the registry of trees and of the key store are the ones orbitalv3 has
         run: |
-          for table in trees signing state; do
+          for table in trees signing state state-1-to-2; do
             if ! diff "orbitalv3/sql/$table.sql" "orbital-go/tree/$table.sql"; then
               echo "::error::tree/$table.sql differs from sql/$table.sql in the orbitalv3 repository: copy it from there"
               exit 1

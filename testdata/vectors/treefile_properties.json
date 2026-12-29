@@ -1,0 +1,589 @@
+[
+  {
+    "name": "uri",
+    "kind": "uri",
+    "path": "/srv/trees/Treefile",
+    "expect": {
+      "result": "ok",
+      "text": "file:///srv/trees/Treefile"
+    }
+  },
+  {
+    "name": "uri-of-a-path-with-spaces-and-more",
+    "kind": "uri",
+    "path": "/Users/a b/été #1/Tree%file?",
+    "expect": {
+      "result": "ok",
+      "text": "file:///Users/a%20b/%C3%A9t%C3%A9%20%231/Tree%25file%3F"
+    }
+  },
+  {
+    "name": "ask",
+    "kind": "ask",
+    "path": "file:///srv/Treefile",
+    "expect": {
+      "result": "ok",
+      "text": "import \"pkl:reflect\"\nimport \"file:///srv/Treefile\" as t\n\nproperties = if (t.properties == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
+    }
+  },
+  {
+    "name": "each-as-its-type-is-written",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "channel",
+        "member": "channel",
+        "kind": "String"
+      },
+      {
+        "name": "formae-version",
+        "member": "formaeVersion",
+        "kind": "String"
+      },
+      {
+        "name": "plugins",
+        "member": "plugins",
+        "kind": "Boolean"
+      },
+      {
+        "name": "reversible",
+        "member": "reversible",
+        "kind": "Int"
+      },
+      {
+        "name": "ratio",
+        "member": "ratio",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "channel": "beta",
+      "formae-version": "0.86.2",
+      "plugins": "false",
+      "ratio": "0.5",
+      "reversible": "9"
+    },
+    "expect": {
+      "result": "ok",
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  channel = \"beta\"\n  formaeVersion = \"0.86.2\"\n  plugins = false\n  ratio = 0.5\n  reversible = 9\n}\n"
+    }
+  },
+  {
+    "name": "a-string-is-written-as-a-string",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "a",
+        "member": "a",
+        "kind": "String"
+      },
+      {
+        "name": "b",
+        "member": "b",
+        "kind": "String"
+      },
+      {
+        "name": "c",
+        "member": "c",
+        "kind": "String"
+      },
+      {
+        "name": "d",
+        "member": "d",
+        "kind": "String"
+      },
+      {
+        "name": "e",
+        "member": "e",
+        "kind": "String"
+      }
+    ],
+    "values": {
+      "a": "123",
+      "b": "true",
+      "c": "say \"hi\" \\(1 + 1) C:\\dir",
+      "d": "one\ntwo\ttab\rreturn",
+      "e": ""
+    },
+    "expect": {
+      "result": "ok",
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  a = \"123\"\n  b = \"true\"\n  c = \"say \\\"hi\\\" \\\\(1 + 1) C:\\\\dir\"\n  d = \"one\\ntwo\\ttab\\rreturn\"\n  e = \"\"\n}\n"
+    }
+  },
+  {
+    "name": "a-control-character-is-written-by-its-number",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "a",
+        "member": "a",
+        "kind": "String"
+      }
+    ],
+    "values": {
+      "a": "bell\u0007null\u0000"
+    },
+    "expect": {
+      "result": "ok",
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  a = \"bell\\u{7}null\\u{0}\"\n}\n"
+    }
+  },
+  {
+    "name": "numbers",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "a",
+        "member": "a",
+        "kind": "Int"
+      },
+      {
+        "name": "b",
+        "member": "b",
+        "kind": "Int"
+      },
+      {
+        "name": "c",
+        "member": "c",
+        "kind": "Float"
+      },
+      {
+        "name": "d",
+        "member": "d",
+        "kind": "Float"
+      },
+      {
+        "name": "e",
+        "member": "e",
+        "kind": "Float"
+      },
+      {
+        "name": "f",
+        "member": "f",
+        "kind": "Float"
+      },
+      {
+        "name": "g",
+        "member": "g",
+        "kind": "Float"
+      },
+      {
+        "name": "h",
+        "member": "h",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "a": "-7",
+      "b": "007",
+      "c": "3",
+      "d": "-0.25",
+      "e": "1e3",
+      "f": "1E21",
+      "g": "25e-9",
+      "h": "-0"
+    },
+    "expect": {
+      "result": "ok",
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  a = -7\n  b = 7\n  c = 3.0\n  d = -0.25\n  e = 1000.0\n  f = 1000000000000000000000.0\n  g = 0.000000025\n  h = 0\n}\n"
+    }
+  },
+  {
+    "name": "an-integer-with-a-plus",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": "+4"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-with-spaces",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": " 4"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-in-hexadecimal",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": "0x10"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-with-separators",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": "1_000"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-with-no-digit-before-the-point",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": ".5"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-with-no-digit-after-the-point",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": "5."
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-in-hexadecimal",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": "0x1p-2"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-too-great-to-be-one",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": "1e999"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-that-is-not-one",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": "1 + 1"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-with-a-fraction",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": "1.5"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-that-is-too-great",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": "9223372036854775808"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "an-integer-that-is-nothing",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Int"
+      }
+    ],
+    "values": {
+      "n": ""
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-that-is-not-one",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": "read(\"env:HOME\")"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-that-is-not-finite",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": "inf"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-number-that-is-no-number",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "n",
+        "member": "n",
+        "kind": "Float"
+      }
+    ],
+    "values": {
+      "n": "NaN"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-boolean-that-is-not-one",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "b",
+        "member": "b",
+        "kind": "Boolean"
+      }
+    ],
+    "values": {
+      "b": "yes"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-boolean-in-capitals",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "b",
+        "member": "b",
+        "kind": "Boolean"
+      }
+    ],
+    "values": {
+      "b": "True"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "what-is-not-told-is-told-by-the-value",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "a",
+        "member": "a",
+        "kind": "unknown"
+      },
+      {
+        "name": "b",
+        "member": "b",
+        "kind": "unknown"
+      },
+      {
+        "name": "c",
+        "member": "c",
+        "kind": "unknown"
+      },
+      {
+        "name": "d",
+        "member": "d",
+        "kind": "unknown"
+      },
+      {
+        "name": "e",
+        "member": "e",
+        "kind": "unknown"
+      }
+    ],
+    "values": {
+      "a": "42",
+      "b": "true",
+      "c": "0.5",
+      "d": "beta",
+      "e": "1 + 1"
+    },
+    "expect": {
+      "result": "ok",
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  a = 42\n  b = true\n  c = 0.5\n  d = \"beta\"\n  e = \"1 + 1\"\n}\n"
+    }
+  },
+  {
+    "name": "a-name-that-is-no-property",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "channel",
+        "member": "channel",
+        "kind": "String"
+      }
+    ],
+    "values": {
+      "chanel": "beta"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-value-for-a-treefile-that-takes-none",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "values": {
+      "channel": "beta"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "no-values",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "channel",
+        "member": "channel",
+        "kind": "String"
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n}\n"
+    }
+  }
+]
