@@ -3,8 +3,10 @@ package tree
 import (
 	"database/sql"
 	_ "embed"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -35,8 +37,6 @@ const (
 	Current = "current"
 	// DataDir is the directory in a tree that is the tree's own.
 	DataDir = ".ops"
-	// TreeFile is the name of a tree's configuration, in its own directory.
-	TreeFile = "tree.pkl"
 )
 
 // RegistrySchema is the statements that make the registry's table. It is the
@@ -77,11 +77,21 @@ func UserDir() (string, error) {
 	return "", errorf(orbital.CodeNoTree, "no tree: cannot locate the tree registry: neither XDG_CONFIG_HOME nor HOME is set")
 }
 
-// IsTree reports whether a directory is a tree: it has a configuration,
-// .ops/tree.pkl.
+// IsTree reports whether a directory is a tree: it has a tree's database,
+// .ops/state.db. That is a SQLite file that says it is one, in its first
+// bytes, which are all that is read.
 func IsTree(path string) bool {
-	info, err := os.Stat(filepath.Join(path, DataDir, TreeFile))
-	return err == nil && info.Mode().IsRegular()
+	file, err := os.Open(filepath.Join(path, DataDir, StateFile))
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	var start [72]byte
+	if _, err := io.ReadFull(file, start[:]); err != nil {
+		return false
+	}
+	// SQLite's own header, with the application's id in it
+	return string(start[:16]) == "SQLite format 3\x00" && binary.BigEndian.Uint32(start[68:72]) == StateApplicationID
 }
 
 // TreeOf returns the tree a program is run from, if it is in one: its file,

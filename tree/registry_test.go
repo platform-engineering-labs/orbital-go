@@ -58,7 +58,7 @@ func (s registryStep) run(t *testing.T, root, user string) (string, error) {
 	switch s.Op {
 	case "mktree":
 		fatal(os.MkdirAll(filepath.Join(at(s.Path), tree.DataDir), 0o755))
-		fatal(os.WriteFile(filepath.Join(at(s.Path), tree.DataDir, tree.TreeFile), nil, 0o644))
+		fatal(tree.MakeState(filepath.Join(at(s.Path), tree.DataDir, tree.StateFile), nil))
 		fatal(os.MkdirAll(filepath.Join(at(s.Path), "bin"), 0o755))
 		fatal(os.WriteFile(filepath.Join(at(s.Path), "bin", "ops"), nil, 0o755))
 	case "rmtree":

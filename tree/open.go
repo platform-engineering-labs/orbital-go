@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
@@ -112,88 +113,30 @@ func Init(root string, config Config) (*Tree, error) {
 	if err := make(lock, 0o644, func() error { return os.WriteFile(lock, nil, 0o644) }); err != nil {
 		return nil, err
 	}
-	// the database is there from the start, so that what only reads the
-	// tree finds one
-	state, err := OpenState(filepath.Join(data, StateFile), Writable)
-	if err != nil {
+	// The database is what makes the directory a tree. It is made last, and
+	// put in place whole with the configuration in it, so that there is
+	// never a tree that does not say what it is.
+	var settings []NamedSetting
+	for _, setting := range config.Settings() {
+		settings = append(settings, NamedSetting{Namespace: TreeNamespace, Setting: setting})
+	}
+	if err := MakeState(filepath.Join(data, StateFile), settings); err != nil {
 		return nil, err
 	}
-	if err := state.Close(); err != nil {
-		return nil, stateError(err)
-	}
-	// the configuration is what makes the directory a tree, and is written
-	// last and whole
-	staged, err := os.CreateTemp(data, ".tmp-*")
-	if err != nil {
-		return nil, ioAt(data, err)
-	}
-	defer os.Remove(staged.Name())
-	_, err = staged.WriteString(config.PKL())
-	if closing := staged.Close(); err == nil {
-		err = closing
-	}
-	if err == nil {
-		err = os.Chmod(staged.Name(), 0o644)
-	}
-	file := filepath.Join(data, TreeFile)
-	if err == nil {
-		err = os.Rename(staged.Name(), file)
-	}
-	if err != nil {
-		return nil, ioAt(file, err)
-	}
-	return open(root, Writable, func(string) (Config, error) { return config, nil })
+	return Open(root, Writable)
 }
 
-// InitGiven is [Init]: the tree that is opened has config as it was given,
-// and nothing is evaluated. The Rust implementation reads the configuration
-// of a tree it has made back from the file, and has this for a program that
-// keeps the configuration itself. Here a tree that was just made is never
-// read back, so the two are one, and this is for the program that says so.
-func InitGiven(root string, config Config) (*Tree, error) { return Init(root, config) }
-
-// OpenGiven is [Open], with the tree's configuration given and not read:
-// tree.pkl is not evaluated, and config is what the tree is opened with. The
-// directory is still a tree by having the file.
-//
-// This is for a program that keeps the configuration of its tree itself.
-// What the file says is not looked at, so a configuration that differs from
-// it is not noticed here.
-//
-// It fails as [Open] does, without what reading the configuration gives, and
-// with [orbital.CodeInvalidPlatform] for a configuration that no tree may
-// have.
-func OpenGiven(root string, access Access, config Config) (*Tree, error) {
-	if _, err := NewConfig(config.Platform); err != nil {
-		return nil, err
-	}
-	return open(root, access, func(string) (Config, error) { return config, nil })
-}
-
-// Open opens the tree at root, and reads its configuration with load, which
-// is given the path of the tree's tree.pkl. This package evaluates no Pkl:
-// the loader that does is treefile.Config, of the package treefile.
+// Open opens the tree at root.
 //
 // To read it, nothing is locked and nothing is asked of who runs this. To
 // change it, whoever runs this must be the tree's owner, and the tree's lock
 // is taken, and waited for while another change holds it.
 //
-// It fails with [orbital.CodeInvalidRequest] where load is nil, before
-// anything else is looked at; with [orbital.CodeInvalidTree] if there is no
-// tree at root; with what load gives; and with [orbital.CodePrivileged] and
-// [orbital.CodeNotOwner] to change a tree that is not the user's: see
-// [MayWrite].
-func Open(root string, access Access, load ConfigLoader) (*Tree, error) {
-	if load == nil {
-		return nil, errorf(orbital.CodeInvalidRequest,
-			"tree.pkl: no way to read the tree's configuration was given: give the configuration, or a loader such as treefile.Config")
-	}
-	return open(root, access, load)
-}
-
-// open opens a tree whose configuration load gives. A tree that was just
-// made has the one it was made with, and needs no Pkl to be told it.
-func open(root string, access Access, load ConfigLoader) (*Tree, error) {
+// It fails with [orbital.CodeInvalidTree] if there is no tree at root, and
+// where what its database says it is is not what a tree may be; and with
+// [orbital.CodePrivileged] and [orbital.CodeNotOwner] to change a tree that
+// is not the user's: see [MayWrite].
+func Open(root string, access Access) (*Tree, error) {
 	if !IsTree(root) {
 		return nil, errorf(orbital.CodeInvalidTree, "invalid tree: no tree found at %s", root)
 	}
@@ -223,13 +166,41 @@ func open(root string, access Access, load ConfigLoader) (*Tree, error) {
 		tree.lock = lock
 	}
 	// read once the lock is held, so that it is what the change sees
-	config, err := load(filepath.Join(data, TreeFile))
+	config, err := readConfig(filepath.Join(data, StateFile), access)
 	if err != nil {
 		tree.Close()
 		return nil, err
 	}
 	tree.config = config
 	return tree, nil
+}
+
+// readConfig reads what a tree is from its database. A tree that does not
+// say all of what it is is one as a new tree is, and says so from then on
+// where it may be written.
+func readConfig(path string, access Access) (Config, error) {
+	state, err := OpenState(path, access)
+	if err != nil {
+		return Config{}, err
+	}
+	defer state.Close()
+	said, err := state.Config(TreeNamespace)
+	if err != nil {
+		return Config{}, err
+	}
+	machine, hasMachine := orbital.CurrentPlatform()
+	config, err := ConfigOfSettings(said, machine, hasMachine)
+	if err != nil {
+		return Config{}, err
+	}
+	whole := config.Settings()
+	slices.SortFunc(whole, func(a, b Setting) int { return strings.Compare(a.Name, b.Name) })
+	if access == Writable && !slices.Equal(said, whole) {
+		if err := state.SetConfig(TreeNamespace, config.Settings()); err != nil {
+			return Config{}, err
+		}
+	}
+	return config, nil
 }
 
 // Close gives up the tree's lock, if it has it.
@@ -332,25 +303,16 @@ func (t *Tree) SetConfig(config Config) error {
 	if config == t.config {
 		return nil
 	}
-	data := t.DataDir()
-	staged, err := os.CreateTemp(data, ".tmp-*")
+	if _, err := NewConfig(config.Platform); err != nil {
+		return err
+	}
+	state, err := t.State()
 	if err != nil {
-		return ioAt(data, err)
+		return err
 	}
-	defer os.Remove(staged.Name())
-	_, err = staged.WriteString(config.PKL())
-	if closing := staged.Close(); err == nil {
-		err = closing
-	}
-	if err == nil {
-		err = os.Chmod(staged.Name(), 0o644)
-	}
-	file := filepath.Join(data, TreeFile)
-	if err == nil {
-		err = os.Rename(staged.Name(), file)
-	}
-	if err != nil {
-		return ioAt(file, err)
+	defer state.Close()
+	if err := state.SetConfig(TreeNamespace, config.Settings()); err != nil {
+		return err
 	}
 	t.config = config
 	t.Logger().Info("wrote tree configuration", "tree", t.root)

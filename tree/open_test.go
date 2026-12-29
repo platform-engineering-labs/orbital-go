@@ -61,7 +61,7 @@ func TestATreeIsMadeWithWhatEverybodyMayRead(t *testing.T) {
 		t.Error("a tree that is not root's is privileged")
 	}
 	made.Close()
-	for path, want := range map[string]os.FileMode{".ops": 0o755, ".ops/cache": 0o755, ".ops/tree.pkl": 0o644, ".ops/.lock": 0o644, ".ops/state.db": 0o644} {
+	for path, want := range map[string]os.FileMode{".ops": 0o755, ".ops/cache": 0o755, ".ops/.lock": 0o644, ".ops/state.db": 0o644} {
 		info, err := os.Stat(filepath.Join(root, path))
 		if err != nil || info.Mode().Perm() != want {
 			t.Errorf("%s: %v %v", path, info.Mode().Perm(), err)
@@ -72,11 +72,8 @@ func TestATreeIsMadeWithWhatEverybodyMayRead(t *testing.T) {
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 	}
-	if !slices.Equal(names, []string{".lock", "cache", "state.db", "tree.pkl"}) {
+	if !slices.Equal(names, []string{".lock", "cache", "state.db"}) {
 		t.Errorf("in .ops: %q", names)
-	}
-	if text, _ := os.ReadFile(filepath.Join(root, ".ops", "tree.pkl")); string(text) != linuxConfig(t).PKL() {
-		t.Errorf("tree.pkl: %q", text)
 	}
 	// a tree is made once
 	if _, err := tree.Init(root, linuxConfig(t)); codeOf(err) != "tree-exists" {
@@ -101,7 +98,7 @@ func TestATreeIsOpenedToReadOrToChange(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	config := linuxConfig(t)
 	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
-		if _, err := tree.OpenGiven(root, access, config); codeOf(err) != "invalid-tree" {
+		if _, err := tree.Open(root, access); codeOf(err) != "invalid-tree" {
 			t.Errorf("where there is none: %v", err)
 		}
 	}
@@ -111,15 +108,15 @@ func TestATreeIsOpenedToReadOrToChange(t *testing.T) {
 	}
 	made.Close()
 	// any number read at once, and while a change is made
-	reader, err := tree.OpenGiven(root, tree.ReadOnly, config)
+	reader, err := tree.Open(root, tree.ReadOnly)
 	if err != nil || reader.Config() != config || reader.StatePath() != filepath.Join(root, ".ops", "state.db") || reader.CacheDir() != filepath.Join(root, ".ops", "cache") {
 		t.Fatalf("to read: %v", err)
 	}
-	writer, err := tree.OpenGiven(root, tree.Writable, config)
+	writer, err := tree.Open(root, tree.Writable)
 	if err != nil {
 		t.Fatal(err)
 	}
-	another, err := tree.OpenGiven(root, tree.ReadOnly, config)
+	another, err := tree.Open(root, tree.ReadOnly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +134,7 @@ func TestATreeHasOneChangeAtATime(t *testing.T) {
 	}
 	opened := make(chan error, 1)
 	go func() {
-		second, err := tree.OpenGiven(root, tree.Writable, config)
+		second, err := tree.Open(root, tree.Writable)
 		if err == nil {
 			second.Close()
 		}
@@ -224,11 +221,10 @@ func TestRootBecomesTheOwnerOfAUsersTree(t *testing.T) {
 		}
 		os.Chmod(path, 0o755)
 	}
-	os.Chown(filepath.Join(users, ".ops", "tree.pkl"), owner, group)
 	os.Chown(filepath.Join(users, ".ops", ".lock"), owner, group)
 	os.Chown(filepath.Join(users, ".ops", "state.db"), owner, group)
 	// root does not change it as root
-	if _, err := tree.OpenGiven(users, tree.Writable, config); codeOf(err) != "not-owner" {
+	if _, err := tree.Open(users, tree.Writable); codeOf(err) != "not-owner" {
 		t.Fatalf("as root: %v", err)
 	}
 
@@ -239,7 +235,7 @@ func TestRootBecomesTheOwnerOfAUsersTree(t *testing.T) {
 		t.Fatalf("is now %d", os.Geteuid())
 	}
 	// and now changes it as its owner, and what it writes is the owner's
-	opened, err := tree.OpenGiven(users, tree.Writable, config)
+	opened, err := tree.Open(users, tree.Writable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +249,7 @@ func TestRootBecomesTheOwnerOfAUsersTree(t *testing.T) {
 		t.Errorf("written as %d:%d", stat.Uid, stat.Gid)
 	}
 	// it is not root for anything else either
-	if _, err := tree.OpenGiven(roots, tree.Writable, config); codeOf(err) != "privileged" {
+	if _, err := tree.Open(roots, tree.Writable); codeOf(err) != "privileged" {
 		t.Errorf("root's tree, as the user: %v", err)
 	}
 }

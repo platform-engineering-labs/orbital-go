@@ -1,66 +1,102 @@
 package tree_test
 
 import (
-	"encoding/json"
+	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	"github.com/platform-engineering-labs/pelz-go/vectortest"
 )
 
-// What reads a tree.pkl with Pkl is the package treefile, and the tests of
-// that are there, with the vectors. Here is what needs no Pkl.
+// The vectors are shared with the Rust implementation, which generates them.
 
-func TestATreeIsForAMachinesPlatform(t *testing.T) {
+type configOutcome struct {
+	Result     string   `json:"result"`
+	Platform   *string  `json:"platform"`
+	Security   *string  `json:"security"`
+	Reversible *uint16  `json:"reversible"`
+	Written    []string `json:"written"`
+}
+
+func (o configOutcome) String() string {
+	if o.Platform == nil {
+		return o.Result
+	}
+	return fmt.Sprintf("%s %s %s %d %q", o.Result, *o.Platform, *o.Security, *o.Reversible, o.Written)
+}
+
+type configCase struct {
+	Name     string        `json:"name"`
+	Settings []string      `json:"settings"`
+	Machine  *string       `json:"machine"`
+	Expect   configOutcome `json:"expect"`
+}
+
+func TestTreeConfigVectors(t *testing.T) {
+	vectortest.Run(t, "../testdata/vectors/tree_configs.json", 26,
+		func(c configCase) string { return c.Name },
+		func(t *testing.T, c configCase) {
+			var settings []tree.Setting
+			for _, short := range c.Settings {
+				name, value, _ := strings.Cut(short, "=")
+				// what it is written as is a record, and is not read
+				settings = append(settings, tree.Setting{Name: name, Kind: "String", Value: value})
+			}
+			var machine orbital.Platform
+			if c.Machine != nil {
+				var err error
+				if machine, err = orbital.ParsePlatform(*c.Machine); err != nil {
+					t.Fatal(err)
+				}
+			}
+			config, err := tree.ConfigOfSettings(settings, machine, c.Machine != nil)
+			got := configOutcome{Result: orbital.CodeOf(err)}
+			if err == nil {
+				platform, security := config.Platform.String(), string(config.Security)
+				got = configOutcome{Result: "ok", Platform: &platform, Security: &security, Reversible: &config.Reversible}
+				for _, one := range config.Settings() {
+					got.Written = append(got.Written, one.Name+":"+one.Kind+"="+one.Value)
+				}
+			}
+			if got.String() != c.Expect.String() {
+				t.Errorf("got %s, want %s (%v)", got, c.Expect, err)
+			}
+		})
+}
+
+func TestWhatIsWrittenIsReadBack(t *testing.T) {
 	for _, text := range []string{"linux-arm64", "linux-x8664", "darwin-arm64"} {
 		platform, _ := orbital.ParsePlatform(text)
-		if config, err := tree.NewConfig(platform); err != nil || config.Platform != platform {
-			t.Errorf("%s: %+v %v", text, config, err)
+		config, err := tree.NewConfig(platform)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, set := range []struct {
+			security   tree.Security
+			reversible uint16
+		}{{tree.SecurityDefault, 5}, {tree.SecurityOffline, 0}, {tree.SecurityDefault, 12}} {
+			config.Security, config.Reversible = set.security, set.reversible
+			if back, err := tree.ConfigOfSettings(config.Settings(), orbital.Platform{}, false); err != nil || back != config {
+				t.Errorf("%+v: %+v %v", config, back, err)
+			}
 		}
 	}
 	for _, text := range []string{"linux-all", "all-all", "darwin-all"} {
 		platform, _ := orbital.ParsePlatform(text)
-		if _, err := tree.NewConfig(platform); orbital.CodeOf(err) != "invalid-platform" {
+		if _, err := tree.NewConfig(platform); codeOf(err) != "invalid-platform" {
 			t.Errorf("%s: %v", text, err)
 		}
 	}
 }
 
-func TestAConfigurationIsWhatAFileEvaluatedTo(t *testing.T) {
-	evaluated := func() map[string]any {
-		return map[string]any{"os": "linux", "arch": "arm64", "security": "offline", "reversible": json.Number("12")}
-	}
-	want := linuxConfig(t)
-	want.Security, want.Reversible = tree.SecurityOffline, 12
-	if config, err := tree.ConfigOf(evaluated()); err != nil || config != want {
-		t.Errorf("%+v %v", config, err)
-	}
-	for what, change := range map[string]func(map[string]any){
-		"missing `os`":            func(fields map[string]any) { delete(fields, "os") },
-		"`arch` must be a string": func(fields map[string]any) { fields["arch"] = true },
-		"`security` must be \"default\" or \"offline\", found \"none\"": func(fields map[string]any) { fields["security"] = "none" },
-		"`reversible` is missing or not a number":                       func(fields map[string]any) { fields["reversible"] = "12" },
-		"`reversible` must be an integer from 0 to 65535":               func(fields map[string]any) { fields["reversible"] = json.Number("65536") },
-		"unknown field `more`":                                          func(fields map[string]any) { fields["more"] = "x" },
-	} {
-		fields := evaluated()
-		change(fields)
-		if _, err := tree.ConfigOf(fields); codeOf(err) != "invalid-tree" || err.Error() != "invalid tree: tree.pkl: "+what {
-			t.Errorf("%s: %v", what, err)
-		}
-	}
-	if _, err := tree.ConfigOf("text"); codeOf(err) != "invalid-tree" || err.Error() != "invalid tree: tree.pkl: expected an object" {
-		t.Errorf("not an object: %v", err)
-	}
-	every := evaluated()
-	every["arch"] = "all"
-	if _, err := tree.ConfigOf(every); codeOf(err) != "invalid-platform" {
-		t.Errorf("for every architecture: %v", err)
-	}
-}
-
-func TestATreeIsOpenedWithWhatALoaderReadsOfItsFile(t *testing.T) {
+// A tree says what it is in its database, and is opened with that: one that
+// says what no tree may be is refused, and one that says nothing is as a new
+// tree is.
+func TestATreeIsOpenedWithWhatItsDatabaseSays(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "tree")
 	config := linuxConfig(t)
 	config.Reversible = 2
@@ -69,65 +105,108 @@ func TestATreeIsOpenedWithWhatALoaderReadsOfItsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	made.Close()
-	// the loader is given the tree's file, and what it gives is the tree's
-	var asked []string
-	load := func(path string) (tree.Config, error) {
-		asked = append(asked, path)
-		return config, nil
-	}
 	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
-		opened, err := tree.Open(root, access, load)
+		opened, err := tree.Open(root, access)
 		if err != nil || opened.Config() != config || opened.Access() != access {
 			t.Fatalf("opened: %v %v", opened, err)
 		}
 		opened.Close()
 	}
-	file := filepath.Join(root, ".ops", "tree.pkl")
-	if len(asked) != 2 || asked[0] != file || asked[1] != file {
-		t.Errorf("asked for %q", asked)
+	state := func() *tree.State {
+		t.Helper()
+		opened, err := tree.OpenState(filepath.Join(root, ".ops", "state.db"), tree.Writable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return opened
 	}
-	// what the loader fails with is said, and the lock given up
-	refused := &orbital.Error{Code: orbital.CodeInvalidTree, Message: "invalid tree: tree.pkl: refused"}
-	refuse := func(string) (tree.Config, error) { return tree.Config{}, refused }
-	if _, err := tree.Open(root, tree.Writable, refuse); err != error(refused) {
-		t.Errorf("a loader that fails: %v", err)
+	said := func() []string {
+		t.Helper()
+		opened := state()
+		defer opened.Close()
+		settings, err := opened.Config(tree.TreeNamespace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []string
+		for _, one := range settings {
+			all = append(all, one.Name+"="+one.Value)
+		}
+		return all
 	}
-	opened, err := tree.Open(root, tree.Writable, load)
-	if err != nil {
-		t.Fatal(err)
+	if got := said(); !slices.Equal(got, []string{"arch=arm64", "os=linux", "reversible=2", "security=default"}) {
+		t.Errorf("the database says %q", got)
 	}
-	opened.Close()
-	// where there is no tree, nothing is read
-	asked = nil
-	if _, err := tree.Open(filepath.Join(root, "none"), tree.ReadOnly, load); codeOf(err) != "invalid-tree" || len(asked) != 0 {
-		t.Errorf("where there is none: %v, asked for %q", err, asked)
-	}
-}
 
-func TestATreeIsNotOpenedWithNoWayToReadItsConfiguration(t *testing.T) {
-	const said = "tree.pkl: no way to read the tree's configuration was given: give the configuration, or a loader such as treefile.Config"
-	root := filepath.Join(t.TempDir(), "tree")
-	// said whether there is a tree or not
-	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
-		if _, err := tree.Open(root, access, nil); codeOf(err) != "invalid-request" || err.Error() != said {
-			t.Errorf("where there is none: %v", err)
+	// a configuration that is not one a tree may have is said, to read and
+	// to change, and the lock was given up
+	set := func(value string) {
+		t.Helper()
+		opened := state()
+		defer opened.Close()
+		if err := opened.Set(tree.TreeNamespace, tree.Setting{Name: "security", Kind: "String", Value: value}); err != nil {
+			t.Fatal(err)
 		}
 	}
-	made, err := tree.Init(root, linuxConfig(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// and before the lock is waited for: the tree is open to be changed here
-	defer made.Close()
+	set("none")
 	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
-		if _, err := tree.Open(root, access, nil); codeOf(err) != "invalid-request" || err.Error() != said {
+		if _, err := tree.Open(root, access); codeOf(err) != "invalid-tree" {
 			t.Errorf("%v", err)
 		}
 	}
-	// with the configuration given, none is needed
-	opened, err := tree.OpenGiven(root, tree.ReadOnly, linuxConfig(t))
-	if err != nil {
+	set("offline")
+	opened, err := tree.Open(root, tree.Writable)
+	if err != nil || opened.Config().Security != tree.SecurityOffline {
+		t.Fatalf("%v %v", opened, err)
+	}
+	// it is written again whole, and its platform is not changed
+	changed := opened.Config()
+	changed.Reversible = 9
+	if err := opened.SetConfig(changed); err != nil {
 		t.Fatal(err)
 	}
+	other := changed
+	other.Platform, _ = orbital.ParsePlatform("darwin-arm64")
+	if err := opened.SetConfig(other); codeOf(err) != "invalid-platform" {
+		t.Errorf("%v", err)
+	}
 	opened.Close()
+	if got := said(); !slices.Equal(got, []string{"arch=arm64", "os=linux", "reversible=9", "security=offline"}) {
+		t.Errorf("the database says %q", got)
+	}
+
+	// A tree that does not say what it is is one as a new tree is: for this
+	// machine, where it is one a tree may be for. Read, it is not written;
+	// opened to be changed, it says so from then on.
+	empty := state()
+	if err := empty.SetConfig(tree.TreeNamespace, nil); err != nil {
+		t.Fatal(err)
+	}
+	empty.Close()
+	if machine, known := orbital.CurrentPlatform(); known {
+		fresh, _ := tree.NewConfig(machine)
+		reader, err := tree.Open(root, tree.ReadOnly)
+		if err != nil || reader.Config() != fresh {
+			t.Fatalf("%v %v", reader, err)
+		}
+		reader.Close()
+		if got := said(); len(got) != 0 {
+			t.Errorf("reading wrote %q", got)
+		}
+		writer, err := tree.Open(root, tree.Writable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writer.Close()
+		want := []string{"arch=" + machine.Arch.String(), "os=" + machine.OS.String(), "reversible=5", "security=default"}
+		if got := said(); !slices.Equal(got, want) {
+			t.Errorf("the database says %q, want %q", got, want)
+		}
+	}
+
+	// a directory with no database of a tree's is no tree, whatever else it
+	// has
+	if _, err := tree.Open(filepath.Join(root, "none"), tree.ReadOnly); codeOf(err) != "invalid-tree" {
+		t.Errorf("%v", err)
+	}
 }

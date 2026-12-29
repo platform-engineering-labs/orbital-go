@@ -303,7 +303,7 @@ func TestATreeThatWasOpenedToReadIsNotChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	made.Close()
-	opened, err := tree.OpenGiven(root, tree.ReadOnly, linuxConfig(t))
+	opened, err := tree.Open(root, tree.ReadOnly)
 	if err != nil {
 		t.Fatal(err)
 	}

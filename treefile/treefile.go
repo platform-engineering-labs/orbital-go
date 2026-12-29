@@ -1,25 +1,16 @@
-// Package treefile reads with Pkl what a tree is and is to be: a Treefile,
-// and a tree's own tree.pkl.
+// Package treefile reads with Pkl what a tree is to be: a Treefile.
 //
 // The packages tree and engine evaluate no Pkl, and a program that uses them
-// is built with nothing of Pkl in it. This package is where the two files
-// are evaluated, for a program that wants them read:
+// is built with nothing of Pkl in it. This package is where a Treefile is
+// evaluated, for a program that wants one read:
 //
 //   - [Load] evaluates a Treefile, which engine.Open.WithTreefile and
 //     engine.Orbital.ApplyTreefile make a tree be.
 //   - [Loader] evaluates a Treefile that takes properties, with the values
 //     it is given and those a tree kept: it is what
 //     engine.Open.WithTreefileAt is given. [Properties] says what they are.
-//   - [Config] is the loader that tree.Open and engine.Open.LoadConfig read
-//     a tree's configuration with, and [LoadConfig] is what it does.
 //
-// So a tree is opened with its file read:
-//
-//	opened, err := engine.Open{Which: engine.At(root), LoadConfig: treefile.Config(ctx)}.Open(ctx)
-//
-// A program that gives its tree's configuration as a value, with
-// engine.Open.Config or tree.OpenGiven, does not need this package, and
-// then needs neither Pkl nor cgo.
+// A tree itself is opened with no Pkl: what it is is in its database.
 //
 // Pkl is evaluated by the package schema, which says how a program is built
 // to evaluate it in itself: this package, and whatever imports it, is built
@@ -36,7 +27,6 @@ import (
 
 	"github.com/platform-engineering-labs/orbital-go/engine"
 	"github.com/platform-engineering-labs/orbital-go/schema"
-	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
 // Load evaluates the Treefile at path.
@@ -145,27 +135,3 @@ func (l loader) LoadWith(path string, values map[string]string) (*engine.Treefil
 // ctx: it is what engine.Open.WithTreefileAt and engine.Orbital.TreefileAt
 // are given.
 func Loader(ctx context.Context) engine.TreefileLoader { return loader{ctx} }
-
-// LoadConfig evaluates the tree.pkl at path.
-//
-// It may import the schema, Pkl's own modules and files. It reads nothing:
-// not the environment, not a property and not a file.
-//
-// It fails with [orbital.CodePkl] when it cannot be evaluated, with
-// [orbital.CodeInvalidTree] when what it evaluates to is not a tree's
-// configuration, and with [orbital.CodeInvalidPlatform] for a platform that
-// is not a machine's.
-func LoadConfig(ctx context.Context, path string) (tree.Config, error) {
-	evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "tree.pkl"})
-	if err != nil {
-		return tree.Config{}, err
-	}
-	return tree.ConfigOf(evaluated)
-}
-
-// Config returns the loader that reads a tree's configuration by evaluating
-// its tree.pkl with Pkl, as [LoadConfig] does and with ctx: it is what
-// tree.Open is given, and engine.Open.LoadConfig.
-func Config(ctx context.Context) tree.ConfigLoader {
-	return func(path string) (tree.Config, error) { return LoadConfig(ctx, path) }
-}

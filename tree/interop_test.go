@@ -76,7 +76,7 @@ func TestInterop(t *testing.T) {
 	}
 	other := filepath.Join(shared, "rust", "other")
 	fatal(os.MkdirAll(filepath.Join(other, tree.DataDir), 0o755))
-	fatal(os.WriteFile(filepath.Join(other, tree.DataDir, tree.TreeFile), nil, 0o644))
+	fatal(tree.MakeState(filepath.Join(other, tree.DataDir, tree.StateFile), nil))
 	fatal(registry.Add(orbital.Name("other"), other))
 	fatal(registry.Switch(orbital.Name("other")))
 	fatal(registry.Close())
@@ -94,7 +94,7 @@ func TestInterop(t *testing.T) {
 	fatal(store.Close())
 	work := filepath.Join(shared, "go", "tree")
 	fatal(os.MkdirAll(filepath.Join(work, tree.DataDir), 0o755))
-	fatal(os.WriteFile(filepath.Join(work, tree.DataDir, tree.TreeFile), nil, 0o644))
+	fatal(tree.MakeState(filepath.Join(work, tree.DataDir, tree.StateFile), nil))
 	registry, err = tree.OpenOrCreateRegistry(user)
 	fatal(err)
 	fatal(registry.Add(orbital.Name("work"), work))

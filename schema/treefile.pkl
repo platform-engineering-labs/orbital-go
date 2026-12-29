@@ -35,10 +35,13 @@ os: ("darwin"|"linux")?
 /// The architecture the tree's packages are for. Left out, as `os`.
 arch: ("arm64"|"x8664")?
 
-/// How what is installed is verified: see `tree.pkl`.
+/// How what is installed is verified: against the publisher's keys, looked
+/// up again when what the tree has of them has run out, or with `offline`
+/// against what the tree has, with nothing looked up.
 security: "default"|"offline" = "default"
 
-/// How many of the last transactions can be reversed: see `tree.pkl`.
+/// How many of the last transactions keep what they removed in the cache,
+/// so that they are reversed without fetching.
 reversible: UInt16 = 5
 
 /// A repository the tree takes packages from.

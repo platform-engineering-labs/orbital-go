@@ -433,9 +433,9 @@ func TestATreeThatWasOpenedToReadIsNotRefreshed(t *testing.T) {
 	o := newOutside(t)
 	o.publisher("a.example")
 	made := refreshTree(t, tree.SecurityDefault, "a.example")
-	root, config := made.Root(), made.Config()
+	root := made.Root()
 	made.Close()
-	opened := mustGet[*tree.Tree](t)(tree.OpenGiven(root, tree.ReadOnly, config))
+	opened := mustGet[*tree.Tree](t)(tree.Open(root, tree.ReadOnly))
 	defer opened.Close()
 	if _, err := opened.Refresh(o, refreshNow); codeOf(err) != "read-only" {
 		t.Errorf("%v", err)

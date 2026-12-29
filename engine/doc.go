@@ -21,16 +21,14 @@
 // # Pkl
 //
 // This package and the package tree evaluate no Pkl and import nothing that
-// does: they are built with no tags and no cgo. A tree's configuration is
-// given as a value, in [Open].Config, or is read by the loader the program
-// gives in [Open].LoadConfig, and one of the two is given wherever a tree
-// that is there is opened. A [Treefile] is given as a value too, and
-// [TreefileOf] makes one of what a file evaluated to.
+// does: they are built with no tags and no cgo. A tree is opened with
+// nothing of Pkl: what it is is in its database. A [Treefile] is given as a
+// value, and [TreefileOf] makes one of what a file evaluated to.
 //
 // What evaluates Pkl is the packages treefile, opkgfile and schema, which
 // are built with the tags libpkl and libpkl_static and Pkl's C library: a
-// program that wants a tree.pkl or a Treefile read imports treefile, for
-// treefile.Config and treefile.Load, and one that does not carries no Pkl.
+// program that wants a Treefile read imports treefile, for treefile.Load
+// and treefile.Loader, and one that does not carries no Pkl.
 //
 // # What that is made of
 //

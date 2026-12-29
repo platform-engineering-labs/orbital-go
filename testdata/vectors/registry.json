@@ -87,7 +87,7 @@
       },
       {
         "op": "run",
-        "path": "opt/pel/.ops/tree.pkl"
+        "path": "opt/pel/.ops/state.db"
       }
     ],
     "expect": {
@@ -107,7 +107,7 @@
       {
         "op": "symlink",
         "path": "opt/other/bin/ops",
-        "to": "opt/pel/.ops/tree.pkl"
+        "to": "opt/pel/.ops/state.db"
       },
       {
         "op": "rmtree",

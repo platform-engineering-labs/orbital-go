@@ -22,6 +22,16 @@ Added:
 
 Changed:
 
+- **A tree's configuration is in its database, and `tree.pkl` is gone.** What a tree is (its
+  platform, security and reversible) is the namespace `tree` of `config`, so **a tree is
+  opened with no Pkl and with nothing given**: `tree.Open(root, access)` and `engine.Open`
+  need no configuration and no loader. `Orbital.Set` and `Orbital.Unset` change it under its
+  rules, and the platform is not changed. A directory is a tree by having a tree's database
+  at `.ops/state.db`.
+- Removed with it: `engine.Open.Config` and `LoadConfig`, `tree.ConfigLoader`,
+  `tree.OpenGiven`, `tree.InitGiven`, `tree.ConfigOf`, `tree.Config.PKL`, `tree.TreeFile`,
+  `treefile.Config` and `treefile.LoadConfig`. `tree.ConfigOfSettings` and
+  `tree.Config.Settings` are how a configuration is read and written.
 - **A tree's database is version 2**, with a `config` table for what a tree is told:
   `State.Config` and `State.SetConfig`. One of version 1 is read as it is, and made version 2
   when it is opened to be changed. **A program built with an orbital-go from before this does

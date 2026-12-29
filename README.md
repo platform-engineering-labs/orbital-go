@@ -24,16 +24,14 @@ the package `tree`, and the engine, in the package `engine`, which is what a pro
 Orbital uses: its documentation says what is for a program and what is beneath.
 
 ```go
-// read a tree: nothing reaches outside it. Its tree.pkl is evaluated with
-// Pkl, by the loader of the package treefile
-opened, err := engine.Open{Which: engine.Current(), LoadConfig: treefile.Config(ctx)}.Open(ctx)
+// read a tree: nothing reaches outside it, and nothing of Pkl is needed
+opened, err := engine.Open{Which: engine.Current()}.Open(ctx)
 installed, err := opened.Installed()
 
 // change one: proposed, shown, and then applied
 online, err := dns.New() // package engine/dns: DNS, and the stores of repositories
 opened, err = engine.Open{
 	Which: engine.At("/opt/pel"), Writable: true, SwitchUser: true, Remote: online,
-	LoadConfig: treefile.Config(ctx),
 }.Open(ctx)
 report, err := opened.Refresh()
 for _, failure := range report.Failures() {
@@ -59,10 +57,13 @@ for _, change := range applied.Changes() {
 	fmt.Println(change.Name(), change.IsInstall(), change.IsChange(), change.IsRemoval())
 }
 
-// a tree whose configuration the program keeps itself: tree.pkl is not
-// evaluated, and the program is built with no Pkl in it. Every repository is
-// read in the channels given, with the trust list left as it is
-opened, err = engine.Open{Which: engine.At("/opt/pel"), Config: &config, Channels: channels}.Open(ctx)
+// every repository read in the channels given, with the trust list left as
+// it is
+opened, err = engine.Open{Which: engine.At("/opt/pel"), Channels: channels}.Open(ctx)
+
+// what a tree is, and what it was told: kept in its database, by namespace
+err = opened.Set(tree.TreeNamespace, tree.Setting{Name: "reversible", Kind: "Int", Value: "10"})
+settings, err := opened.Settings()
 
 // a repository of the trust list, by its one name
 name, err := repository.ParseRepositoryName("platform.engineering/pel")
@@ -86,25 +87,16 @@ Microsoft's.
 
 Pkl is apart in the same way. It is used in one place, the package `schema`, which has the Pkl
 modules and evaluates a file against them, and two packages read a file through it: `opkgfile`
-an Opkgfile, and `treefile` a Treefile and a tree's `tree.pkl`. Pkl is evaluated in the program
-itself, by Pkl's C library, so `schema`, `opkgfile` and `treefile`, and what imports them, are
-built with the tags `libpkl` and `libpkl_static`, with cgo and libpkl, and do not build without:
-see the documentation of `schema`. `tree` and `engine` import none of the three, so a program
-chooses how its tree's configuration is had, and with it whether it carries Pkl:
+an Opkgfile, and `treefile` a Treefile. Pkl is evaluated in the program itself, by Pkl's C
+library, so `schema`, `opkgfile` and `treefile`, and what imports them, are built with the tags
+`libpkl` and `libpkl_static`, with cgo and libpkl, and do not build without: see the
+documentation of `schema`. `tree` and `engine` import none of the three.
 
-```go
-// with the configuration given: no Pkl, no cgo, and tree.pkl is not read
-config, err := tree.NewConfig(platform)
-opened, err := engine.Open{Which: engine.At("/opt/pel"), Config: &config}.Open(ctx)
-
-// with tree.pkl evaluated: the program imports treefile, and is built with libpkl
-opened, err = engine.Open{Which: engine.At("/opt/pel"), LoadConfig: treefile.Config(ctx)}.Open(ctx)
-```
-
-One of the two is given wherever a tree that is there is opened, and with neither that is an
-error, `invalid-request`. `tree.Open(root, access, treefile.Config(ctx))` and
-`tree.OpenGiven(root, access, config)` are the same two ways a layer down, and
-`treefile.Load(ctx, path)` reads the Treefile that `engine.Open.WithTreefile` is given.
+**A tree is opened with no Pkl.** What a tree is (its platform, how it verifies, and how much
+it keeps to reverse) is in its database, in the namespace `tree` of its `config`, so
+`engine.Open{Which: engine.At("/opt/pel")}.Open(ctx)` and `tree.Open(root, access)` need
+nothing given and nothing evaluated. A program carries Pkl only to read a Treefile, with
+`treefile.Load(ctx, path)`, or one that takes properties, with `treefile.Loader(ctx)`.
 
 ## Use
 

@@ -32,6 +32,10 @@ const (
 	// PropertiesNamespace is the namespace of config that holds the values a
 	// Treefile was applied with.
 	PropertiesNamespace = "properties"
+	// TreeNamespace is the namespace of config that holds what the tree
+	// itself is: the platform it is for, how it verifies, and how much it
+	// keeps to reverse.
+	TreeNamespace = "tree"
 )
 
 // StateUpgrade1 is the statements that make a database of version 1 one of
@@ -203,7 +207,7 @@ func OpenState(path string, access Access) (*State, error) {
 	case access == ReadOnly:
 		mode = "ro"
 	case !there:
-		if err := createState(absolute); err != nil {
+		if err := createState(absolute, nil); err != nil {
 			return nil, err
 		}
 	}
@@ -389,7 +393,17 @@ func (s *State) SetConfig(namespace string, settings []Setting) error {
 	return nil
 }
 
-func createState(path string) error {
+// MakeState makes the database at path, with settings in it from the start:
+// it is put in place whole, so that there is never one without them.
+func MakeState(path string, settings []NamedSetting) error {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return ioAt(path, err)
+	}
+	return createState(absolute, settings)
+}
+
+func createState(path string, settings []NamedSetting) error {
 	dir := filepath.Dir(path)
 	// made under another name and put in place whole, and for everybody to
 	// read, whatever the mask of the process is
@@ -409,6 +423,14 @@ func createState(path string) error {
 		StateSchema,
 	} {
 		if _, err := db.Exec(statement); err != nil {
+			db.Close()
+			return stateError(err)
+		}
+	}
+	for _, one := range settings {
+		_, err := db.Exec("INSERT INTO config (namespace, name, type, value) VALUES (?1, ?2, ?3, ?4)",
+			one.Namespace, one.Name, one.Kind, one.Value)
+		if err != nil {
 			db.Close()
 			return stateError(err)
 		}

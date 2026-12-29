@@ -75,7 +75,7 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	path := withProperties(t, dir, "")
 	loader := treefile.Loader(ctx)
 	apply := func(path string, forget bool, given map[string]string) (*engine.Orbital, *engine.Treefile, error) {
-		open := engine.Open{Which: engine.At(root), LoadConfig: treefile.Config(ctx)}
+		open := engine.Open{Which: engine.At(root)}
 		return open.WithTreefileAt(ctx, loader, path, given, forget)
 	}
 	applied := func(path string, forget bool, given map[string]string) (*engine.Orbital, *engine.Treefile) {
