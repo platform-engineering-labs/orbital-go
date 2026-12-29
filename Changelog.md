@@ -16,6 +16,11 @@ Added:
 - **A tree keeps the values its Treefile was applied with**, and a property that is not given
   has the value that was kept: `engine.ResolveTreefile`, `Orbital.Properties` and
   `Orbital.KeepProperties`. A property marked `@Sensitive` is not kept.
+- **A tree keeps the Treefile that was applied to it**, at `.ops/Treefile`, and
+  `Open.WithTreefileAt` with no path applies it again: with none kept that is the new code
+  `no-treefile`. `Orbital.KeepTreefile` and `Orbital.KeptTreefile` are it. A Treefile whose
+  copy does not evaluate to what it says, as one that imports files beside it does not, is not
+  kept.
 - **What a tree keeps is set and unset one at a time**, by its namespace and name:
   `Orbital.Set`, `Orbital.Unset` and `Orbital.Settings`, over `State.Set`, `State.Unset` and
   `State.Settings`.

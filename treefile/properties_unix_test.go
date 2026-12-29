@@ -187,6 +187,22 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	}
 	opened.Close()
 
+	// The tree keeps the Treefile it was applied with, and applies it again
+	// with none given: with what it kept of its properties.
+	keptText, _ := os.ReadFile(filepath.Join(root, ".ops", "Treefile"))
+	wasText, _ := os.ReadFile(path)
+	if len(keptText) == 0 || string(keptText) != string(wasText) {
+		t.Errorf("the tree keeps %q", keptText)
+	}
+	opened, file = applied("", false, nil)
+	if packages(file) != "a.example/app@1.0.0" {
+		t.Errorf("the kept Treefile says %s", packages(file))
+	}
+	if _, has := opened.KeptTreefile(); !has {
+		t.Error("the tree keeps no Treefile")
+	}
+	opened.Close()
+
 	// a value that will not do is refused by the Treefile's own types
 	for _, bad := range [][3]string{
 		{"channel", "nightly", "pkl"},

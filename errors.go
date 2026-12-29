@@ -102,7 +102,10 @@ const (
 	// Also from the tree package: no tree to act on; no tree of a name or
 	// at a path in the registry; a tree that is registered already; and a
 	// directory that is not a tree, or a registry that is not one.
-	CodeNoTree      Code = "no-tree"
+	CodeNoTree Code = "no-tree"
+	// CodeNoTreefile: no Treefile was given, and the tree keeps none to
+	// apply again.
+	CodeNoTreefile  Code = "no-treefile"
 	CodeNoSuchTree  Code = "no-such-tree"
 	CodeTreeExists  Code = "tree-exists"
 	CodeInvalidTree Code = "invalid-tree"

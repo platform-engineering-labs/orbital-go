@@ -4,11 +4,13 @@ package engine_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -950,5 +952,132 @@ func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 	defer again.Close()
 	if config := again.Config(); config.Security != tree.SecurityDefault || config.Reversible != 9 || config.Platform.String() != "linux-arm64" {
 		t.Errorf("opened with %+v", config)
+	}
+}
+
+// byText is a loader that evaluates no Pkl: a Treefile is the number of
+// transactions that can be reversed, written out, or `beside`, which is the
+// number in the file `count` beside it, as a Treefile that imports is.
+type byText struct{}
+
+func (byText) Properties(string) ([]engine.Property, error) { return nil, nil }
+
+func (byText) LoadWith(path string, _ map[string]string) (*engine.Treefile, error) {
+	text, err := os.ReadFile(path)
+	if err != nil {
+		return nil, &orbital.Error{Code: orbital.CodePkl, Message: err.Error()}
+	}
+	count := strings.TrimSpace(string(text))
+	if count == "beside" {
+		beside, err := os.ReadFile(filepath.Join(filepath.Dir(path), "count"))
+		if err != nil {
+			return nil, &orbital.Error{Code: orbital.CodePkl, Message: "cannot find module `count`"}
+		}
+		count = strings.TrimSpace(string(beside))
+	}
+	reversible, err := json.Number(count).Int64()
+	if err != nil {
+		return nil, &orbital.Error{Code: orbital.CodePkl, Message: err.Error()}
+	}
+	return engine.TreefileOf(map[string]any{"os": "linux", "arch": "arm64", "reversible": json.Number(strconv.FormatInt(reversible, 10))})
+}
+
+// A tree keeps the Treefile that was applied to it, and it is the one that
+// is applied where none is given: but one that imports what is beside it is
+// not kept, since a copy of it alone does not say what it says.
+func TestATreeKeepsTheTreefileThatWasAppliedToIt(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "tree")
+	write := func(name, text string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	apply := func(path string) (*engine.Orbital, *engine.Treefile, error) {
+		return engine.Open{Which: engine.At(root)}.WithTreefileAt(t.Context(), byText{}, path, nil, false)
+	}
+	kept := filepath.Join(root, ".ops", "Treefile")
+
+	// with none given, and no tree to keep one, there is none: and no tree
+	// is made
+	if _, _, err := apply(""); codeOf(err) != "no-treefile" {
+		t.Fatalf("%v", err)
+	}
+	if _, err := os.Stat(root); err == nil {
+		t.Fatal("a tree was made")
+	}
+
+	// the one that is applied is kept, whole
+	first := write("Treefile", "3\n")
+	opened, file, err := apply(first)
+	if err != nil || file.Reversible != 3 {
+		t.Fatalf("%v %v", file, err)
+	}
+	if path, has := opened.KeptTreefile(); !has || path != kept {
+		t.Errorf("kept at %q, %v", path, has)
+	}
+	if text, _ := os.ReadFile(kept); string(text) != "3\n" {
+		t.Errorf("kept %q", text)
+	}
+	opened.Close()
+
+	// and is the one that is applied with none given, whatever became of
+	// the file it was
+	write("Treefile", "8\n")
+	opened, file, err = apply("")
+	if err != nil || file.Reversible != 3 || opened.Tree().Config().Reversible != 3 {
+		t.Fatalf("%v %v", file, err)
+	}
+	// to see what applying it would do, too
+	if seen, err := opened.TreefileAt(byText{}, "", nil, false); err != nil || seen.Reversible != 3 {
+		t.Errorf("%v %v", seen, err)
+	}
+	// the one the tree keeps, applied again by its path, is kept as it is
+	if stayed, err := opened.KeepTreefile(byText{}, kept); err != nil || !stayed {
+		t.Errorf("%v %v", stayed, err)
+	}
+	opened.Close()
+
+	// another that is applied takes its place
+	opened, file, err = apply(first)
+	if err != nil || file.Reversible != 8 {
+		t.Fatalf("%v %v", file, err)
+	}
+	opened.Close()
+	if text, _ := os.ReadFile(kept); string(text) != "8\n" {
+		t.Errorf("kept %q", text)
+	}
+
+	// One that says what it says by what is beside it is applied, and not
+	// kept: and the one that was kept is taken away, so that an old one is
+	// not applied in its place.
+	write("count", "6\n")
+	importing := write("Importing", "beside\n")
+	opened, file, err = apply(importing)
+	if err != nil || file.Reversible != 6 {
+		t.Fatalf("%v %v", file, err)
+	}
+	if _, has := opened.KeptTreefile(); has {
+		t.Error("a Treefile that imports was kept")
+	}
+	if _, err := opened.TreefileAt(byText{}, "", nil, false); codeOf(err) != "no-treefile" {
+		t.Errorf("%v", err)
+	}
+	opened.Close()
+	if _, _, err := apply(""); codeOf(err) != "no-treefile" {
+		t.Errorf("%v", err)
+	}
+
+	// a tree that was opened to read keeps nothing
+	reader, err := engine.Open{Which: engine.At(root)}.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if _, err := reader.KeepTreefile(byText{}, first); codeOf(err) != "read-only" {
+		t.Errorf("%v", err)
 	}
 }
