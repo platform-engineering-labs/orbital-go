@@ -24,6 +24,8 @@ concurrency:
 jobs:
   interop:
     runs-on: ubuntu-latest
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:

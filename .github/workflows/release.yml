@@ -25,6 +25,8 @@ jobs:
   # Nothing is tagged or published unless every check here passes.
   verify:
     runs-on: ubuntu-latest
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 60
     steps:
       - name: Releases are cut from main
         if: github.ref != 'refs/heads/main'
@@ -73,6 +75,8 @@ jobs:
   release:
     needs: verify
     runs-on: ubuntu-latest
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 60
     permissions:
       contents: write # to create the tag and the release
     steps:

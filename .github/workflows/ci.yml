@@ -20,6 +20,8 @@ jobs:
   # restores it, or builds it. The job without-pkl has none.
   check:
     runs-on: ubuntu-latest
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -50,6 +52,8 @@ jobs:
             runner: macos-latest
     name: test (${{ matrix.platform }}, ${{ matrix.go }})
     runs-on: ${{ matrix.runner }}
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -88,6 +92,8 @@ jobs:
   # no tags and no cgo. Only treefile, opkgfile and schema evaluate Pkl.
   without-pkl:
     runs-on: ubuntu-latest
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 30
     env:
       CGO_ENABLED: "0"
       PURE: . ./archive ./solve ./repository/... ./tree ./engine/...
@@ -125,6 +131,8 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
+    # a job that hangs is stopped, and is not left to run for six hours
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
