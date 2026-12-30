@@ -21,11 +21,18 @@ func withProperties(t *testing.T, dir, more string) string {
 	t.Helper()
 	text := `extends "orbital:/treefile.pkl"
 
-properties: Props
+properties: Given
 
-class Props {
+class Given {
   /// The channel to install from.
   channel: "stable"|"beta" = "stable"
+
+  /// What is no String, Int, Float or Boolean, and is given no value.
+  labels: Listing<String> = new { "one" }
+
+  /// How much of the tree's priority it has. A type by another name, with
+  /// no default to tell it by.
+  priority: UInt32?
 
   /// Whether the tool is installed too.
   tool: Boolean = false
@@ -123,6 +130,8 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 		"app-version/appVersion/String/-/false",
 		"channel/channel/String/stable/false",
 		"history/history/Int/5/false",
+		`labels/labels/other/["one"]/false`,
+		"priority/priority/Int/-/false",
 		"token/token/String/-/true",
 		"tool/tool/Boolean/false/false",
 	}
@@ -226,6 +235,9 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 		{"tool", `read("env:HOME") != null`, "invalid-treefile"},
 		{"tool", "maybe", "invalid-treefile"},
 		{"chanel", "beta", "invalid-treefile"},
+		// one that is none of the four is given no value
+		{"labels", "two", "invalid-treefile"},
+		{"priority", "-1", "pkl"},
 	} {
 		opened, _, err := apply(path, false, map[string]string{bad[0]: bad[1]})
 		if orbital.CodeOf(err) != bad[2] {

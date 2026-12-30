@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -12,7 +13,7 @@ import (
 )
 
 // A Treefile may take properties: values it is given when it is applied. It
-// declares them as the members of a class named Props, and still reads
+// declares them as the members of a class of its own, and still reads
 // nothing: whoever applies it asks it what its properties are, and writes
 // the values into a module that amends it. This file is what is written;
 // evaluating it is package treefile's, which has Pkl.
@@ -25,9 +26,9 @@ const (
 	PropertyInt     PropertyKind = "Int"
 	PropertyFloat   PropertyKind = "Float"
 	PropertyBoolean PropertyKind = "Boolean"
-	// PropertyUnknown: it could not be told. A value that is a number or a
-	// Boolean is written as one, and anything else as a string.
-	PropertyUnknown PropertyKind = "unknown"
+	// PropertyOther: it is none of them, a listing say. The property has
+	// the value the Treefile gives it, and cannot be given one.
+	PropertyOther PropertyKind = "other"
 )
 
 func propertyKindOf(text string) PropertyKind {
@@ -35,15 +36,16 @@ func propertyKindOf(text string) PropertyKind {
 	case PropertyString, PropertyInt, PropertyFloat, PropertyBoolean:
 		return kind
 	}
-	return PropertyUnknown
+	return PropertyOther
 }
 
-// Property is a property a Treefile takes: a member of its class Props.
+// Property is a property a Treefile takes: a member of the class its
+// properties is of.
 type Property struct {
 	// Name is the name it is given by: the member's, or the one its @Flag
 	// says.
 	Name string
-	// Member is the member of Props it is.
+	// Member is the member of the class it is.
 	Member string
 	Kind   PropertyKind
 	// Default is what it is where no value is given, as text, and
@@ -171,12 +173,7 @@ func (p Property) Literal(value string) (string, error) {
 		}
 		return not("true or false")
 	}
-	for _, as := range []func(string) (string, bool){intLiteral, booleanLiteral, floatLiteral} {
-		if written, is := as(value); is {
-			return written, nil
-		}
-	}
-	return quotedPkl(value), nil
+	return "", invalidTreefile("property %s cannot be given a value: it is not a String, an Int, a Float or a Boolean", p.Name)
 }
 
 // ModuleURI returns the URI of a file whose whole path is path, as Pkl names
@@ -201,11 +198,11 @@ func ModuleURI(path string) string {
 // properties are. It evaluates to properties, a mapping from each property's
 // name to what is said of it, which [PropertiesOf] reads.
 func AskingModule(uri string) string {
-	// The class is found by its name, which is why it has one. A Treefile
-	// that does not amend the schema has no properties at all, and takes
-	// none.
+	// The class is the one the Treefile's properties is of, whatever it is
+	// named. A Treefile that does not amend the schema has no properties at
+	// all, and takes none.
 	return "import \"pkl:reflect\"\nimport " + quotedPkl(uri) +
-		" as t\n\nproperties = if (t.toMap().getOrNull(\"properties\") == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
+		" as t\n\nproperties = if (t.toMap().getOrNull(\"properties\") == null) new Mapping {} else t.described(reflect.Class(t.properties.getClass()))\n"
 }
 
 // AmendingModule returns the module that is the Treefile at uri with values
@@ -260,8 +257,13 @@ func PropertiesOf(evaluated any) []Property {
 			one.Default, one.HasDefault = fallback, true
 		case float64:
 			one.Default, one.HasDefault = strconv.FormatFloat(fallback, 'f', -1, 64), true
+		case bool:
+			one.Default, one.HasDefault = strconv.FormatBool(fallback), true
 		default:
-			one.Default, one.HasDefault = fmt.Sprint(fallback), true
+			// what is none of them, a listing say, is said as JSON
+			if written, err := json.Marshal(fallback); err == nil {
+				one.Default, one.HasDefault = string(written), true
+			}
 		}
 		properties = append(properties, one)
 	}

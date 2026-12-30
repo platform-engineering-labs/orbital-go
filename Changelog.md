@@ -3,6 +3,22 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Changed:
+
+- **The class of a Treefile's properties need not be named `Props`.** It is whichever class
+  `properties` is declared to be.
+- **A property that is no `String`, `Int`, `Float` or `Boolean` cannot be given a value**: it
+  has the value the Treefile gives it, and `Property.Literal` is `invalid-treefile` for it.
+  Its kind is `PropertyOther`, `other`, in the place of `PropertyUnknown`, `unknown`, and
+  what was given is no longer written as whatever it looked like. Its default is said as
+  JSON.
+- A property of a type by another name, `UInt16` or a `typealias` of the Treefile's own, is
+  known for the `Int` or `String` it is whether or not it has a default.
+- `schema/treefile.pkl` is orbitalv3's, whose two functions are written plainly now that
+  `pklr` 9.0.1 evaluates them as Pkl does.
+
 ## v0.14.0 - 2026-12-29
 
 Added:

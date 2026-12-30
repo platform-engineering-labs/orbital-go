@@ -23,7 +23,7 @@
     "path": "file:///srv/Treefile",
     "expect": {
       "result": "ok",
-      "text": "import \"pkl:reflect\"\nimport \"file:///srv/Treefile\" as t\n\nproperties = if (t.toMap().getOrNull(\"properties\") == null) new Mapping {} else t.described(reflect.Class(t.Props))\n"
+      "text": "import \"pkl:reflect\"\nimport \"file:///srv/Treefile\" as t\n\nproperties = if (t.toMap().getOrNull(\"properties\") == null) new Mapping {} else t.described(reflect.Class(t.properties.getClass()))\n"
     }
   },
   {
@@ -499,46 +499,45 @@
     }
   },
   {
-    "name": "what-is-not-told-is-told-by-the-value",
+    "name": "a-property-of-another-type-is-given-none",
     "kind": "amend",
     "path": "file:///srv/Treefile",
     "properties": [
       {
-        "name": "a",
-        "member": "a",
-        "kind": "unknown"
-      },
-      {
-        "name": "b",
-        "member": "b",
-        "kind": "unknown"
-      },
-      {
-        "name": "c",
-        "member": "c",
-        "kind": "unknown"
-      },
-      {
-        "name": "d",
-        "member": "d",
-        "kind": "unknown"
-      },
-      {
-        "name": "e",
-        "member": "e",
-        "kind": "unknown"
+        "name": "names",
+        "member": "names",
+        "kind": "other"
       }
     ],
     "values": {
-      "a": "42",
-      "b": "true",
-      "c": "0.5",
-      "d": "beta",
-      "e": "1 + 1"
+      "names": "a"
+    },
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-property-of-another-type-is-left-as-it-is",
+    "kind": "amend",
+    "path": "file:///srv/Treefile",
+    "properties": [
+      {
+        "name": "names",
+        "member": "names",
+        "kind": "other"
+      },
+      {
+        "name": "channel",
+        "member": "channel",
+        "kind": "String"
+      }
+    ],
+    "values": {
+      "channel": "beta"
     },
     "expect": {
       "result": "ok",
-      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  a = 42\n  b = true\n  c = 0.5\n  d = \"beta\"\n  e = \"1 + 1\"\n}\n"
+      "text": "amends \"file:///srv/Treefile\"\n\nproperties {\n  channel = \"beta\"\n}\n"
     }
   },
   {
