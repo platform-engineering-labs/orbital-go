@@ -710,13 +710,13 @@ func TestWhatATreefileThatWasEvaluatedTellsATreeIsInItsNamespaces(t *testing.T) 
 
 	// A number that is whole and is no integer is a Float still, and a
 	// namespace with nothing said of it is there, with nothing in it.
-	kinds := write("Kinds", "  [\"app\"] {\n    whole = 2.0\n    ratio = 0.5\n    debug = false\n    `log-level` = \"info\"\n    nothing = null\n    hostnames { \"a.example\"; \"b.example\" }\n"+
+	kinds := write("Kinds", "  [\"app\"] {\n    whole = 2.0\n    ratio = 0.5\n    debug = false\n    `log-level` = \"info\"\n    unsaid = null\n    `new` = \"n\"\n    hostnames { \"a.example\"; \"b.example\" }\n"+
 		"    upstreams = new Mapping { [\"api\"] = new Mapping { [\"weight\"] = 3; [\"url\"] = \"http://10.0.0.5\" } }\n  }\n  [\"empty\"] {}\n")
 	file, err := treefile.Load(ctx, kinds)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := settingsOf(file.Told["app"]); got != `debug:Boolean=false hostnames:other=["a.example","b.example"] log-level:String=info ratio:Float=0.5 `+
+	if got := settingsOf(file.Told["app"]); got != `debug:Boolean=false hostnames:other=["a.example","b.example"] log-level:String=info new:String=n ratio:Float=0.5 `+
 		`upstreams:other={"api":{"url":"http://10.0.0.5","weight":3}} whole:Float=2.0` {
 		t.Errorf("app is told %s", got)
 	}

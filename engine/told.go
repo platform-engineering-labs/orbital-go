@@ -327,8 +327,57 @@ func settingValue(setting tree.Setting) any {
 	return text
 }
 
+// PklKeywords are the words Pkl keeps for itself, and those it keeps for
+// later: none is a name as it is.
+var PklKeywords = []string{
+	"abstract",
+	"amends",
+	"as",
+	"case",
+	"class",
+	"const",
+	"delete",
+	"else",
+	"extends",
+	"external",
+	"false",
+	"fixed",
+	"for",
+	"function",
+	"hidden",
+	"if",
+	"import",
+	"in",
+	"is",
+	"let",
+	"local",
+	"module",
+	"new",
+	"nothing",
+	"null",
+	"open",
+	"out",
+	"outer",
+	"override",
+	"protected",
+	"read",
+	"record",
+	"super",
+	"switch",
+	"this",
+	"throw",
+	"trace",
+	"true",
+	"typealias",
+	"unknown",
+	"vararg",
+	"when",
+	"_",
+}
+
 // member is a name as a member of an object is written: as it is where it
-// is a name Pkl takes, and between backticks where it is not.
+// is a name Pkl takes, and between backticks where it is not, or is a word
+// Pkl keeps for itself.
 func member(name string) string {
 	plain := name != ""
 	for index, c := range []byte(name) {
@@ -337,7 +386,7 @@ func member(name string) string {
 			plain = false
 		}
 	}
-	if plain {
+	if plain && !slices.Contains(PklKeywords, name) {
 		return name
 	}
 	return "`" + name + "`"

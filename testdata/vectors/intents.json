@@ -679,6 +679,77 @@
     }
   },
   {
+    "name": "a-name-that-is-a-word-of-pkl",
+    "said": [
+      {
+        "config": {
+          "app": {
+            "News": 2,
+            "_": true,
+            "a.b": 3,
+            "new": "x",
+            "nothing": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "config": {
+          "app": {
+            "News": 2,
+            "_": true,
+            "a.b": 3,
+            "new": "x",
+            "nothing": 1
+          }
+        },
+        "packages": [],
+        "repositories": []
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {}\n\npackages {}\n\nconfig {\n  [\"app\"] {\n    News = 2\n    `_` = true\n    `a.b` = 3\n    `new` = \"x\"\n    `nothing` = 1\n  }\n}\n",
+      "rows": [
+        [
+          "config",
+          "app",
+          "namespace",
+          ""
+        ],
+        [
+          "config",
+          "app.News",
+          "Int",
+          "2"
+        ],
+        [
+          "config",
+          "app._",
+          "Boolean",
+          "true"
+        ],
+        [
+          "config",
+          "app.a.b",
+          "Int",
+          "3"
+        ],
+        [
+          "config",
+          "app.new",
+          "String",
+          "x"
+        ],
+        [
+          "config",
+          "app.nothing",
+          "Int",
+          "1"
+        ]
+      ]
+    }
+  },
+  {
     "name": "the-namespace-of-the-tree-is-not-said",
     "said": [
       {

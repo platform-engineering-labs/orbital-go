@@ -51,7 +51,7 @@ func sameIntent(a, b *engine.Intent) bool {
 }
 
 func TestIntentVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/intents.json", 18,
+	vectortest.Run(t, "../testdata/vectors/intents.json", 19,
 		func(c intentCase) string { return c.Name },
 		func(t *testing.T, c intentCase) {
 			came := func() (*engine.Intent, *tree.RecordedIntent, error) {
