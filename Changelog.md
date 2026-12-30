@@ -3,6 +3,10 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.15.4 - 2026-12-30
+
+No change to the library: the version is orbitalv3's, whose setup script changed.
+
 ## v0.15.3 - 2026-12-30
 
 No change to the library: the version is orbitalv3's, whose setup script changed.
