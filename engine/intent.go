@@ -411,7 +411,17 @@ func WorkOut(loader TreefileLoader, recorded *Intent, kept []tree.Setting, asked
 		return nil, err
 	}
 	intent.Properties = laid(intent.Properties, properties)
-	intent.Layers = append(intent.Layers, layers...)
+	// A Treefile that is laid over itself is there once: the same one
+	// applied again and again does not make the intent longer. Only one
+	// that follows itself is so, since laid over another it is what holds.
+	for _, layer := range layers {
+		if last := len(intent.Layers) - 1; last >= 0 && intent.Layers[last].Source == layer.Source {
+			layer.Mode = intent.Layers[last].Mode
+			intent.Layers[last] = layer
+			continue
+		}
+		intent.Layers = append(intent.Layers, layer)
+	}
 	// what was kept for a property of these Treefiles is left out with the
 	// rest, where it is to be: what other Treefiles were given stays
 	theirs := func(setting tree.Setting) bool {

@@ -3,6 +3,14 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.15.2 - 2026-12-30
+
+Changed:
+
+- **A Treefile that is laid over itself is recorded once.** `WithIntent` with the same
+  Treefile as a layer, as it was written, does not add to the Treefiles the tree's intent
+  is from.
+
 ## v0.15.1 - 2026-12-30
 
 No change to the library: the version is orbitalv3's, whose setup script changed.

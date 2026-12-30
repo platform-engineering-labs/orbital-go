@@ -458,6 +458,24 @@ func TestATreefileIsLaidOverTheIntentOfATree(t *testing.T) {
 		t.Errorf("%v", modes(seen.Intent))
 	}
 	opened.Close()
+	// One that is laid over itself is there once, however often: but laid
+	// over another it is there again, since it is what holds then.
+	for range 2 {
+		opened, outcome = with(open(), true, last)
+		if len(outcome.Intent.Layers) != 3 || outcome.Intent.Layers[0].Mode != "exact" {
+			t.Errorf("%v", modes(outcome.Intent))
+		}
+		if operations := proposed(opened, outcome).Operations(); len(operations) != 0 {
+			t.Errorf("%v", operations)
+		}
+		opened.Close()
+	}
+	planner := mustGet[*engine.Orbital](t)(open().Open(t.Context()))
+	seen = mustGet[*engine.Outcome](t)(planner.PlanIntent(bySaid{}, asking(true, false, nil, app, app, last, last)))
+	if len(seen.Intent.Layers) != 5 {
+		t.Errorf("%v", modes(seen.Intent))
+	}
+	planner.Close()
 
 	// The intent, applied with no Treefile, is what the tree is made
 	// exactly: what was installed and added by hand is taken away.
