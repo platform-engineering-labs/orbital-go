@@ -71,6 +71,14 @@ func (i *Intent) Record() *tree.RecordedIntent {
 	for _, request := range i.Said.Packages {
 		row("package", request.Reference.String(), "", request.String())
 	}
+	// a namespace is said, and then each setting of it: so that one with
+	// nothing said of it is there still
+	for _, namespace := range slices.Sorted(maps.Keys(i.Said.Told)) {
+		row("config", namespace, "namespace", "")
+		for _, setting := range i.Said.Told[namespace] {
+			row("config", namespace+"."+setting.Name, setting.Kind, setting.Value)
+		}
+	}
 	for _, property := range i.Properties {
 		row("property", property.Name, property.Kind, property.Value)
 	}
@@ -89,6 +97,7 @@ func ReadIntent(recorded *tree.RecordedIntent) (*Intent, error) {
 	whole := map[string]any{}
 	repositories, packages := []any{}, []any{}
 	properties := []tree.Setting{}
+	var told map[string][]tree.Setting
 	for _, row := range recorded.Rows {
 		switch row.Kind {
 		case "setting":
@@ -117,6 +126,16 @@ func ReadIntent(recorded *tree.RecordedIntent) (*Intent, error) {
 			repositories = append(repositories, value)
 		case "package":
 			packages = append(packages, row.Value)
+		case "config":
+			if told == nil {
+				told = map[string][]tree.Setting{}
+			}
+			namespace, name, isSetting := strings.Cut(row.Name, ".")
+			settings := told[namespace]
+			if isSetting {
+				settings = append(settings, tree.Setting{Name: name, Kind: row.Written, Value: row.Value})
+			}
+			told[namespace] = settings
 		case "property":
 			properties = append(properties, tree.Setting{Name: row.Name, Kind: row.Written, Value: row.Value})
 		default:
@@ -124,11 +143,21 @@ func ReadIntent(recorded *tree.RecordedIntent) (*Intent, error) {
 		}
 	}
 	whole["repositories"], whole["packages"] = repositories, packages
-	slices.SortFunc(properties, func(a, b tree.Setting) int {
+	inOrder := func(a, b tree.Setting) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Kind, b.Kind), strings.Compare(a.Value, b.Value))
-	})
+	}
+	slices.SortFunc(properties, inOrder)
 	said, err := TreefileOf(whole)
 	if err != nil {
+		return nil, err
+	}
+	// as it was recorded, and not as it would be read again: a value that
+	// is JSON is kept as the text it was
+	for _, settings := range told {
+		slices.SortFunc(settings, inOrder)
+	}
+	said.Told = told
+	if err := said.Validate(); err != nil {
 		return nil, err
 	}
 	return &Intent{Said: said, Properties: properties, Layers: slices.Clone(recorded.Layers)}, nil

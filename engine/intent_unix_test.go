@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -516,5 +517,118 @@ func TestATreefileIsLaidOverTheIntentOfATree(t *testing.T) {
 	expect(t, "listed", listedIn(t, opened), "a.example/main")
 	if history := opened.Tree().Config().History; history != 7 {
 		t.Errorf("history is %d", history)
+	}
+}
+
+// What a Treefile tells a tree, by namespace, is what the tree is told: a
+// namespace a Treefile says is its own, and one that none says is left as it
+// is. What the machine is is found, and is not set. What the Rust
+// implementation's what_a_treefile_tells_a_tree_is_in_its_namespaces holds
+// it to, with no Pkl evaluated.
+func TestWhatATreefileTellsATreeIsInItsNamespaces(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "tree")
+	remote := publisherOnly(t)
+	open := func() engine.Open {
+		return engine.Open{Which: engine.At(root), Remote: remote, Clock: func() time.Time { return refreshNow }}
+	}
+	write := func(name, config string) string {
+		t.Helper()
+		return saidIn(t, dir, name, `{"os": "linux", "arch": "arm64", "config": {`+config+`}}`)
+	}
+	apply := func(layer bool, paths ...string) *engine.Orbital {
+		t.Helper()
+		opened, _, err := open().WithIntent(t.Context(), bySaid{}, asking(layer, false, nil, paths...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return opened
+	}
+	// what the tree was told, but for what it is and what the machine is
+	told := func(opened *engine.Orbital) []string {
+		t.Helper()
+		said := []string{}
+		for _, one := range mustGet[[]tree.NamedSetting](t)(opened.Settings()) {
+			if one.Namespace != tree.TreeNamespace && one.Namespace != tree.SysNamespace {
+				said = append(said, one.Namespace+"."+one.Name+":"+one.Kind+"="+one.Value)
+			}
+		}
+		return said
+	}
+	holds := func(opened *engine.Orbital, want ...string) {
+		t.Helper()
+		if got := told(opened); !slices.Equal(got, want) {
+			t.Errorf("the tree was told %q, want %q", got, want)
+		}
+	}
+	set := func(opened *engine.Orbital, namespace, name, value string) error {
+		return opened.Set(namespace, tree.Setting{Name: name, Kind: "String", Value: value})
+	}
+
+	base := write("Base", `"app": {"port": 8443, "hostnames": ["a.example"]}, "logging": {"level": "warn"}`)
+	opened := apply(false, base)
+	holds(opened, `app.hostnames:other=["a.example"]`, "app.port:Int=8443", "logging.level:String=warn")
+	// set by hand: in a namespace no Treefile says, and in one that one does
+	for _, one := range [][3]string{{"mine", "note", "kept"}, {"app", "port", "changed"}, {"app", "more", "by hand"}} {
+		if err := set(opened, one[0], one[1], one[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opened.Close()
+
+	// Laid over: what it says is added, and is in the place of what was said
+	// of the same name. What was set by hand in the namespace stays, since
+	// nothing is taken away.
+	over := write("Over", `"app": {"port": 9000}, "cache": {"size": 64}`)
+	opened = apply(true, over)
+	holds(opened, `app.hostnames:other=["a.example"]`, "app.more:String=by hand", "app.port:Int=9000",
+		"cache.size:Int=64", "logging.level:String=warn", "mine.note:String=kept")
+	opened.Close()
+
+	// The intent again, exactly: each namespace it says is what it says, so
+	// what was set by hand in one is gone. The one that no Treefile says is
+	// as it was.
+	opened = apply(false)
+	holds(opened, `app.hostnames:other=["a.example"]`, "app.port:Int=9000",
+		"cache.size:Int=64", "logging.level:String=warn", "mine.note:String=kept")
+	opened.Close()
+
+	// A Treefile that says fewer: the namespaces the intent said and says no
+	// more are left with nothing.
+	fewer := write("Fewer", `"app": {"port": 1}`)
+	opened = apply(false, fewer)
+	holds(opened, "app.port:Int=1", "mine.note:String=kept")
+
+	// what the machine is is there to be read, and is not set
+	all := mustGet[[]tree.NamedSetting](t)(opened.Settings())
+	var machine []string
+	for _, one := range all {
+		if one.Namespace == tree.SysNamespace {
+			machine = append(machine, one.Name)
+		}
+	}
+	for _, name := range []string{"arch", "cores", "cores_usable", "fqdn", "hostname", "memory", "memory_usable", "os", "os_version"} {
+		if !slices.Contains(machine, name) {
+			t.Errorf("%s: %q", name, machine)
+		}
+	}
+	if err := set(opened, "sys", "cores", "99"); codeOf(err) != "invalid-tree" {
+		t.Errorf("sys.cores=99: %v", err)
+	}
+	if _, err := opened.Unset("sys", "cores"); codeOf(err) != "invalid-tree" {
+		t.Errorf("unset sys.cores: %v", err)
+	}
+	// and what was kept under its name by an older orbital is not it
+	at := slices.IndexFunc(all, func(one tree.NamedSetting) bool {
+		return one.Namespace == tree.SysNamespace && one.Name == "cores"
+	})
+	if cores, err := strconv.ParseUint(all[at].Value, 10, 64); err != nil || cores < 1 {
+		t.Errorf("sys.cores is %q", all[at].Value)
+	}
+	// a Treefile does not say the tree's own namespaces
+	bad := write("Bad", `"sys": {"cores": 99}`)
+	opened.Close()
+	if _, _, err := open().WithIntent(t.Context(), bySaid{}, asking(false, false, nil, bad)); codeOf(err) != "invalid-treefile" {
+		t.Errorf("a Treefile that says sys: %v", err)
 	}
 }

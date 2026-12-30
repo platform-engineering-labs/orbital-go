@@ -19,6 +19,7 @@ require (
 	github.com/platform-engineering-labs/pelz-go v0.1.0
 	golang.org/x/crypto/x509roots/fallback v0.0.0-20261221220334-4677eb4e1796
 	golang.org/x/oauth2 v0.38.0
+	golang.org/x/sys v0.51.0
 	google.golang.org/api v0.319.0
 	modernc.org/sqlite v1.64.0
 )
@@ -95,7 +96,6 @@ require (
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect

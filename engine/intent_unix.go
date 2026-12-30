@@ -4,6 +4,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -107,6 +108,9 @@ func saidTime(now time.Time) string {
 //     and their repositories are added to its trust list, or are in the
 //     place of those it has of the same name. No repository is taken away.
 //
+// What the Treefiles tell the tree, by namespace, is what the tree is told:
+// see [Treefile.Told].
+//
 // The intent that comes of it is the tree's from then on, with the values
 // its Treefiles' properties were given.
 //
@@ -152,6 +156,10 @@ func (o Open) WithIntent(ctx context.Context, loader TreefileLoader, asked Asked
 		opened.tree.Logger().Warn(notRemembered, "property", name)
 	}
 	if err := opened.RecordIntent(outcome); err != nil {
+		opened.Close()
+		return nil, nil, err
+	}
+	if err := opened.tell(recorded, outcome); err != nil {
 		opened.Close()
 		return nil, nil, err
 	}
@@ -265,6 +273,48 @@ func (o *Orbital) RecordIntent(outcome *Outcome) error {
 			return err
 		}
 		return state.SetConfig(tree.PropertiesNamespace, outcome.Keep)
+	})
+}
+
+// tell tells the tree what the Treefiles of outcome say it is told, by
+// namespace: its intent before was before, or nil.
+//
+//   - Where the tree is made exactly what its intent says, each namespace
+//     the intent says is made exactly what it says, and one that the intent
+//     said before and says no more is left with nothing.
+//   - Where Treefiles are laid over the intent, what they say is added to
+//     each namespace, and is in the place of what was said of the same name.
+//
+// A namespace that no Treefile says is left as it is.
+func (o *Orbital) tell(before *Intent, outcome *Outcome) error {
+	return o.state(func(state *tree.State) error {
+		if over := outcome.Change.Adding; over != nil {
+			for _, namespace := range slices.Sorted(maps.Keys(over.Told)) {
+				for _, setting := range over.Told[namespace] {
+					if err := state.Set(namespace, setting); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		}
+		said := outcome.Intent.Said.Told
+		for _, namespace := range slices.Sorted(maps.Keys(said)) {
+			if err := state.SetConfig(namespace, said[namespace]); err != nil {
+				return err
+			}
+		}
+		if before == nil {
+			return nil
+		}
+		for _, namespace := range slices.Sorted(maps.Keys(before.Said.Told)) {
+			if _, says := said[namespace]; !says {
+				if err := state.SetConfig(namespace, nil); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	})
 }
 

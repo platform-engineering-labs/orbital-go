@@ -814,6 +814,32 @@ func TestATreefileThatAProgramMadeIsLookedAtBeforeItIsUsed(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 
+	// one that tells the tree what a Treefile may not: a namespace of the
+	// tree's own, one that is none, a name that is none, and a name twice
+	told := func(namespace string, names ...string) *engine.Treefile {
+		made := *good
+		var settings []tree.Setting
+		for _, name := range names {
+			settings = append(settings, tree.Setting{Name: name, Kind: "String", Value: "x"})
+		}
+		made.Told = map[string][]tree.Setting{namespace: settings}
+		return &made
+	}
+	if err := told("app", "port", "log-level", "a.b").Validate(); err != nil {
+		t.Errorf("%v", err)
+	}
+	for _, made := range []*engine.Treefile{
+		told("tree", "history"), told("properties", "channel"), told("sys", "cores"),
+		told("a.b", "c"), told("", "c"), told("app", "a name"), told("app", ""), told("app", "port", "port"),
+	} {
+		if err := made.Validate(); codeOf(err) != "invalid-treefile" {
+			t.Errorf("%v: %v", made.Told, err)
+		}
+		if _, err := open.WithTreefile(t.Context(), made); codeOf(err) != "invalid-treefile" {
+			t.Errorf("%v: %v", made.Told, err)
+		}
+	}
+
 	// and one whose repositories are not ones: the tree's are as they were
 	made = *good
 	made.Repositories = []tree.TrustEntry{good.Repositories[0]}

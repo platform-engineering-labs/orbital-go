@@ -12,7 +12,9 @@ import (
 
 // Settings returns everything the tree was told that is no package and no
 // repository, each with its namespace, in the order of the namespaces and
-// then of the names: see [tree.State.Settings].
+// then of the names: see [tree.State.Settings]. What the machine is, the
+// namespace [tree.SysNamespace], is found as this is asked, and is not what
+// the tree's database has.
 func (o *Orbital) Settings() ([]tree.NamedSetting, error) {
 	var stored []tree.NamedSetting
 	err := o.state(func(state *tree.State) (err error) {
@@ -26,12 +28,16 @@ func (o *Orbital) Settings() ([]tree.NamedSetting, error) {
 	// its database says all of it yet
 	all := []tree.NamedSetting{}
 	for _, one := range stored {
-		if one.Namespace != tree.TreeNamespace {
+		if one.Namespace != tree.TreeNamespace && one.Namespace != tree.SysNamespace {
 			all = append(all, one)
 		}
 	}
 	for _, setting := range o.tree.Config().Settings() {
 		all = append(all, tree.NamedSetting{Namespace: tree.TreeNamespace, Setting: setting})
+	}
+	// what the machine is is found, and is not what was kept
+	for _, setting := range tree.GatherFacts().Settings() {
+		all = append(all, tree.NamedSetting{Namespace: tree.SysNamespace, Setting: setting})
 	}
 	slices.SortFunc(all, func(a, b tree.NamedSetting) int {
 		if by := strings.Compare(a.Namespace, b.Namespace); by != 0 {
@@ -48,6 +54,12 @@ func noSuchSetting(name string) error {
 		"invalid tree: the tree's configuration has no setting `%s`: it has os, arch, security and history", name)
 }
 
+// notSet is the error for setting or unsetting what the machine is.
+func notSet() error {
+	return errorf(orbital.CodeInvalidTree,
+		"invalid tree: the namespace `sys` is what the machine is: it is found, and is not set")
+}
+
 // Set tells the tree setting in namespace, in place of what it had there of
 // that name. In the namespace [tree.PropertiesNamespace] it is the value of a
 // property, which the next Treefile that is applied has where it is given
@@ -60,10 +72,16 @@ func noSuchSetting(name string) error {
 // [orbital.CodeInvalidPlatform] unless it is what the tree is already. Any
 // other name is [orbital.CodeInvalidTree].
 //
+// The namespace [tree.SysNamespace] is what the machine is, which is found
+// and is not set: it is [orbital.CodeInvalidTree].
+//
 // It fails with [orbital.CodeReadOnly] if the tree was opened to read.
 func (o *Orbital) Set(namespace string, setting tree.Setting) error {
 	if err := writable(o.tree); err != nil {
 		return err
+	}
+	if namespace == tree.SysNamespace {
+		return notSet()
 	}
 	if namespace != tree.TreeNamespace {
 		return o.state(func(state *tree.State) error { return state.Set(namespace, setting) })
@@ -99,12 +117,16 @@ func (o *Orbital) Set(namespace string, setting tree.Setting) error {
 // In the namespace [tree.TreeNamespace] a setting is not taken out: it is
 // made what a new tree has, and whether that changed it is what is reported.
 // os and arch are what a tree is for, and are [orbital.CodeInvalidPlatform]
-// to unset.
+// to unset. The namespace [tree.SysNamespace] is what the machine is, and is
+// [orbital.CodeInvalidTree] to unset.
 //
 // It fails with [orbital.CodeReadOnly] if the tree was opened to read.
 func (o *Orbital) Unset(namespace, name string) (bool, error) {
 	if err := writable(o.tree); err != nil {
 		return false, err
+	}
+	if namespace == tree.SysNamespace {
+		return false, notSet()
 	}
 	if namespace == tree.TreeNamespace {
 		was := o.tree.Config()

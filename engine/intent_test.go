@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
@@ -50,7 +51,7 @@ func sameIntent(a, b *engine.Intent) bool {
 }
 
 func TestIntentVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/intents.json", 9,
+	vectortest.Run(t, "../testdata/vectors/intents.json", 18,
 		func(c intentCase) string { return c.Name },
 		func(t *testing.T, c intentCase) {
 			came := func() (*engine.Intent, *tree.RecordedIntent, error) {
@@ -106,4 +107,52 @@ func TestIntentVectors(t *testing.T) {
 				t.Errorf("rows:\n%q\nwant:\n%q", rows, c.Expect.Rows)
 			}
 		})
+}
+
+// A number a Treefile tells a tree is an integer only where it is written as
+// one, and a number in a value that is JSON is written as the Rust
+// implementation writes it: the fewest digits that say it, with a fraction,
+// or an exponent where it is very large or very small.
+func TestANumberATreefileTellsIsOfTheKindItIsWrittenAs(t *testing.T) {
+	file, err := engine.TreefileOf(evaluatedFrom(t, []byte(`{"config": {"app": {
+		"int": 8443, "negative": -7, "most": 18446744073709551615, "more": 18446744073709551616,
+		"whole": 2.0, "powered": 1e3, "large": 1e21, "small": 0.000001, "zero": 0.0, "less": -0,
+		"listed": [1, 1.50, 1e3, -0, 1e15, 1e16, 123456789012345680000, 0.00001, 0.000001, 1.5e-7, "a <b>\u0001\n"]
+	}}}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"int:Int=8443",
+		"large:Float=1000000000000000000000.0",
+		"less:Float=-0.0",
+		`listed:other=[1,1.5,1000.0,-0.0,1000000000000000.0,1e16,1.2345678901234568e20,0.00001,1e-6,1.5e-7,"a` + " " + `<b>\u0001\n"]`,
+		"more:Float=18446744073709552000.0",
+		"most:Int=18446744073709551615",
+		"negative:Int=-7",
+		"powered:Float=1000.0",
+		"small:Float=0.000001",
+		"whole:Float=2.0",
+		"zero:Float=0.0",
+	}
+	got := []string{}
+	for _, one := range file.Told["app"] {
+		got = append(got, one.Name+":"+one.Kind+"="+one.Value)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("told\n%q\nwant\n%q", got, want)
+	}
+	// and it is written as what evaluates to it again
+	const written = "    large = 1000000000000000000000.0\n    less = -0.0\n" +
+		"    listed = new Listing { 1; 1.5; 1000.0; -0.0; 1000000000000000.0; 10000000000000000.0; 123456789012345680000.0; 0.00001; 0.000001; 0.00000015; "
+	if pkl := file.Pkl(nil); !strings.Contains(pkl, written) {
+		t.Errorf("wrote:\n%s", pkl)
+	}
+	// but for an integer over what one of 64 bits with a sign holds, which
+	// the Rust implementation reads back as text
+	file.Told["app"] = slices.DeleteFunc(file.Told["app"], func(one tree.Setting) bool { return one.Name == "most" })
+	again, err := engine.TreefileOf(file.Value())
+	if err != nil || !again.Equal(file) {
+		t.Errorf("read back as %+v: %v", again, err)
+	}
 }

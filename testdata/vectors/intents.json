@@ -469,6 +469,317 @@
     }
   },
   {
+    "name": "what-the-tree-is-told",
+    "said": [
+      {
+        "config": {
+          "app": {
+            "debug": false,
+            "hostnames": [
+              "a.example",
+              "b.example"
+            ],
+            "log-level": "info",
+            "nothing": null,
+            "port": 8443,
+            "ratio": 0.5,
+            "upstreams": {
+              "api": {
+                "url": "http://10.0.0.5",
+                "weight": 3
+              }
+            },
+            "whole": 2.0
+          },
+          "empty": {}
+        }
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "config": {
+          "app": {
+            "debug": false,
+            "hostnames": [
+              "a.example",
+              "b.example"
+            ],
+            "log-level": "info",
+            "port": 8443,
+            "ratio": 0.5,
+            "upstreams": {
+              "api": {
+                "url": "http://10.0.0.5",
+                "weight": 3
+              }
+            },
+            "whole": 2.0
+          },
+          "empty": {}
+        },
+        "packages": [],
+        "repositories": []
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {}\n\npackages {}\n\nconfig {\n  [\"app\"] {\n    debug = false\n    hostnames = new Listing { \"a.example\"; \"b.example\" }\n    `log-level` = \"info\"\n    port = 8443\n    ratio = 0.5\n    upstreams = new Mapping { [\"api\"] = new Mapping { [\"url\"] = \"http://10.0.0.5\"; [\"weight\"] = 3 } }\n    whole = 2.0\n  }\n  [\"empty\"] {}\n}\n",
+      "rows": [
+        [
+          "config",
+          "app",
+          "namespace",
+          ""
+        ],
+        [
+          "config",
+          "app.debug",
+          "Boolean",
+          "false"
+        ],
+        [
+          "config",
+          "app.hostnames",
+          "other",
+          "[\"a.example\",\"b.example\"]"
+        ],
+        [
+          "config",
+          "app.log-level",
+          "String",
+          "info"
+        ],
+        [
+          "config",
+          "app.port",
+          "Int",
+          "8443"
+        ],
+        [
+          "config",
+          "app.ratio",
+          "Float",
+          "0.5"
+        ],
+        [
+          "config",
+          "app.upstreams",
+          "other",
+          "{\"api\":{\"url\":\"http://10.0.0.5\",\"weight\":3}}"
+        ],
+        [
+          "config",
+          "app.whole",
+          "Float",
+          "2.0"
+        ],
+        [
+          "config",
+          "empty",
+          "namespace",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-layer-adds-to-what-the-tree-is-told",
+    "said": [
+      {
+        "config": {
+          "app": {
+            "name": "one",
+            "port": 8443
+          },
+          "logging": {
+            "level": "warn"
+          }
+        }
+      },
+      {
+        "config": {
+          "app": {
+            "extra": true,
+            "port": "none"
+          },
+          "cache": {
+            "size": 64
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "config": {
+          "app": {
+            "extra": true,
+            "name": "one",
+            "port": "none"
+          },
+          "cache": {
+            "size": 64
+          },
+          "logging": {
+            "level": "warn"
+          }
+        },
+        "packages": [],
+        "repositories": []
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {}\n\npackages {}\n\nconfig {\n  [\"app\"] {\n    extra = true\n    name = \"one\"\n    port = \"none\"\n  }\n  [\"cache\"] {\n    size = 64\n  }\n  [\"logging\"] {\n    level = \"warn\"\n  }\n}\n",
+      "rows": [
+        [
+          "config",
+          "app",
+          "namespace",
+          ""
+        ],
+        [
+          "config",
+          "app.extra",
+          "Boolean",
+          "true"
+        ],
+        [
+          "config",
+          "app.name",
+          "String",
+          "one"
+        ],
+        [
+          "config",
+          "app.port",
+          "String",
+          "none"
+        ],
+        [
+          "config",
+          "cache",
+          "namespace",
+          ""
+        ],
+        [
+          "config",
+          "cache.size",
+          "Int",
+          "64"
+        ],
+        [
+          "config",
+          "logging",
+          "namespace",
+          ""
+        ],
+        [
+          "config",
+          "logging.level",
+          "String",
+          "warn"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "the-namespace-of-the-tree-is-not-said",
+    "said": [
+      {
+        "config": {
+          "tree": {
+            "history": 9
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "the-namespace-of-properties-is-not-said",
+    "said": [
+      {
+        "config": {
+          "properties": {
+            "channel": "beta"
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "the-namespace-of-the-machine-is-not-said",
+    "said": [
+      {
+        "config": {
+          "sys": {
+            "cores": 99
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-namespace-with-a-dot-is-refused",
+    "said": [
+      {
+        "config": {
+          "a.b": {
+            "c": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-name-that-is-none-is-refused",
+    "said": [
+      {
+        "config": {
+          "app": {
+            "a name": 1
+          }
+        }
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-namespace-that-is-no-settings-is-refused",
+    "said": [
+      {
+        "config": {
+          "app": 8443
+        }
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "what-the-tree-is-told-that-is-no-mapping-is-refused",
+    "said": [
+      {
+        "config": [
+          "app"
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
     "name": "a-layer-that-is-no-treefile-is-refused",
     "said": [
       {},

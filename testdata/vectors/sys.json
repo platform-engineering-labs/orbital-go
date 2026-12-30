@@ -1,0 +1,393 @@
+[
+  {
+    "name": "no-cgroups-is-no-limit",
+    "kind": "limits",
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_usable:Int=8",
+      "memory:Int=17179869184",
+      "memory_usable:Int=17179869184"
+    ]
+  },
+  {
+    "name": "version-2-with-nothing-set",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/user.slice/session-1.scope\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/user.slice/session-1.scope/cpu.max": "max 100000\n",
+      "/sys/fs/cgroup/user.slice/session-1.scope/memory.max": "max\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_usable:Int=8",
+      "memory:Int=17179869184",
+      "memory_usable:Int=17179869184"
+    ]
+  },
+  {
+    "name": "version-2-in-a-container",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/cpu.max": "150000 100000\n",
+      "/sys/fs/cgroup/memory.max": "2147483648\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_limit:Float=1.5",
+      "cores_usable:Int=1",
+      "memory:Int=17179869184",
+      "memory_limit:Int=2147483648",
+      "memory_usable:Int=2147483648"
+    ]
+  },
+  {
+    "name": "the-least-of-those-above-holds",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/a/b\n",
+      "/sys/fs/cgroup/a/b/cpu.max": "max 100000\n",
+      "/sys/fs/cgroup/a/b/memory.max": "8589934592\n",
+      "/sys/fs/cgroup/a/cpu.max": "400000 100000\n",
+      "/sys/fs/cgroup/a/memory.max": "4294967296\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/memory.max": "max\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_limit:Float=4.0",
+      "cores_usable:Int=4",
+      "memory:Int=17179869184",
+      "memory_limit:Int=4294967296",
+      "memory_usable:Int=4294967296"
+    ]
+  },
+  {
+    "name": "a-part-of-a-processor-and-more-than-there-is",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/cpu.max": "25000 100000\n",
+      "/sys/fs/cgroup/memory.max": "8589934592\n"
+    },
+    "cores": 2,
+    "memory": 4294967296,
+    "expect": [
+      "cores:Int=2",
+      "cores_limit:Float=0.25",
+      "cores_usable:Int=1",
+      "memory:Int=4294967296",
+      "memory_limit:Int=8589934592",
+      "memory_usable:Int=4294967296"
+    ]
+  },
+  {
+    "name": "more-processors-than-there-are",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/cpu.max": "800000 100000\n"
+    },
+    "cores": 2,
+    "memory": 4294967296,
+    "expect": [
+      "cores:Int=2",
+      "cores_limit:Float=8.0",
+      "cores_usable:Int=2",
+      "memory:Int=4294967296",
+      "memory_usable:Int=4294967296"
+    ]
+  },
+  {
+    "name": "a-cgroup-that-is-not-there-is-read-at-the-root",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/docker/abc\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/memory.max": "1073741824\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_usable:Int=8",
+      "memory:Int=17179869184",
+      "memory_limit:Int=1073741824",
+      "memory_usable:Int=1073741824"
+    ]
+  },
+  {
+    "name": "version-1-in-a-container",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "12:memory:/\n11:cpu,cpuacct:/\n1:name=systemd:/\n",
+      "/sys/fs/cgroup/cpu/cpu.cfs_period_us": "100000\n",
+      "/sys/fs/cgroup/cpu/cpu.cfs_quota_us": "200000\n",
+      "/sys/fs/cgroup/memory/memory.limit_in_bytes": "536870912\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_limit:Float=2.0",
+      "cores_usable:Int=2",
+      "memory:Int=17179869184",
+      "memory_limit:Int=536870912",
+      "memory_usable:Int=536870912"
+    ]
+  },
+  {
+    "name": "version-1-with-nothing-set",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "5:memory:/x\n4:cpu,cpuacct:/x\n",
+      "/sys/fs/cgroup/cpu,cpuacct/x/cpu.cfs_period_us": "100000\n",
+      "/sys/fs/cgroup/cpu,cpuacct/x/cpu.cfs_quota_us": "-1\n",
+      "/sys/fs/cgroup/memory/x/memory.limit_in_bytes": "9223372036854771712\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_usable:Int=8",
+      "memory:Int=17179869184",
+      "memory_usable:Int=17179869184"
+    ]
+  },
+  {
+    "name": "version-1-with-the-controllers-under-one-name",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "4:cpu,cpuacct:/x\n",
+      "/sys/fs/cgroup/cpu,cpuacct/x/cpu.cfs_period_us": "100000\n",
+      "/sys/fs/cgroup/cpu,cpuacct/x/cpu.cfs_quota_us": "50000\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_limit:Float=0.5",
+      "cores_usable:Int=1",
+      "memory:Int=17179869184",
+      "memory_usable:Int=17179869184"
+    ]
+  },
+  {
+    "name": "what-is-no-number-is-no-limit",
+    "kind": "limits",
+    "files": {
+      "/proc/self/cgroup": "0::/\n",
+      "/sys/fs/cgroup/cgroup.controllers": "cpu memory pids\n",
+      "/sys/fs/cgroup/cpu.max": "0 100000\n",
+      "/sys/fs/cgroup/memory.max": "lots\n"
+    },
+    "cores": 8,
+    "memory": 17179869184,
+    "expect": [
+      "cores:Int=8",
+      "cores_usable:Int=8",
+      "memory:Int=17179869184",
+      "memory_usable:Int=17179869184"
+    ]
+  },
+  {
+    "name": "processors-in-one-range",
+    "kind": "listed",
+    "text": "0-15\n",
+    "expect": [
+      "16"
+    ]
+  },
+  {
+    "name": "processors-in-ranges-and-alone",
+    "kind": "listed",
+    "text": "0-3,8-11,15",
+    "expect": [
+      "9"
+    ]
+  },
+  {
+    "name": "one-processor",
+    "kind": "listed",
+    "text": "0",
+    "expect": [
+      "1"
+    ]
+  },
+  {
+    "name": "no-processors",
+    "kind": "listed",
+    "text": "",
+    "expect": [
+      "none"
+    ]
+  },
+  {
+    "name": "a-range-that-is-none",
+    "kind": "listed",
+    "text": "3-1",
+    "expect": [
+      "none"
+    ]
+  },
+  {
+    "name": "processors-that-are-no-numbers",
+    "kind": "listed",
+    "text": "a-b",
+    "expect": [
+      "none"
+    ]
+  },
+  {
+    "name": "memory-in-meminfo",
+    "kind": "meminfo",
+    "text": "MemTotal:       16384000 kB\nMemFree:         1000 kB\n",
+    "expect": [
+      "16777216000"
+    ]
+  },
+  {
+    "name": "meminfo-without-it",
+    "kind": "meminfo",
+    "text": "MemFree: 1000 kB\n",
+    "expect": [
+      "none"
+    ]
+  },
+  {
+    "name": "a-name-with-its-domain-is-it",
+    "kind": "fqdn",
+    "files": {
+      "/etc/hosts": "10.0.0.5 web-1.other.example web-1\n",
+      "/etc/resolv.conf": "domain corp.example\n"
+    },
+    "text": "web-1.example.com",
+    "expect": [
+      "web-1.example.com",
+      "domain:String=example.com",
+      "fqdn:String=web-1.example.com",
+      "hostname:String=web-1.example.com"
+    ]
+  },
+  {
+    "name": "the-hosts-say-the-domain",
+    "kind": "fqdn",
+    "files": {
+      "/etc/hosts": "127.0.0.1 localhost\n# 10.0.0.9 web-1.old.example web-1\n10.0.0.5\tweb-1.example.com web-1 # the machine\n",
+      "/etc/resolv.conf": "search corp.example\n"
+    },
+    "text": "web-1",
+    "expect": [
+      "web-1.example.com",
+      "domain:String=example.com",
+      "fqdn:String=web-1.example.com",
+      "hostname:String=web-1"
+    ]
+  },
+  {
+    "name": "the-whole-name-is-not-the-first-on-the-line",
+    "kind": "fqdn",
+    "files": {
+      "/etc/hosts": "10.0.0.5 web-1 WEB-1.Example.Com.\n"
+    },
+    "text": "Web-1",
+    "expect": [
+      "WEB-1.Example.Com",
+      "domain:String=Example.Com",
+      "fqdn:String=WEB-1.Example.Com",
+      "hostname:String=Web-1"
+    ]
+  },
+  {
+    "name": "a-line-that-says-no-domain-is-passed-over",
+    "kind": "fqdn",
+    "files": {
+      "/etc/hosts": "127.0.1.1 web-1\n10.0.0.6 web-10.example.com web-10\n10.0.0.7 other.example.com web-1\n",
+      "/etc/resolv.conf": "nameserver 10.0.0.2\nsearch corp.example lab.example\n"
+    },
+    "text": "web-1",
+    "expect": [
+      "web-1.corp.example",
+      "domain:String=corp.example",
+      "fqdn:String=web-1.corp.example",
+      "hostname:String=web-1"
+    ]
+  },
+  {
+    "name": "the-last-of-domain-and-search-holds",
+    "kind": "fqdn",
+    "files": {
+      "/etc/resolv.conf": "search a.example b.example\ndomain corp.example.\n"
+    },
+    "text": "web-1",
+    "expect": [
+      "web-1.corp.example",
+      "domain:String=corp.example",
+      "fqdn:String=web-1.corp.example",
+      "hostname:String=web-1"
+    ]
+  },
+  {
+    "name": "search-after-domain-holds",
+    "kind": "fqdn",
+    "files": {
+      "/etc/resolv.conf": "domain corp.example\n# search x.example\nsearch a.example b.example\n"
+    },
+    "text": "web-1",
+    "expect": [
+      "web-1.a.example",
+      "domain:String=a.example",
+      "fqdn:String=web-1.a.example",
+      "hostname:String=web-1"
+    ]
+  },
+  {
+    "name": "nothing-says-a-domain",
+    "kind": "fqdn",
+    "files": {
+      "/etc/hosts": "127.0.0.1 localhost\n",
+      "/etc/resolv.conf": "nameserver 10.0.0.2\nsearch\n"
+    },
+    "text": "web-1",
+    "expect": [
+      "web-1",
+      "fqdn:String=web-1",
+      "hostname:String=web-1"
+    ]
+  },
+  {
+    "name": "no-files-at-all",
+    "kind": "fqdn",
+    "text": "web-1",
+    "expect": [
+      "web-1",
+      "fqdn:String=web-1",
+      "hostname:String=web-1"
+    ]
+  },
+  {
+    "name": "no-name-at-all",
+    "kind": "fqdn",
+    "files": {
+      "/etc/resolv.conf": "domain corp.example\n"
+    },
+    "text": "",
+    "expect": [
+      "",
+      "fqdn:String=",
+      "hostname:String="
+    ]
+  }
+]

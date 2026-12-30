@@ -3,6 +3,41 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Added:
+
+- **A Treefile tells a tree its settings, by namespace**, in `config`: a mapping of
+  namespaces, each a mapping of names to values. `engine.Treefile.Told` is it. A string, an
+  integer, a number and a Boolean are settings of the kind `String`, `Int`, `Float` and
+  `Boolean`, a `Float` written in full with its fraction; anything else, a listing say, is
+  `other`, and its value is JSON. What is null is not said. A namespace is letters, digits,
+  `-` and `_`, and a name may have `.` too. `tree`, `properties` and `sys` are the tree's
+  own, `engine.ReservedNamespaces`, and are `invalid-treefile` in a Treefile.
+- **`Open.WithIntent` tells the tree what its Treefiles say.** Applied exactly, each namespace
+  the intent says is made exactly what it says, and one that the intent said before and says
+  no more is left with nothing. Laid over the intent, each setting is set, and nothing is
+  taken away. A namespace that no Treefile says is left as it is.
+- `Treefile.Merge`, `Treefile.Value`, `Treefile.Pkl` and `Treefile.Equal` take what a tree is
+  told with the rest, and a tree's intent records it, in rows of the kind `config`.
+- **The namespace `sys` is what the machine is**: `cores`, `memory`, `cores_usable`,
+  `memory_usable`, `hostname`, `fqdn`, `os`, `os_version` and `arch`; `cores_limit` and
+  `memory_limit` where a container is held to one by Linux's cgroups, of either version; and
+  `domain` where the machine has one. `fqdn` is the machine's name with its domain, from its
+  name, its `/etc/hosts` and its `/etc/resolv.conf` with nothing looked up, and `domain` is
+  what follows the first `.` of it.
+  `Orbital.Settings` has it, found as it is asked and never read from the tree's database,
+  and `Orbital.Set` and `Orbital.Unset` are `invalid-tree` there. `tree.GatherFacts` finds a
+  `tree.Facts`, and `Facts.Settings` is it as settings; `tree.LimitsOf` reads a
+  `tree.Limits` from the files of cgroups, `tree.CoresListed` counts the processors in a
+  list like `0-3,8-11`, `tree.MeminfoTotal` reads the memory `/proc/meminfo` says, and
+  `tree.FQDN` is a name with its domain, which `Facts.Domain` is the domain of.
+  `tree.SysNamespace` is its name.
+
+Changed:
+
+- `golang.org/x/sys` is required directly: it is how what a Mac is is asked.
+
 ## v0.15.4 - 2026-12-30
 
 No change to the library: the version is orbitalv3's, whose setup script changed.

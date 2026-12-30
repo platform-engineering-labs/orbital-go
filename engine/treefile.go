@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,7 +18,8 @@ import (
 //
 // A Treefile amends orbital:/treefile.pkl, which the schema package carries,
 // and is evaluated in the program, as a tree's tree.pkl is. It says the
-// tree's platform, how it verifies, its repositories and its packages.
+// tree's platform, how it verifies, its repositories, its packages and what
+// it is told, by namespace.
 // Applied exactly it is all of them, and the tree is made what it says: laid
 // over a tree's intent, it is added to what was said. See [WorkOut].
 //
@@ -53,7 +55,16 @@ type Treefile struct {
 	// Packages are the tree's packages, each with its publisher: these and
 	// what they need are all the tree has.
 	Packages []orbital.Request
+	// Told is what the tree is told, by namespace, each namespace's
+	// settings in the order of their names: what a Treefile's config says.
+	// A namespace that is here is exactly what is here of it, and one that
+	// is not is not this Treefile's.
+	Told map[string][]tree.Setting
 }
+
+// ReservedNamespaces are the namespaces a Treefile does not say: they are
+// the tree's own.
+var ReservedNamespaces = []string{tree.TreeNamespace, tree.PropertiesNamespace, tree.SysNamespace}
 
 // fields is the fields of an evaluated object, each taken once. One that is
 // absent and one that is null are the same.
@@ -261,6 +272,9 @@ func (file *Treefile) read(evaluated any, cameTo map[string]any) error {
 		}
 		file.Packages = append(file.Packages, request)
 	}
+	if file.Told, err = readTold(top.take("config")); err != nil {
+		return err
+	}
 	if err := top.finish(); err != nil {
 		return err
 	}
@@ -395,6 +409,9 @@ func (f *Treefile) Config(machine orbital.Platform) (tree.Config, error) {
 //     is replaced whole.
 //   - Security and History are over's where it says them.
 //   - OS and Arch are over's where this does not say them.
+//   - A namespace of what the tree is told that this has not is added, and
+//     in one it has, a setting is added or is in the place of the one of its
+//     name.
 //
 // Nothing is taken away.
 //
@@ -444,6 +461,12 @@ func (f *Treefile) Merge(over *Treefile) error {
 			f.Packages = append(f.Packages, request)
 		}
 	}
+	for namespace, settings := range over.Told {
+		if f.Told == nil {
+			f.Told = map[string][]tree.Setting{}
+		}
+		f.Told[namespace] = laid(f.Told[namespace], settings)
+	}
 	return nil
 }
 
@@ -453,6 +476,12 @@ func (f *Treefile) clone() *Treefile {
 	other := *f
 	other.Repositories = slices.Clone(f.Repositories)
 	other.Packages = slices.Clone(f.Packages)
+	if f.Told != nil {
+		other.Told = make(map[string][]tree.Setting, len(f.Told))
+		for namespace, settings := range f.Told {
+			other.Told[namespace] = slices.Clone(settings)
+		}
+	}
 	return &other
 }
 
@@ -525,6 +554,17 @@ func (f *Treefile) Value() map[string]any {
 		packages = append(packages, request.String())
 	}
 	whole["packages"] = packages
+	if len(f.Told) > 0 {
+		told := map[string]any{}
+		for namespace, settings := range f.Told {
+			said := map[string]any{}
+			for _, setting := range settings {
+				said[setting.Name] = settingValue(setting)
+			}
+			told[namespace] = said
+		}
+		whole["config"] = told
+	}
 	return whole
 }
 
@@ -542,7 +582,9 @@ func compactJSON(value any) string {
 
 // Equal reports whether this says what other says.
 func (f *Treefile) Equal(other *Treefile) bool {
-	return compactJSON(f.Value()) == compactJSON(other.Value())
+	// what the tree is told is as it is kept: a setting's kind and its text
+	return compactJSON(f.Value()) == compactJSON(other.Value()) &&
+		maps.EqualFunc(f.Told, other.Told, func(a, b []tree.Setting) bool { return slices.Equal(a, b) })
 }
 
 // Pkl returns this as a Treefile is written: one that amends the schema and
@@ -621,6 +663,22 @@ func (f *Treefile) Pkl(properties []tree.Setting) string {
 		}
 		out.WriteString("}\n")
 	}
+	if len(f.Told) > 0 {
+		out.WriteString("\nconfig {\n")
+		for _, namespace := range slices.Sorted(maps.Keys(f.Told)) {
+			settings := f.Told[namespace]
+			if len(settings) == 0 {
+				out.WriteString("  [" + quotedPkl(namespace) + "] {}\n")
+				continue
+			}
+			out.WriteString("  [" + quotedPkl(namespace) + "] {\n")
+			for _, setting := range settings {
+				out.WriteString("    " + member(setting.Name) + " = " + writtenPkl(settingValue(setting)) + "\n")
+			}
+			out.WriteString("  }\n")
+		}
+		out.WriteString("}\n")
+	}
 	return out.String()
 }
 
@@ -661,6 +719,25 @@ func (f *Treefile) Validate() error {
 			return invalidTreefile("package %s is listed more than once", request.Reference)
 		}
 		packages[request.Reference.String()] = true
+	}
+	// what the tree is told is held to what a Treefile may say of it
+	for _, namespace := range slices.Sorted(maps.Keys(f.Told)) {
+		if !plainName(namespace, false) {
+			return invalidTreefile("%q is not a namespace: letters, digits, `-` and `_`", namespace)
+		}
+		if slices.Contains(ReservedNamespaces, namespace) {
+			return invalidTreefile("the namespace `%s` is the tree's own, and is not said in a Treefile", namespace)
+		}
+		names := map[string]bool{}
+		for _, setting := range f.Told[namespace] {
+			if !plainName(setting.Name, true) {
+				return invalidTreefile("%q in the namespace `%s` is not a name: letters, digits, `-`, `_` and `.`", setting.Name, namespace)
+			}
+			if names[setting.Name] {
+				return invalidTreefile("%s is said more than once in the namespace `%s`", setting.Name, namespace)
+			}
+			names[setting.Name] = true
+		}
 	}
 	return nil
 }

@@ -85,6 +85,28 @@ repositories: Listing<Repository>
 /// neither is removed.
 packages: Listing<String>
 
+/// What the tree is told, by namespace: the settings a package's templates
+/// read as `cfg.<namespace>.<name>`.
+///
+/// ```
+/// config {
+///   ["app"] {
+///     port = 8443
+///     hostnames { "app.example.com" }
+///   }
+/// }
+/// ```
+///
+/// A namespace that is said here is exactly what is said of it: a setting
+/// it had and this does not say is gone. In a Treefile that is laid over a
+/// tree's intent, what is said is added to the namespace, and is in the
+/// place of what was said of the same name. A namespace that no Treefile
+/// says is left as it is.
+///
+/// A namespace is letters, digits, `-` and `_`. `tree`, `properties` and
+/// `sys` are not to be said here: they are the tree's own.
+config: Mapping<String, Dynamic>?
+
 // --- properties ---
 
 /// What a Treefile is given when it is applied: an instance of a class of

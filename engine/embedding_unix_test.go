@@ -873,9 +873,11 @@ func TestATreeIsLookedAtAndPutRight(t *testing.T) {
 }
 
 // What a tree itself is is set and unset in the namespace tree, and is held
-// to what a tree may be: its platform is not changed.
+// to what a tree may be: its platform is not changed. What the machine is is
+// said with it, in the namespace sys, and is not set.
 func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 	opened, root := embedTree(t)
+	// what the tree was told, but for what the machine is
 	said := func() string {
 		t.Helper()
 		all, err := opened.Settings()
@@ -884,9 +886,32 @@ func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 		}
 		var lines []string
 		for _, one := range all {
-			lines = append(lines, one.Namespace+"."+one.Name+":"+one.Kind+"="+one.Value)
+			if one.Namespace != tree.SysNamespace {
+				lines = append(lines, one.Namespace+"."+one.Name+":"+one.Kind+"="+one.Value)
+			}
 		}
 		return strings.Join(lines, " ")
+	}
+	// what the machine is, each name and what its value is written as
+	machine := func() string {
+		t.Helper()
+		all, err := opened.Settings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var lines []string
+		for _, one := range all {
+			// the limits are there only where there is one, and so is the
+			// domain
+			if one.Namespace == tree.SysNamespace && !strings.HasSuffix(one.Name, "_limit") && one.Name != "domain" {
+				lines = append(lines, one.Name+":"+one.Kind)
+			}
+		}
+		return strings.Join(lines, " ")
+	}
+	const found = "arch:String cores:Int cores_usable:Int fqdn:String hostname:String memory:Int memory_usable:Int os:String os_version:String"
+	if got := machine(); got != found {
+		t.Fatalf("the machine is said as %q", got)
 	}
 	set := func(namespace, name, value string) error {
 		return opened.Set(namespace, tree.Setting{Name: name, Kind: "String", Value: value})
@@ -931,6 +956,26 @@ func TestWhatATreeIsIsSetAndUnsetUnderItsRules(t *testing.T) {
 	}
 	if _, err := opened.Unset(tree.TreeNamespace, "name"); codeOf(err) != "invalid-tree" {
 		t.Errorf("%v", err)
+	}
+	// What the machine is is found, and is not set: and what a database has
+	// under its name, as one an older orbital wrote may, is not it.
+	if err := set(tree.SysNamespace, "cores", "99"); codeOf(err) != "invalid-tree" {
+		t.Errorf("sys.cores=99: %v", err)
+	}
+	if _, err := opened.Unset(tree.SysNamespace, "cores"); codeOf(err) != "invalid-tree" {
+		t.Errorf("unset sys.cores: %v", err)
+	}
+	kept, err := opened.Tree().State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = kept.Set(tree.SysNamespace, tree.Setting{Name: "cores", Kind: "String", Value: "many"})
+	kept.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := machine(); got != found {
+		t.Errorf("with one kept under its name, the machine is said as %q", got)
 	}
 	// unset, a setting is what a new tree has
 	for index, want := range []bool{true, false} {
