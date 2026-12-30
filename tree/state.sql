@@ -100,3 +100,34 @@ CREATE TABLE config (
   value TEXT NOT NULL,
   PRIMARY KEY (namespace, name)
 ) STRICT, WITHOUT ROWID;
+
+-- The tree's intent: what the Treefiles that were applied to it said, as one.
+-- It is what they evaluated to, and not what they were written as. `kind` is
+-- `setting`, for `os`, `arch`, `security` and `history` where they were said;
+-- `repository`, by its publisher and name, whose value is the repository as
+-- JSON; `package`, by its publisher and name, whose value is what is asked
+-- of it; and `property`, the value a property of the Treefiles came to, with
+-- what it is written as in `type`. `seq` is the order within a kind.
+CREATE TABLE intent (
+  kind TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (kind, name)
+) STRICT, WITHOUT ROWID;
+
+-- The Treefiles the intent is from, in the order they were applied: the
+-- first since the intent was last made anew, and each that was laid over
+-- it. `source` is the Treefile as it was written, so that it can be
+-- evaluated again with other values for its properties, and `replayable`
+-- whether it can be: one that imports files beside it cannot. A tree with
+-- no row here has no intent.
+CREATE TABLE intent_layer (
+  seq INTEGER PRIMARY KEY,
+  mode TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  applied TEXT NOT NULL,
+  source TEXT NOT NULL,
+  replayable INTEGER NOT NULL
+) STRICT;

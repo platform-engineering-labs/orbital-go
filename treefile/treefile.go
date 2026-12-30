@@ -7,10 +7,12 @@
 //   - [Load] evaluates a Treefile, which engine.Open.WithTreefile and
 //     engine.Orbital.ApplyTreefile make a tree be.
 //   - [Loader] evaluates a Treefile that takes properties, with the values
-//     it is given and those a tree kept: it is what
-//     engine.Open.WithTreefileAt is given. [Properties] says what they are.
+//     it is given and those a tree kept: it is what engine.Open.WithIntent
+//     is given, which applies Treefiles to a tree and records its intent.
+//     [Properties] says what they are.
 //
-// A tree itself is opened with no Pkl: what it is is in its database.
+// A tree itself is opened with no Pkl: what it is is in its database, and so
+// is its intent.
 //
 // Pkl is evaluated by the package schema, which says how a program is built
 // to evaluate it in itself: this package, and whatever imports it, is built
@@ -99,26 +101,38 @@ func Properties(ctx context.Context, path string) ([]engine.Property, error) {
 // that is no property of the Treefile and for a value that is not what its
 // property is.
 func LoadWith(ctx context.Context, path string, values map[string]string) (*engine.Treefile, error) {
+	file, _, err := EvaluateWith(ctx, path, values)
+	return file, err
+}
+
+// EvaluateWith is [LoadWith], and returns too what the properties of the
+// Treefile came to, each by the name of its member: its default, for one
+// that was given nothing.
+func EvaluateWith(ctx context.Context, path string, values map[string]string) (*engine.Treefile, map[string]any, error) {
 	if len(values) == 0 {
-		return Load(ctx, path)
+		evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "the Treefile"})
+		if err != nil {
+			return nil, nil, err
+		}
+		return engine.TreefileWhole(evaluated)
 	}
 	properties, err := Properties(ctx, path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	uri, err := uriOf(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	amending, err := engine.AmendingModule(uri, properties, values)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	evaluated, err := evaluateBeside(ctx, amending)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return engine.TreefileOf(evaluated)
+	return engine.TreefileWhole(evaluated)
 }
 
 type loader struct{ ctx context.Context }
@@ -131,7 +145,11 @@ func (l loader) LoadWith(path string, values map[string]string) (*engine.Treefil
 	return LoadWith(l.ctx, path, values)
 }
 
+func (l loader) EvaluateWith(path string, values map[string]string) (*engine.Treefile, map[string]any, error) {
+	return EvaluateWith(l.ctx, path, values)
+}
+
 // Loader returns what evaluates a Treefile that may take properties, with
-// ctx: it is what engine.Open.WithTreefileAt and engine.Orbital.TreefileAt
-// are given.
+// ctx: it is what engine.Open.WithIntent, engine.Orbital.PlanIntent and
+// engine.WorkOut are given.
 func Loader(ctx context.Context) engine.TreefileLoader { return loader{ctx} }

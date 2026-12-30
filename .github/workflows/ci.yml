@@ -62,7 +62,7 @@ jobs:
           # what failed is said, wherever it is in what was printed
           go test -race -v ./... > test.log || { grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL' test.log | tail -n 300; exit 1; }
           # a test that was renamed would pass without having run
-          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors TestATreefileIsGivenPropertiesAndTheTreeKeepsThem TestTreefileVectors; do
+          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors TestATreefileIsGivenPropertiesAndTheTreeKeepsThem TestATreefileThatWasEvaluatedIsLaidOverTheIntentOfATree TestTreefileVectors; do
             if ! grep -q -- "^--- PASS: ${test}" test.log; then
               echo "::error::${test} did not run"
               tail -n 80 test.log
@@ -105,7 +105,7 @@ jobs:
           set -euo pipefail
           go test -v $PURE > test.log || { grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL' test.log | tail -n 300; exit 1; }
           # a test that was renamed would pass without having run
-          for test in TestWhatAProgramEmbedsIsBuiltWithoutPkl TestATreeIsOpenedWithWhatItsDatabaseSays TestWhatATreeIsIsSetAndUnsetUnderItsRules; do
+          for test in TestWhatAProgramEmbedsIsBuiltWithoutPkl TestATreeIsOpenedWithWhatItsDatabaseSays TestWhatATreeIsIsSetAndUnsetUnderItsRules TestIntentVectors TestATreeRecordsItsIntentAndAppliesItAgain TestATreefileIsLaidOverTheIntentOfATree; do
             if ! grep -q -- "^--- PASS: ${test}" test.log; then
               echo "::error::${test} did not run"
               tail -n 80 test.log

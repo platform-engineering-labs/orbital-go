@@ -103,12 +103,15 @@ const (
 	// at a path in the registry; a tree that is registered already; and a
 	// directory that is not a tree, or a registry that is not one.
 	CodeNoTree Code = "no-tree"
-	// CodeNoTreefile: no Treefile was given, and the tree keeps none to
+	// CodeNoIntent: no Treefile was given, and the tree has no intent to
 	// apply again.
-	CodeNoTreefile  Code = "no-treefile"
-	CodeNoSuchTree  Code = "no-such-tree"
-	CodeTreeExists  Code = "tree-exists"
-	CodeInvalidTree Code = "invalid-tree"
+	CodeNoIntent Code = "no-intent"
+	// CodeNotReplayable: a Treefile a tree's intent is from cannot be
+	// evaluated again from what the tree has of it.
+	CodeNotReplayable Code = "not-replayable"
+	CodeNoSuchTree    Code = "no-such-tree"
+	CodeTreeExists    Code = "tree-exists"
+	CodeInvalidTree   Code = "invalid-tree"
 	// A tree that root owns and a user who is not root would change, and a
 	// tree that a user who does not own it would change.
 	CodePrivileged Code = "privileged"

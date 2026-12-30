@@ -25,10 +25,13 @@ const (
 	StateApplicationID = 1330795348
 	// StateVersion is the version of the database's tables that this
 	// implementation reads and writes.
-	StateVersion = 2
-	// stateVersion1 is the version before, which is read as it is, and made
-	// this one when it is opened to be changed: it has no config table.
+	StateVersion = 3
+	// stateVersion1 and stateVersion2 are the versions before, which are
+	// read as they are, and made this one when they are opened to be
+	// changed: the first has no config table, and neither has the tables of
+	// a tree's intent.
 	stateVersion1 = 1
+	stateVersion2 = 2
 	// PropertiesNamespace is the namespace of config that holds the values a
 	// Treefile was applied with.
 	PropertiesNamespace = "properties"
@@ -45,6 +48,13 @@ const (
 //go:embed state-1-to-2.sql
 var StateUpgrade1 string
 
+// StateUpgrade2 is the statements that make a database of version 2 one of
+// version 3. It is the file the Rust implementation has as
+// sql/state-2-to-3.sql.
+//
+//go:embed state-2-to-3.sql
+var StateUpgrade2 string
+
 // Setting is something a tree was told, as its config table has it.
 type Setting struct {
 	Name string
@@ -52,6 +62,41 @@ type Setting struct {
 	// Float, Boolean or unknown.
 	Kind  string
 	Value string
+}
+
+// IntentRow is one thing a tree's intent says, as its intent table has it.
+type IntentRow struct {
+	// Kind is setting, repository, package or property.
+	Kind string
+	Name string
+	// Written is what a property's value is written as, and nothing for the
+	// rest.
+	Written string
+	Value   string
+}
+
+// IntentLayer is a Treefile a tree's intent is from, as its intent_layer
+// table has it.
+type IntentLayer struct {
+	// Mode is exact, for one the intent was made anew from, or layer, for
+	// one that was laid over it.
+	Mode string
+	// Origin is where the Treefile was, as it was named.
+	Origin string
+	// Applied is when it was applied, as RFC 3339 says a time.
+	Applied string
+	// Source is the Treefile as it was written.
+	Source string
+	// Replayable is whether it can be evaluated again from Source alone.
+	Replayable bool
+}
+
+// RecordedIntent is a tree's intent as its database has it: what is said,
+// each kind in its order, and the Treefiles it is from, in the order they
+// were applied.
+type RecordedIntent struct {
+	Rows   []IntentRow
+	Layers []IntentLayer
 }
 
 // StateSchema is the statements that make the database's tables. It is the
@@ -232,7 +277,7 @@ func OpenState(path string, access Access) (*State, error) {
 	return &State{db: db, version: version}, nil
 }
 
-// upgradeState makes a database of the version before one of this version.
+// upgradeState makes a database of a version before one of this version.
 // One that is no tree's, or of any other version, is left as it is, and is
 // said when it is checked.
 func upgradeState(db *sql.DB) error {
@@ -243,7 +288,7 @@ func upgradeState(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return stateError(err)
 	}
-	if id != StateApplicationID || version != stateVersion1 {
+	if id != StateApplicationID || (version != stateVersion1 && version != stateVersion2) {
 		return nil
 	}
 	tx, err := db.Begin()
@@ -251,12 +296,22 @@ func upgradeState(db *sql.DB) error {
 		return stateError(err)
 	}
 	defer tx.Rollback()
-	// looked at again, now that nobody else is writing
+	// looked at again, now that nobody else is writing: and made each
+	// version after its own in turn
 	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return stateError(err)
 	}
 	if version == stateVersion1 {
 		if _, err := tx.Exec(StateUpgrade1); err != nil {
+			return stateError(err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", stateVersion2)); err != nil {
+			return stateError(err)
+		}
+		version = stateVersion2
+	}
+	if version == stateVersion2 {
+		if _, err := tx.Exec(StateUpgrade2); err != nil {
 			return stateError(err)
 		}
 		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", StateVersion)); err != nil {
@@ -270,7 +325,7 @@ func upgradeState(db *sql.DB) error {
 }
 
 // Config returns what the tree was told in namespace, in the order of the
-// names. A database of the version before has none.
+// names. A database of the first version has none.
 func (s *State) Config(namespace string) ([]Setting, error) {
 	settings := []Setting{}
 	if s.version == stateVersion1 {
@@ -325,11 +380,100 @@ func (s *State) Settings() ([]NamedSetting, error) {
 	return settings, nil
 }
 
-// changeable reports a database of the version before, which has no config
-// to write to, and is one only where it was opened to be read.
+// changeable reports a database of a version before, which has not the
+// tables to write to, and is one only where it was opened to be read.
 func (s *State) changeable() error {
-	if s.version == stateVersion1 {
+	if s.version < StateVersion {
 		return invalidState("the database is of an older version, and was not opened to be changed")
+	}
+	return nil
+}
+
+// Intent returns the tree's intent, or nil if it has none: it has none
+// where no Treefile it is from is recorded. A database of a version before
+// has none.
+func (s *State) Intent() (*RecordedIntent, error) {
+	if s.version < StateVersion {
+		return nil, nil
+	}
+	intent := &RecordedIntent{Rows: []IntentRow{}}
+	layers, err := s.db.Query("SELECT mode, origin, applied, source, replayable FROM intent_layer ORDER BY seq")
+	if err != nil {
+		return nil, stateError(err)
+	}
+	defer layers.Close()
+	for layers.Next() {
+		var one IntentLayer
+		var replayable int64
+		if err := layers.Scan(&one.Mode, &one.Origin, &one.Applied, &one.Source, &replayable); err != nil {
+			return nil, stateError(err)
+		}
+		one.Replayable = replayable != 0
+		intent.Layers = append(intent.Layers, one)
+	}
+	if err := layers.Err(); err != nil {
+		return nil, stateError(err)
+	}
+	if len(intent.Layers) == 0 {
+		return nil, nil
+	}
+	rows, err := s.db.Query("SELECT kind, name, type, value FROM intent ORDER BY kind, seq")
+	if err != nil {
+		return nil, stateError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var one IntentRow
+		if err := rows.Scan(&one.Kind, &one.Name, &one.Written, &one.Value); err != nil {
+			return nil, stateError(err)
+		}
+		intent.Rows = append(intent.Rows, one)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, stateError(err)
+	}
+	return intent, nil
+}
+
+// SetIntent makes the tree's intent be intent, whole or not at all, in the
+// place of the one it had: and with nil, leaves it with none.
+func (s *State) SetIntent(intent *RecordedIntent) error {
+	if err := s.changeable(); err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return stateError(err)
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"intent", "intent_layer"} {
+		if _, err := tx.Exec("DELETE FROM " + table); err != nil {
+			return stateError(err)
+		}
+	}
+	if intent != nil {
+		for seq, row := range intent.Rows {
+			_, err := tx.Exec("INSERT INTO intent (kind, seq, name, type, value) VALUES (?1, ?2, ?3, ?4, ?5)",
+				row.Kind, seq, row.Name, row.Written, row.Value)
+			if err != nil {
+				return stateError(err)
+			}
+		}
+		for seq, layer := range intent.Layers {
+			replayable := 0
+			if layer.Replayable {
+				replayable = 1
+			}
+			_, err := tx.Exec("INSERT INTO intent_layer (seq, mode, origin, applied, source, replayable) "+
+				"VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+				seq+1, layer.Mode, layer.Origin, layer.Applied, layer.Source, replayable)
+			if err != nil {
+				return stateError(err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return stateError(err)
 	}
 	return nil
 }
@@ -460,7 +604,7 @@ func checkState(db *sql.DB) (int64, error) {
 		return 0, stateError(err)
 	case id != StateApplicationID:
 		return 0, invalidState("the file is not a tree database")
-	case version != StateVersion && version != stateVersion1:
+	case version != StateVersion && version != stateVersion2 && version != stateVersion1:
 		return 0, errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of the tree's database", version)
 	}
 	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
@@ -476,8 +620,13 @@ func checkState(db *sql.DB) (int64, error) {
 		"SELECT tx, seq, kind, target, dependents FROM tx_job LIMIT 0",
 		"SELECT tx, seq, change, package, requested, frozen, done FROM tx_operation LIMIT 0",
 	}
-	if version == StateVersion {
+	if version >= stateVersion2 {
 		probes = append(probes, "SELECT namespace, name, type, value FROM config LIMIT 0")
+	}
+	if version >= StateVersion {
+		probes = append(probes,
+			"SELECT kind, seq, name, type, value FROM intent LIMIT 0",
+			"SELECT seq, mode, origin, applied, source, replayable FROM intent_layer LIMIT 0")
 	}
 	for _, probe := range probes {
 		rows, err := db.Query(probe)

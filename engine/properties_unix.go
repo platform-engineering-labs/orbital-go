@@ -3,186 +3,12 @@
 package engine
 
 import (
-	"context"
-	"os"
-	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
-
-// keptProperties returns the values the tree at root kept from the last
-// Treefile that was applied to it, read without opening the tree.
-func keptProperties(root string) ([]tree.Setting, error) {
-	state, err := tree.OpenState(filepath.Join(root, tree.DataDir, tree.StateFile), tree.ReadOnly)
-	if err != nil {
-		return nil, err
-	}
-	defer state.Close()
-	return state.Config(tree.PropertiesNamespace)
-}
-
-// keptTreefile returns where the tree at root keeps its Treefile, where
-// there is a tree and it keeps one.
-func keptTreefile(root string, there bool) (string, error) {
-	path := filepath.Join(root, tree.DataDir, tree.TreefileName)
-	info, err := os.Stat(path)
-	switch {
-	case there && err == nil && info.Mode().IsRegular():
-		return path, nil
-	case there:
-		return "", errorf(orbital.CodeNoTreefile, "no Treefile: none was given, and the tree at %s keeps none", root)
-	}
-	return "", errorf(orbital.CodeNoTreefile, "no Treefile: none was given, and there is no tree at %s that keeps one", root)
-}
-
-// WithTreefileAt makes the tree, or opens it, and makes it be what the
-// Treefile at path says: see [Open.WithTreefile].
-//
-// With no path, the Treefile is the one the tree keeps: the one that was
-// last applied to it, at .ops/Treefile. Where there is no tree, or it keeps
-// none, that is [orbital.CodeNoTreefile], with nothing made or changed.
-// With a path, that Treefile is applied, and is the one the tree keeps from
-// then on: see [Orbital.KeepTreefile].
-//
-// The Treefile is evaluated by loader with the values of its properties:
-// those given, each by the name it is given by, and for the rest those the
-// tree kept from the last time, or with forget none of those. What it was
-// evaluated with is kept by the tree, in place of what it kept: see
-// [ResolveTreefile].
-func (o Open) WithTreefileAt(ctx context.Context, loader TreefileLoader, path string, given map[string]string, forget bool) (*Orbital, *Treefile, error) {
-	root, err := o.Root()
-	if err != nil {
-		return nil, nil, err
-	}
-	there := tree.IsTree(root)
-	source := path
-	if source == "" {
-		if source, err = keptTreefile(root, there); err != nil {
-			return nil, nil, err
-		}
-	}
-	// what the tree kept is read before it is opened, since what the
-	// Treefile says is what it is opened with
-	var kept []tree.Setting
-	if there && !forget {
-		if kept, err = keptProperties(root); err != nil {
-			return nil, nil, err
-		}
-	}
-	file, keep, notGiven, err := resolveTreefile(loader, source, kept, given)
-	if err != nil {
-		return nil, nil, err
-	}
-	opened, err := o.WithTreefile(ctx, file)
-	if err != nil {
-		return nil, nil, err
-	}
-	// said, since nothing else would show it
-	for _, name := range notGiven {
-		opened.tree.Logger().Warn(notRemembered, "property", name)
-	}
-	if err := opened.KeepProperties(keep); err != nil {
-		opened.Close()
-		return nil, nil, err
-	}
-	if path != "" {
-		if _, err := opened.KeepTreefile(loader, path); err != nil {
-			opened.Close()
-			return nil, nil, err
-		}
-	}
-	return opened, file, nil
-}
-
-// KeptTreefile returns where the tree keeps the Treefile that was last
-// applied to it, and whether it keeps one.
-func (o *Orbital) KeptTreefile() (string, bool) {
-	path := filepath.Join(o.tree.DataDir(), tree.TreefileName)
-	info, err := os.Stat(path)
-	return path, err == nil && info.Mode().IsRegular()
-}
-
-// KeepTreefile keeps the Treefile at path as the tree's own, at
-// .ops/Treefile, in the place of the one it kept: so that it is applied
-// again with none given. It reports whether it was kept.
-//
-// It is kept only where the copy says what the Treefile says. A Treefile may
-// import files beside it, which a copy of it alone does not have: the copy
-// is evaluated where it is kept, with the values the tree keeps, and where
-// that is not what the Treefile at path evaluates to with them, nothing is
-// kept, and what the tree kept before is taken away too, so that an old one
-// is not applied in its place.
-//
-// It fails with [orbital.CodeReadOnly] if the tree was opened to read, and
-// as evaluating the Treefile at path does.
-func (o *Orbital) KeepTreefile(loader TreefileLoader, path string) (bool, error) {
-	if err := writable(o.tree); err != nil {
-		return false, err
-	}
-	data := o.tree.DataDir()
-	kept := filepath.Join(data, tree.TreefileName)
-	// the one the tree keeps, applied again, is kept already
-	if here, err := filepath.EvalSymlinks(path); err == nil {
-		if there, err := filepath.EvalSymlinks(kept); err == nil {
-			hereAbs, _ := filepath.Abs(here)
-			thereAbs, _ := filepath.Abs(there)
-			if hereAbs == thereAbs {
-				return true, nil
-			}
-		}
-	}
-	settings, err := o.Properties()
-	if err != nil {
-		return false, err
-	}
-	properties, err := loader.Properties(path)
-	if err != nil {
-		return false, err
-	}
-	// sensitive values are not kept, so both are evaluated without
-	values := map[string]string{}
-	for _, setting := range settings {
-		if slices.ContainsFunc(properties, func(one Property) bool { return one.Name == setting.Name }) {
-			values[setting.Name] = setting.Value
-		}
-	}
-	said, err := loader.LoadWith(path, values)
-	if err != nil {
-		return false, err
-	}
-	text, err := os.ReadFile(path)
-	if err != nil {
-		return false, ioAt(path, err)
-	}
-	staged, err := os.CreateTemp(data, ".tmp-*")
-	if err != nil {
-		return false, ioAt(data, err)
-	}
-	defer os.Remove(staged.Name())
-	_, err = staged.Write(text)
-	if closing := staged.Close(); err == nil {
-		err = closing
-	}
-	if err == nil {
-		err = os.Chmod(staged.Name(), 0o644)
-	}
-	if err == nil {
-		err = os.Rename(staged.Name(), kept)
-	}
-	if err != nil {
-		return false, ioAt(kept, err)
-	}
-	if copied, err := loader.LoadWith(kept, values); err == nil && reflect.DeepEqual(copied, said) {
-		return true, nil
-	}
-	os.Remove(kept)
-	o.tree.Logger().Warn("the Treefile is not kept by the tree: a copy of it alone does not say what it says, as one that imports files beside it does not")
-	return false, nil
-}
 
 // Settings returns everything the tree was told that is no package and no
 // repository, each with its namespace, in the order of the namespaces and
@@ -311,8 +137,8 @@ func (o *Orbital) Unset(namespace, name string) (bool, error) {
 	return gone, err
 }
 
-// Properties returns the values the tree kept from the last Treefile that
-// was applied to it, in the order of their names.
+// Properties returns the values the tree kept for the properties of its
+// Treefiles: what they were given, in the order of their names.
 func (o *Orbital) Properties() ([]tree.Setting, error) {
 	var kept []tree.Setting
 	err := o.state(func(state *tree.State) (err error) {
@@ -320,40 +146,4 @@ func (o *Orbital) Properties() ([]tree.Setting, error) {
 		return err
 	})
 	return kept, err
-}
-
-// KeepProperties makes the values the tree keeps be settings, and nothing
-// else: what [Open.WithTreefileAt] does, for a Treefile that was evaluated by
-// [ResolveTreefile] and applied another way.
-func (o *Orbital) KeepProperties(settings []tree.Setting) error {
-	if err := writable(o.tree); err != nil {
-		return err
-	}
-	return o.state(func(state *tree.State) error {
-		return state.SetConfig(tree.PropertiesNamespace, settings)
-	})
-}
-
-// TreefileAt evaluates the Treefile at path, or with no path the one the
-// tree keeps, as applying it to this tree would, with the values given and those the tree kept, and keeps nothing:
-// see [ResolveTreefile]. This is to see what applying it would do.
-func (o *Orbital) TreefileAt(loader TreefileLoader, path string, given map[string]string, forget bool) (*Treefile, error) {
-	if path == "" {
-		var err error
-		if path, err = keptTreefile(o.tree.Root(), true); err != nil {
-			return nil, err
-		}
-	}
-	var kept []tree.Setting
-	if !forget {
-		var err error
-		if kept, err = o.Properties(); err != nil {
-			return nil, err
-		}
-	}
-	file, _, notGiven, err := resolveTreefile(loader, path, kept, given)
-	for _, name := range notGiven {
-		o.tree.Logger().Warn(notRemembered, "property", name)
-	}
-	return file, err
 }

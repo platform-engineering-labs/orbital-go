@@ -20,9 +20,6 @@ import (
 const (
 	// StateFile is the name of a tree's database, in its own directory.
 	StateFile = "state.db"
-	// TreefileName is the name of the Treefile a tree keeps, in its own
-	// directory: the one that was last applied to it.
-	TreefileName = "Treefile"
 	// LockFile is the name of the file a change to a tree locks, in its own
 	// directory.
 	LockFile = ".lock"

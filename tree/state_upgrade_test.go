@@ -9,8 +9,9 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
-// A database of the version before has every table but config. It is read
-// as it is, and made this version when it is opened to be changed.
+// A database of a version before has every table but those that were added
+// since: config in the second, and those of a tree's intent in the third. It
+// is read as it is, and made this version when it is opened to be changed.
 func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	dir := t.TempDir()
 	raw := func(path string, statements ...string) {
@@ -77,10 +78,86 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	// and one as it was made before: without the table, and saying so
 	old := filepath.Join(dir, "old.db")
 	open(old, tree.Writable).Close()
-	raw(old, "DROP TABLE config", "PRAGMA user_version = 1")
+	raw(old, "DROP TABLE config", "DROP TABLE intent", "DROP TABLE intent_layer", "PRAGMA user_version = 1")
+	// and one as it was made after that: with config, and no intent
+	second := filepath.Join(dir, "second.db")
+	open(second, tree.Writable).Close()
+	raw(second, "INSERT INTO config VALUES ('properties', 'channel', 'String', 'beta')",
+		"DROP TABLE intent", "DROP TABLE intent_layer", "PRAGMA user_version = 2")
+	reader := open(second, tree.ReadOnly)
+	if kept, err := reader.Config(tree.PropertiesNamespace); err != nil || len(kept) != 1 {
+		t.Errorf("%v %v", kept, err)
+	}
+	if intent, err := reader.Intent(); err != nil || intent != nil {
+		t.Errorf("%v %v", intent, err)
+	}
+	// what has not the tables is not written to
+	if err := reader.SetIntent(nil); codeOf(err) != "invalid-tree" {
+		t.Errorf("%v", err)
+	}
+	reader.Close()
+	if version(second) != 2 {
+		t.Errorf("reading made it version %d", version(second))
+	}
+	state := open(second, tree.Writable)
+	if version(second) != tree.StateVersion {
+		t.Errorf("version %d", version(second))
+	}
+	if !slices.Equal(schema(second), schema(made)) {
+		t.Errorf("the tables differ:\n%q\n%q", schema(second), schema(made))
+	}
+	// what it kept is kept, and it has no intent until it is given one
+	if kept, err := state.Config(tree.PropertiesNamespace); err != nil || len(kept) != 1 {
+		t.Errorf("%v %v", kept, err)
+	}
+	recorded := func() *tree.RecordedIntent {
+		t.Helper()
+		intent, err := state.Intent()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return intent
+	}
+	if intent := recorded(); intent != nil {
+		t.Errorf("%v", intent)
+	}
+	intent := &tree.RecordedIntent{
+		// each kind in its order, and the kinds in the order of their names
+		Rows: []tree.IntentRow{
+			{Kind: "package", Name: "a.example/zeta", Value: "a.example/zeta"},
+			{Kind: "package", Name: "a.example/app", Value: "a.example/app@1.0.0"},
+			{Kind: "property", Name: "channel", Written: "String", Value: "beta"},
+			{Kind: "setting", Name: "history", Value: "7"},
+		},
+		Layers: []tree.IntentLayer{
+			{Mode: "exact", Origin: "Treefile", Applied: "2026-12-30T00:00:00Z", Source: "amends \"orbital:/treefile.pkl\"\n", Replayable: true},
+			{Mode: "layer", Origin: "More", Applied: "2026-12-30T00:00:01Z", Source: "import \"other.pkl\"\n"},
+		},
+	}
+	set := func(intent *tree.RecordedIntent) {
+		t.Helper()
+		if err := state.SetIntent(intent); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(intent)
+	if got := recorded(); got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.Equal(got.Layers, intent.Layers) {
+		t.Errorf("%+v", got)
+	}
+	// one with no Treefile it is from is none
+	set(&tree.RecordedIntent{Rows: intent.Rows})
+	if got := recorded(); got != nil {
+		t.Errorf("%+v", got)
+	}
+	set(intent)
+	set(nil)
+	if got := recorded(); got != nil {
+		t.Errorf("%+v", got)
+	}
+	state.Close()
 
 	// read as it is: it keeps nothing, and is not changed by being read
-	reader := open(old, tree.ReadOnly)
+	reader = open(old, tree.ReadOnly)
 	if kept, err := reader.Config(tree.PropertiesNamespace); err != nil || len(kept) != 0 {
 		t.Errorf("%v %v", kept, err)
 	}
@@ -94,7 +171,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 
 	// opened to be changed, it is this version, with the same tables as one
 	// that was made so
-	state := open(old, tree.Writable)
+	state = open(old, tree.Writable)
 	defer state.Close()
 	if version(old) != tree.StateVersion {
 		t.Errorf("version %d", version(old))
@@ -162,7 +239,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	state.Close()
 
 	// a version that is neither is refused, to read and to change
-	raw(old, "PRAGMA user_version = 3")
+	raw(old, "PRAGMA user_version = 4")
 	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
 		if _, err := tree.OpenState(old, access); codeOf(err) != "unsupported-version" {
 			t.Errorf("%v", err)

@@ -53,7 +53,7 @@ func TestATreefileIsWhatAFileEvaluatedTo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if file.OS != "linux" || file.Arch != "" || file.Security != tree.SecurityOffline || file.History != 3 {
+	if file.OS != "linux" || file.Arch != "" || file.Security != tree.SecurityOffline || file.History != 3 || !file.HasHistory {
 		t.Errorf("%+v", file)
 	}
 	if len(file.Repositories) != 1 || repositoryLine(file.Repositories[0]) !=
@@ -63,9 +63,9 @@ func TestATreefileIsWhatAFileEvaluatedTo(t *testing.T) {
 	if len(file.Packages) != 2 || file.Packages[0].String() != "a.example/app" || file.Packages[1].String() != "a.example/lib" {
 		t.Errorf("packages: %v", file.Packages)
 	}
-	// what a file does not say is as the schema has it
+	// what a file does not say is not said
 	if file, err := engine.TreefileOf(map[string]any{}); err != nil || file.OS != "" || file.Arch != "" ||
-		file.Security != tree.SecurityDefault || file.History != 5 || len(file.Repositories) != 0 || len(file.Packages) != 0 {
+		file.Security != "" || file.HasHistory || len(file.Repositories) != 0 || len(file.Packages) != 0 {
 		t.Errorf("one that says nothing: %+v %v", file, err)
 	}
 	for what, change := range map[string]func(map[string]any){

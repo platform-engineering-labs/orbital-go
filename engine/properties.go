@@ -133,11 +133,7 @@ func floatLiteral(value string) (string, bool) {
 	if err != nil || number != number || number > 1.7976931348623157e308 || number < -1.7976931348623157e308 {
 		return "", false
 	}
-	written := strconv.FormatFloat(number, 'f', -1, 64)
-	if !strings.Contains(written, ".") {
-		written += ".0"
-	}
-	return written, true
+	return fullFloat(number), true
 }
 
 func booleanLiteral(value string) (string, bool) {
@@ -216,14 +212,7 @@ func AmendingModule(uri string, properties []Property, values map[string]string)
 	for _, name := range slices.Sorted(maps.Keys(values)) {
 		at := slices.IndexFunc(properties, func(one Property) bool { return one.Name == name })
 		if at < 0 {
-			if len(properties) == 0 {
-				return "", invalidTreefile("the Treefile takes no properties, and was given %s", name)
-			}
-			var has []string
-			for _, one := range properties {
-				has = append(has, one.Name)
-			}
-			return "", invalidTreefile("the Treefile has no property %s: it has %s", name, strings.Join(has, ", "))
+			return "", UnknownProperty(name, properties)
 		}
 		written, err := properties[at].Literal(values[name])
 		if err != nil {
@@ -270,6 +259,56 @@ func PropertiesOf(evaluated any) []Property {
 	return properties
 }
 
+// Said returns what an evaluated value of this property is said as: a string
+// as it is, a number that is no integer in full and with its fraction, and
+// what is none of the four as JSON. It says nothing, for null.
+func (p Property) Said(value any) (string, bool) {
+	switch value := value.(type) {
+	case nil:
+		return "", false
+	case string:
+		return value, true
+	case json.Number:
+		if p.Kind == PropertyFloat {
+			number, err := value.Float64()
+			if err != nil {
+				return "", false
+			}
+			return fullFloat(number), true
+		}
+	case float64:
+		if p.Kind == PropertyFloat {
+			return fullFloat(value), true
+		}
+	}
+	return compactJSON(value), true
+}
+
+// fullFloat returns a number as it is written in full, with no exponent, and
+// with its fraction.
+func fullFloat(number float64) string {
+	written := strconv.FormatFloat(number, 'f', -1, 64)
+	if !strings.Contains(written, ".") {
+		written += ".0"
+	}
+	return written
+}
+
+// UnknownProperty returns the error for a value that was given by a name
+// that is no property of any of the Treefiles whose properties are known.
+func UnknownProperty(name string, known []Property) error {
+	var has []string
+	for _, one := range known {
+		has = append(has, one.Name)
+	}
+	slices.Sort(has)
+	has = slices.Compact(has)
+	if len(has) == 0 {
+		return invalidTreefile("the Treefile takes no properties, and was given %s", name)
+	}
+	return invalidTreefile("the Treefile has no property %s: it has %s", name, strings.Join(has, ", "))
+}
+
 // TreefileLoader evaluates a Treefile that may take properties. Package
 // treefile gives one, which evaluates with Pkl.
 type TreefileLoader interface {
@@ -279,61 +318,85 @@ type TreefileLoader interface {
 	// LoadWith evaluates the Treefile at path with values for its
 	// properties, each by the name it is given by.
 	LoadWith(path string, values map[string]string) (*Treefile, error)
+	// EvaluateWith is LoadWith, and returns too what the properties of the
+	// Treefile came to, each by the name of its member, as [TreefileWhole]
+	// gives them.
+	EvaluateWith(path string, values map[string]string) (*Treefile, map[string]any, error)
+}
+
+// Evaluated is a Treefile as it was evaluated for a tree: see
+// [ResolveTreefile].
+type Evaluated struct {
+	// File is what it says.
+	File *Treefile
+	// Properties are the properties it takes.
+	Properties []Property
+	// Values are what it was evaluated with, each by the name it is given
+	// by: what was given, and what the tree kept.
+	Values map[string]string
+	// Given is, of Values, what the tree is to keep: all but what is
+	// sensitive.
+	Given []tree.Setting
+	// Resolved is what each property came to, its default where it was
+	// given nothing: all but what is sensitive, and what came to nothing.
+	Resolved []tree.Setting
+	// NotGiven is the names of the properties that are sensitive and were
+	// given nothing: each is its default, whatever it was the last time,
+	// since a sensitive value is not kept.
+	NotGiven []string
 }
 
 // ResolveTreefile evaluates the Treefile at path for a tree that kept kept
 // from the last time one was applied to it, with given now, each by the name
-// it is given by. It returns what the Treefile says, and what the tree is to
-// keep.
+// it is given by.
 //
 //   - A property has the value that is given. Where none is, it has the one
 //     the tree kept, and where the tree kept none, its default.
-//   - What the tree kept for a property the Treefile does not have any more
-//     is not used, and is not kept again.
+//   - What is given or kept for a property the Treefile does not have is not
+//     used, and is not kept again: so the same values are given to each of
+//     several Treefiles, and each takes its own.
 //   - The value of a property that is sensitive is not kept: it is given
 //     each time, or is its default.
-func ResolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, given map[string]string) (*Treefile, []tree.Setting, error) {
-	file, keep, _, err := resolveTreefile(loader, path, kept, given)
-	return file, keep, err
-}
-
-// resolveTreefile is [ResolveTreefile], and gives too the names of the
-// properties that are sensitive and were not given: each is its default,
-// whatever it was the last time, since a sensitive value is not kept.
-func resolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, given map[string]string) (*Treefile, []tree.Setting, []string, error) {
+//
+// It fails as the loader does, but that a name that is no property of the
+// Treefile is no error here: see [UnknownProperty].
+func ResolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, given map[string]string) (*Evaluated, error) {
 	properties, err := loader.Properties(path)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	values := maps.Clone(given)
-	if values == nil {
-		values = map[string]string{}
+	one := &Evaluated{Properties: properties, Values: map[string]string{}, Given: []tree.Setting{}, Resolved: []tree.Setting{}}
+	for _, property := range properties {
+		if value, said := given[property.Name]; said {
+			one.Values[property.Name] = value
+		} else if at := slices.IndexFunc(kept, func(held tree.Setting) bool { return held.Name == property.Name }); at >= 0 {
+			one.Values[property.Name] = kept[at].Value
+		}
 	}
 	for _, property := range properties {
-		if _, said := values[property.Name]; said {
+		if _, said := one.Values[property.Name]; property.Sensitive && !said {
+			one.NotGiven = append(one.NotGiven, property.Name)
+		}
+	}
+	file, cameTo, err := loader.EvaluateWith(path, one.Values)
+	if err != nil {
+		return nil, err
+	}
+	one.File = file
+	for _, property := range properties {
+		if property.Sensitive {
 			continue
 		}
-		if at := slices.IndexFunc(kept, func(one tree.Setting) bool { return one.Name == property.Name }); at >= 0 {
-			values[property.Name] = kept[at].Value
+		if value, has := one.Values[property.Name]; has {
+			one.Given = append(one.Given, tree.Setting{Name: property.Name, Kind: string(property.Kind), Value: value})
+		}
+		if value, has := cameTo[property.Member]; has {
+			if said, is := property.Said(value); is {
+				one.Resolved = append(one.Resolved, tree.Setting{Name: property.Name, Kind: string(property.Kind), Value: said})
+			}
 		}
 	}
-	var notGiven []string
-	for _, property := range properties {
-		if _, said := values[property.Name]; property.Sensitive && !said {
-			notGiven = append(notGiven, property.Name)
-		}
-	}
-	file, err := loader.LoadWith(path, values)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	keep := []tree.Setting{}
-	for _, property := range properties {
-		if value, has := values[property.Name]; has && !property.Sensitive {
-			keep = append(keep, tree.Setting{Name: property.Name, Kind: string(property.Kind), Value: value})
-		}
-	}
-	return file, keep, notGiven, nil
+	return one, nil
 }
 
 // notRemembered is what is said of a sensitive property that was not given.

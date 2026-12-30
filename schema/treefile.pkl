@@ -37,12 +37,15 @@ arch: ("arm64"|"x8664")?
 
 /// How what is installed is verified: against the publisher's keys, looked
 /// up again when what the tree has of them has run out, or with `offline`
-/// against what the tree has, with nothing looked up.
-security: "default"|"offline" = "default"
+/// against what the tree has, with nothing looked up. Left out, it is
+/// `default`: and in a Treefile that is laid over a tree's intent, what the
+/// intent has.
+security: ("default"|"offline")?
 
 /// How many of the last transactions keep what they removed in the cache,
-/// so that they are reversed without fetching.
-history: UInt16 = 5
+/// so that they are reversed without fetching. Left out, it is 5: and in a
+/// Treefile that is laid over a tree's intent, what the intent has.
+history: UInt16?
 
 /// A repository the tree takes packages from.
 class Repository {

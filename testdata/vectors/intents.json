@@ -1,0 +1,485 @@
+[
+  {
+    "name": "nothing-is-said",
+    "said": [],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "packages": [],
+        "repositories": []
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {}\n\npackages {}\n",
+      "rows": []
+    }
+  },
+  {
+    "name": "one-treefile-is-what-it-says",
+    "said": [
+      {
+        "arch": "arm64",
+        "history": 7,
+        "os": "linux",
+        "packages": [
+          "a.example/app@1.0.0",
+          "a.example/tool"
+        ],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          }
+        ],
+        "security": "offline"
+      }
+    ],
+    "properties": [
+      [
+        "channel",
+        "String",
+        "stable"
+      ],
+      [
+        "tool",
+        "Boolean",
+        "true"
+      ]
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "arch": "arm64",
+        "history": 7,
+        "os": "linux",
+        "packages": [
+          "a.example/app@1.0.0",
+          "a.example/tool"
+        ],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          }
+        ],
+        "security": "offline"
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\n// What the properties of the Treefiles this is from came to:\n//   channel = \"stable\"\n//   tool = true\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nhistory = 7\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels {\n      \"stable\"\n    }\n  }\n}\n\npackages {\n  \"a.example/app@1.0.0\"\n  \"a.example/tool\"\n}\n",
+      "rows": [
+        [
+          "setting",
+          "os",
+          "",
+          "linux"
+        ],
+        [
+          "setting",
+          "arch",
+          "",
+          "arm64"
+        ],
+        [
+          "setting",
+          "security",
+          "",
+          "offline"
+        ],
+        [
+          "setting",
+          "history",
+          "",
+          "7"
+        ],
+        [
+          "repository",
+          "a.example/main",
+          "",
+          "{\"address\":\"https://r.example/a.example/main\",\"channels\":[\"stable\"]}"
+        ],
+        [
+          "package",
+          "a.example/app",
+          "",
+          "a.example/app@1.0.0"
+        ],
+        [
+          "package",
+          "a.example/tool",
+          "",
+          "a.example/tool"
+        ],
+        [
+          "property",
+          "channel",
+          "String",
+          "stable"
+        ],
+        [
+          "property",
+          "tool",
+          "Boolean",
+          "true"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-repository-says-all-it-has",
+    "said": [
+      {
+        "history": 5,
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable",
+              "beta"
+            ],
+            "enabled": false,
+            "fetchCredential": "reader",
+            "priority": 2,
+            "prune": 3,
+            "publish": "s3://bucket/a.example/main",
+            "publishCredential": "writer"
+          },
+          {
+            "address": "https://r.example/b.example/more",
+            "channels": [
+              "stable"
+            ],
+            "enabled": true,
+            "priority": 0,
+            "prune": 0
+          }
+        ],
+        "security": "default"
+      }
+    ],
+    "properties": [
+      [
+        "labels",
+        "other",
+        "[\"one\"]"
+      ],
+      [
+        "note",
+        "String",
+        "a \"quoted\" \\ one"
+      ]
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "history": 5,
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "beta",
+              "stable"
+            ],
+            "enabled": false,
+            "fetchCredential": "reader",
+            "priority": 2,
+            "prune": 3,
+            "publish": "s3://bucket/a.example/main",
+            "publishCredential": "writer"
+          },
+          {
+            "address": "https://r.example/b.example/more",
+            "channels": [
+              "stable"
+            ]
+          }
+        ],
+        "security": "default"
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\n// What the properties of the Treefiles this is from came to:\n//   labels = [\"one\"]\n//   note = \"a \\\"quoted\\\" \\\\ one\"\n\nsecurity = \"default\"\nhistory = 5\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    publish = \"s3://bucket/a.example/main\"\n    channels {\n      \"beta\"\n      \"stable\"\n    }\n    priority = 2\n    prune = 3\n    enabled = false\n    fetchCredential = \"reader\"\n    publishCredential = \"writer\"\n  }\n  new {\n    address = \"https://r.example/b.example/more\"\n    channels {\n      \"stable\"\n    }\n  }\n}\n\npackages {}\n",
+      "rows": [
+        [
+          "setting",
+          "security",
+          "",
+          "default"
+        ],
+        [
+          "setting",
+          "history",
+          "",
+          "5"
+        ],
+        [
+          "repository",
+          "a.example/main",
+          "",
+          "{\"address\":\"https://r.example/a.example/main\",\"channels\":[\"beta\",\"stable\"],\"enabled\":false,\"fetchCredential\":\"reader\",\"priority\":2,\"prune\":3,\"publish\":\"s3://bucket/a.example/main\",\"publishCredential\":\"writer\"}"
+        ],
+        [
+          "repository",
+          "b.example/more",
+          "",
+          "{\"address\":\"https://r.example/b.example/more\",\"channels\":[\"stable\"]}"
+        ],
+        [
+          "property",
+          "labels",
+          "other",
+          "[\"one\"]"
+        ],
+        [
+          "property",
+          "note",
+          "String",
+          "a \"quoted\" \\ one"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-layer-adds-and-is-what-holds",
+    "said": [
+      {
+        "history": 7,
+        "os": "linux",
+        "packages": [
+          "a.example/app@1.0.0",
+          "a.example/tool"
+        ],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ],
+            "priority": 4
+          }
+        ]
+      },
+      {
+        "arch": "arm64",
+        "packages": [
+          "b.example/extra",
+          "a.example/app@2.0.0"
+        ],
+        "repositories": [
+          {
+            "address": "https://r.example/b.example/more",
+            "channels": [
+              "stable"
+            ]
+          },
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "beta"
+            ]
+          }
+        ],
+        "security": "offline"
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "arch": "arm64",
+        "history": 7,
+        "os": "linux",
+        "packages": [
+          "a.example/app@2.0.0",
+          "a.example/tool",
+          "b.example/extra"
+        ],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "beta"
+            ]
+          },
+          {
+            "address": "https://r.example/b.example/more",
+            "channels": [
+              "stable"
+            ]
+          }
+        ],
+        "security": "offline"
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\nsecurity = \"offline\"\nhistory = 7\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels {\n      \"beta\"\n    }\n  }\n  new {\n    address = \"https://r.example/b.example/more\"\n    channels {\n      \"stable\"\n    }\n  }\n}\n\npackages {\n  \"a.example/app@2.0.0\"\n  \"a.example/tool\"\n  \"b.example/extra\"\n}\n",
+      "rows": [
+        [
+          "setting",
+          "os",
+          "",
+          "linux"
+        ],
+        [
+          "setting",
+          "arch",
+          "",
+          "arm64"
+        ],
+        [
+          "setting",
+          "security",
+          "",
+          "offline"
+        ],
+        [
+          "setting",
+          "history",
+          "",
+          "7"
+        ],
+        [
+          "repository",
+          "a.example/main",
+          "",
+          "{\"address\":\"https://r.example/a.example/main\",\"channels\":[\"beta\"]}"
+        ],
+        [
+          "repository",
+          "b.example/more",
+          "",
+          "{\"address\":\"https://r.example/b.example/more\",\"channels\":[\"stable\"]}"
+        ],
+        [
+          "package",
+          "a.example/app",
+          "",
+          "a.example/app@2.0.0"
+        ],
+        [
+          "package",
+          "a.example/tool",
+          "",
+          "a.example/tool"
+        ],
+        [
+          "package",
+          "b.example/extra",
+          "",
+          "b.example/extra"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "layers-are-laid-in-order",
+    "said": [
+      {
+        "history": 7,
+        "packages": [
+          "a.example/app"
+        ],
+        "security": "offline"
+      },
+      {
+        "history": 3,
+        "packages": [
+          "a.example/app@1.0.0"
+        ]
+      },
+      {
+        "packages": [],
+        "security": "default"
+      },
+      {
+        "history": 4
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "history": 4,
+        "packages": [
+          "a.example/app@1.0.0"
+        ],
+        "repositories": [],
+        "security": "default"
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nsecurity = \"default\"\nhistory = 4\n\nrepositories {}\n\npackages {\n  \"a.example/app@1.0.0\"\n}\n",
+      "rows": [
+        [
+          "setting",
+          "security",
+          "",
+          "default"
+        ],
+        [
+          "setting",
+          "history",
+          "",
+          "4"
+        ],
+        [
+          "package",
+          "a.example/app",
+          "",
+          "a.example/app@1.0.0"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-layer-for-another-operating-system-is-refused",
+    "said": [
+      {
+        "os": "linux"
+      },
+      {
+        "os": "darwin"
+      }
+    ],
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "a-layer-for-another-architecture-is-refused",
+    "said": [
+      {
+        "arch": "arm64",
+        "os": "linux"
+      },
+      {
+        "arch": "x8664"
+      }
+    ],
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "layers-that-come-to-no-platform-are-refused",
+    "said": [
+      {
+        "os": "darwin"
+      },
+      {
+        "arch": "x8664"
+      }
+    ],
+    "expect": {
+      "result": "invalid-platform"
+    }
+  },
+  {
+    "name": "a-layer-that-is-no-treefile-is-refused",
+    "said": [
+      {},
+      {
+        "packages": [
+          "app"
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  }
+]

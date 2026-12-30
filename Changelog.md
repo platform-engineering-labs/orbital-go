@@ -5,7 +5,53 @@ while the version is 0.x, a minor release may change the API.
 
 ## Unreleased
 
+Added:
+
+- **A tree records its intent**: what the Treefiles that were applied to it evaluated to,
+  merged into one, and the Treefiles as they were written, so that they are evaluated again
+  with other values for their properties. It is in the tree's database, and nothing is kept
+  at `.ops/Treefile`. `engine.Intent` is it, `Orbital.Intent` reads it, and `Intent.Record`
+  and `engine.ReadIntent` are how it is written and read.
+- **A Treefile is applied exactly, or as a layer.** Applied exactly it is the whole of the
+  intent, in the place of what the intent was, and the tree is made exactly what it says.
+  With `Asked.Layer` it is laid over the intent: the tree is added to and changed, and
+  nothing is taken away. With no Treefile the intent is applied again as it was recorded,
+  with nothing evaluated: and with values given, or `Asked.Forget`, every Treefile it is from
+  is evaluated again. `engine.WorkOut` says what comes of what is asked, an `Outcome`;
+  `Open.WithIntent` does it and records it, `Orbital.PlanIntent` only works it out,
+  `Orbital.RecordIntent` and `Orbital.ClearIntent` record and clear it, and
+  `Orbital.ProposeOutcome` is what it does to the tree's packages.
+  `engine.RecordedProperties` is the properties a value can be given for with no Treefile.
+- `Treefile.Merge` lays one Treefile over another, `Treefile.Value` is one as it evaluates,
+  which `TreefileOf` reads, `Treefile.Pkl` writes one out as a Treefile, and `Treefile.Equal`
+  says whether two say the same. `Property.Said` is what an evaluated value of a property is
+  said as, and `engine.UnknownProperty` the error for a name that is no property.
+- New codes: `no-intent`, where no Treefile is given and the tree has no intent, and
+  `not-replayable`, where a Treefile the intent is from imports other files and cannot be
+  evaluated again from what the tree has of it.
+
 Changed:
+
+- **A tree's database is version 3**, with the tables `intent` and `intent_layer`:
+  `State.Intent` and `State.SetIntent`, over `tree.RecordedIntent`, `tree.IntentRow` and
+  `tree.IntentLayer`. One of version 1 or 2 is read as it is, and made version 3 when it is
+  opened to be changed. `tree.StateUpgrade2` is the statements that make a 2 a 3.
+- **`security` and `history` in a Treefile have no default**, so that one that is laid over an
+  intent leaves them as they were where it does not say. `engine.Treefile.Security` is `""`
+  where it is not said, and `Treefile.HasHistory` says whether `History` was: a tree that is
+  made from one that says neither has `default` and `engine.DefaultHistory`, 5, as before.
+- **`engine.ResolveTreefile` returns an `engine.Evaluated`**: what the Treefile says, its
+  properties, what it was evaluated with, what the tree is to keep, and what each property
+  came to. A value that is given or kept for a property the Treefile does not have is not
+  used, and is no error there, so that several Treefiles are given the same values and each
+  takes its own.
+- **`engine.TreefileLoader` has `EvaluateWith`**, which gives what the properties came to
+  beside what the Treefile says: `treefile.EvaluateWith` is it, and `engine.TreefileWhole`
+  reads both from what a file evaluated to.
+- Removed: `Open.WithTreefileAt`, `Orbital.TreefileAt`, `Orbital.KeepTreefile`,
+  `Orbital.KeptTreefile`, `Orbital.KeepProperties`, `tree.TreefileName` and the code
+  `no-treefile`, `CodeNoTreefile`. `Open.WithIntent`, `Orbital.PlanIntent`,
+  `Orbital.RecordIntent` and `no-intent` are in their place.
 
 - **The class of a Treefile's properties need not be named `Props`.** It is whichever class
   `properties` is declared to be.

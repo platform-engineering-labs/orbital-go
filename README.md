@@ -98,6 +98,15 @@ it keeps to reverse) is in its database, in the namespace `tree` of its `config`
 nothing given and nothing evaluated. A program carries Pkl only to read a Treefile, with
 `treefile.Load(ctx, path)`, or one that takes properties, with `treefile.Loader(ctx)`.
 
+**A tree records its intent**: what the Treefiles that were applied to it evaluated to, as
+one, in its database, with the Treefiles as they were written beside it.
+`engine.Open.WithIntent` applies Treefiles and records it. Applied exactly, a Treefile is the
+whole of the intent, and the tree is made exactly what it says; with `Asked.Layer` it is laid
+over the intent, and the tree is added to with nothing taken away. With no Treefile the intent
+is applied again as it was recorded, with no Pkl evaluated, and with values for its properties
+the Treefiles it is from are evaluated again. `Orbital.ProposeOutcome` is what that does to the
+tree's packages, and `Intent.Said.Pkl` writes the intent out as one Treefile.
+
 ## Use
 
 ```

@@ -9,9 +9,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/engine"
+	"github.com/platform-engineering-labs/orbital-go/repository"
+	"github.com/platform-engineering-labs/orbital-go/tree"
 	"github.com/platform-engineering-labs/orbital-go/treefile"
 )
 
@@ -73,6 +76,40 @@ packages {
 	return path
 }
 
+// now is the time a Treefile is applied at, in these tests.
+var now = time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+
+// asking is what is asked: Treefiles, or none, with values.
+func asking(layer, forget bool, given map[string]string, paths ...string) engine.Asked {
+	asked := engine.Asked{Layer: layer, Given: given, Forget: forget}
+	for _, path := range paths {
+		asked.Files = append(asked.Files, engine.NewTreefileAt(path))
+	}
+	return asked
+}
+
+func packagesOf(file *engine.Treefile) string {
+	var names []string
+	for _, request := range file.Packages {
+		names = append(names, request.String())
+	}
+	return strings.Join(names, " ")
+}
+
+func settingsOf(all []tree.Setting) string {
+	var said []string
+	for _, one := range all {
+		said = append(said, one.Name+":"+one.Kind+"="+one.Value)
+	}
+	return strings.Join(said, " ")
+}
+
+// plainText is a Treefile for linux-arm64 with the repository of a.example
+// and the package app, which takes no properties.
+const plainText = "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n" +
+	"repositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n" +
+	"packages {\n  \"a.example/app\"\n}\n"
+
 // A Treefile is given properties, and the tree keeps what it was applied
 // with: what the Rust implementation's test of the same name holds it to.
 func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
@@ -81,24 +118,26 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	dir := t.TempDir()
 	path := withProperties(t, dir, "")
 	loader := treefile.Loader(ctx)
-	apply := func(path string, forget bool, given map[string]string) (*engine.Orbital, *engine.Treefile, error) {
-		open := engine.Open{Which: engine.At(root)}
-		return open.WithTreefileAt(ctx, loader, path, given, forget)
+	open := func() engine.Open {
+		return engine.Open{Which: engine.At(root), Clock: func() time.Time { return now }}
 	}
-	applied := func(path string, forget bool, given map[string]string) (*engine.Orbital, *engine.Treefile) {
+	// a Treefile, or with "" none, with values
+	asked := func(path string, forget bool, given map[string]string) engine.Asked {
+		if path == "" {
+			return asking(false, forget, given)
+		}
+		return asking(false, forget, given, path)
+	}
+	apply := func(path string, forget bool, given map[string]string) (*engine.Orbital, *engine.Outcome, error) {
+		return open().WithIntent(ctx, loader, asked(path, forget, given))
+	}
+	applied := func(path string, forget bool, given map[string]string) (*engine.Orbital, *engine.Treefile, *engine.Outcome) {
 		t.Helper()
-		opened, file, err := apply(path, forget, given)
+		opened, outcome, err := apply(path, forget, given)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return opened, file
-	}
-	packages := func(file *engine.Treefile) string {
-		var names []string
-		for _, request := range file.Packages {
-			names = append(names, request.String())
-		}
-		return strings.Join(names, " ")
+		return opened, outcome.Intent.Said, outcome
 	}
 	kept := func(opened *engine.Orbital) string {
 		t.Helper()
@@ -106,11 +145,22 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var said []string
-		for _, one := range settings {
-			said = append(said, one.Name+":"+one.Kind+"="+one.Value)
+		return settingsOf(settings)
+	}
+	intentOf := func(opened *engine.Orbital) *engine.Intent {
+		t.Helper()
+		intent, err := opened.Intent()
+		if err != nil || intent == nil {
+			t.Fatalf("%v %v", intent, err)
 		}
-		return strings.Join(said, " ")
+		return intent
+	}
+	cameTo := func(opened *engine.Orbital) string {
+		t.Helper()
+		return settingsOf(intentOf(opened).Properties)
+	}
+	history := func(file *engine.Treefile, count uint16) bool {
+		return file.HasHistory && file.History == count
 	}
 
 	// what it takes: each by the name it is given by, in their order
@@ -144,9 +194,6 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	// one that amends, and declares none, takes none
 	plainDir := t.TempDir()
 	plain := filepath.Join(plainDir, "Treefile")
-	plainText := "amends \"orbital:/treefile.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n" +
-		"repositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n" +
-		"packages {\n  \"a.example/app\"\n}\n"
 	if err := os.WriteFile(plain, []byte(plainText), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -163,30 +210,40 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	if none, err := treefile.Properties(ctx, bare); err != nil || len(none) != 0 {
 		t.Errorf("%v %v", none, err)
 	}
-	if said, keep, err := engine.ResolveTreefile(loader, bare, nil, nil); err != nil || len(said.Packages) != 1 || len(keep) != 0 {
-		t.Errorf("%v %v %v", said, keep, err)
+	if one, err := engine.ResolveTreefile(loader, bare, nil, nil); err != nil || len(one.File.Packages) != 1 || len(one.Given) != 0 || len(one.Resolved) != 0 {
+		t.Errorf("%+v %v", one, err)
+	}
+	if _, err := treefile.LoadWith(ctx, bare, map[string]string{"channel": "beta"}); orbital.CodeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
 	}
 
-	// with nothing given it is its defaults, and the tree keeps nothing
-	opened, file := applied(path, false, nil)
-	if packages(file) != "a.example/app" || file.History != 5 || kept(opened) != "" {
-		t.Errorf("defaults: %s, %d, kept %q", packages(file), file.History, kept(opened))
+	// with nothing given it is its defaults, and the tree keeps nothing: but
+	// what each property came to is in its intent
+	opened, file, _ := applied(path, false, nil)
+	if packagesOf(file) != "a.example/app" || !history(file, 5) || kept(opened) != "" {
+		t.Errorf("defaults: %s, %d, kept %q", packagesOf(file), file.History, kept(opened))
+	}
+	if got := cameTo(opened); got != `channel:String=stable history:Int=5 labels:other=["one"] tool:Boolean=false` {
+		t.Errorf("came to %q", got)
 	}
 	opened.Close()
 
 	// what is given is what it says, and is kept: but for what is sensitive,
 	// which is used and not kept
-	opened, file = applied(path, false, map[string]string{
+	opened, file, _ = applied(path, false, map[string]string{
 		"channel": "beta", "tool": "true", "history": "9", "app-version": "1.0.0", "token": "s3cr3t",
 	})
-	if packages(file) != "a.example/app@1.0.0 a.example/tool" || file.History != 9 {
-		t.Errorf("given: %s, %d", packages(file), file.History)
+	if packagesOf(file) != "a.example/app@1.0.0 a.example/tool" || !history(file, 9) {
+		t.Errorf("given: %s, %d", packagesOf(file), file.History)
 	}
-	if file.Repositories[0].FetchCredential != "token" {
-		t.Errorf("the credential is %q", file.Repositories[0].FetchCredential)
+	if entry := file.Repositories[0]; !entry.HasFetchCredential || entry.FetchCredential != "token" {
+		t.Errorf("the credential is %q", entry.FetchCredential)
 	}
 	if got := kept(opened); got != "app-version:String=1.0.0 channel:String=beta history:Int=9 tool:Boolean=true" {
 		t.Errorf("kept %q", got)
+	}
+	if got := cameTo(opened); got != `app-version:String=1.0.0 channel:String=beta history:Int=9 labels:other=["one"] tool:Boolean=true` {
+		t.Errorf("came to %q", got)
 	}
 	if opened.Tree().Config().History != 9 {
 		t.Errorf("the tree reverses %d", opened.Tree().Config().History)
@@ -195,37 +252,76 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 
 	// given nothing the next time, it is what the tree kept: and one that is
 	// given takes the place of the one that was kept
-	opened, file = applied(path, false, map[string]string{"tool": "false"})
-	if packages(file) != "a.example/app@1.0.0" || file.History != 9 || file.Repositories[0].FetchCredential != "" {
-		t.Errorf("kept: %s, %d, %q", packages(file), file.History, file.Repositories[0].FetchCredential)
+	opened, file, _ = applied(path, false, map[string]string{"tool": "false"})
+	// the token was not kept, so the repository has none now
+	if packagesOf(file) != "a.example/app@1.0.0" || !history(file, 9) || file.Repositories[0].HasFetchCredential {
+		t.Errorf("kept: %s, %d, %q", packagesOf(file), file.History, file.Repositories[0].FetchCredential)
 	}
 	if got := kept(opened); got != "app-version:String=1.0.0 channel:String=beta history:Int=9 tool:Boolean=false" {
 		t.Errorf("kept %q", got)
 	}
 	// to see what applying would do keeps nothing
-	seen, err := opened.TreefileAt(loader, path, map[string]string{"history": "2"}, false)
-	if err != nil || seen.History != 2 || !strings.Contains(kept(opened), "history:Int=9") {
-		t.Errorf("%v %v %q", seen, err, kept(opened))
+	seen, err := opened.PlanIntent(loader, asked(path, false, map[string]string{"history": "2"}))
+	if err != nil || !history(seen.Intent.Said, 2) || !strings.Contains(kept(opened), "history:Int=9") || !history(intentOf(opened).Said, 9) {
+		t.Errorf("%+v %v %q", seen, err, kept(opened))
 	}
 	opened.Close()
 
-	// The tree keeps the Treefile it was applied with, and applies it again
-	// with none given: with what it kept of its properties.
-	keptText, _ := os.ReadFile(filepath.Join(root, ".ops", "Treefile"))
+	// The tree has its intent, and the Treefile it is from as it was
+	// written: with none given, the tree is made what its intent says, and
+	// nothing is evaluated.
+	opened, file, outcome := applied("", false, nil)
+	if !outcome.AsRecorded || !outcome.Change.Exactly() || packagesOf(file) != "a.example/app@1.0.0" {
+		t.Errorf("the intent says %s: %+v", packagesOf(file), outcome)
+	}
 	wasText, _ := os.ReadFile(path)
-	if len(keptText) == 0 || string(keptText) != string(wasText) {
-		t.Errorf("the tree keeps %q", keptText)
+	if layers := outcome.Intent.Layers; len(layers) != 1 || layers[0] != (tree.IntentLayer{
+		Mode: "exact", Origin: path, Applied: "2026-12-22T00:00:00Z", Source: string(wasText), Replayable: true,
+	}) {
+		t.Errorf("%+v", layers)
 	}
-	opened, file = applied("", false, nil)
-	if packages(file) != "a.example/app@1.0.0" {
-		t.Errorf("the kept Treefile says %s", packages(file))
+	if _, err := os.Stat(filepath.Join(root, ".ops", "Treefile")); err == nil {
+		t.Error("the tree keeps a Treefile")
 	}
-	if _, has := opened.KeptTreefile(); !has {
-		t.Error("the tree keeps no Treefile")
+	// With none given and a value, the Treefile the intent is from is
+	// evaluated again with it: to see what that would do
+	seen, err = opened.PlanIntent(loader, asked("", false, map[string]string{"tool": "true"}))
+	if err != nil || seen.AsRecorded || packagesOf(seen.Intent.Said) != "a.example/app@1.0.0 a.example/tool" {
+		t.Errorf("%+v %v", seen, err)
+	}
+	if len(intentOf(opened).Said.Packages) != 1 {
+		t.Errorf("the intent says %s", packagesOf(intentOf(opened).Said))
 	}
 	opened.Close()
+	// and to do it, which is the intent from then on
+	opened, file, _ = applied("", false, map[string]string{"tool": "true"})
+	if packagesOf(file) != "a.example/app@1.0.0 a.example/tool" || !strings.HasSuffix(kept(opened), " tool:Boolean=true") {
+		t.Errorf("again: %s, kept %q", packagesOf(file), kept(opened))
+	}
+	if !intentOf(opened).Said.Equal(file) {
+		t.Errorf("the intent says %+v", intentOf(opened).Said)
+	}
+	opened.Close()
+	// the properties of the Treefiles the intent is from, for a value to be
+	// given with no Treefile
+	if recorded := engine.RecordedProperties(loader, root); len(recorded) != 7 || recorded[0].Name != "app-version" {
+		t.Errorf("%+v", recorded)
+	}
+	// a name that is no property of a Treefile of the intent is refused
+	if _, _, err := apply("", false, map[string]string{"chanel": "beta"}); orbital.CodeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	// where there is no tree there is no intent to apply
+	nowhere := filepath.Join(dir, "nowhere")
+	if _, _, err := (engine.Open{Which: engine.At(nowhere)}).WithIntent(ctx, loader, asked("", false, nil)); orbital.CodeOf(err) != "no-intent" {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Stat(nowhere); err == nil {
+		t.Error("a tree was made")
+	}
 
-	// a value that will not do is refused by the Treefile's own types
+	// a value that will not do is refused by the Treefile's own types, and
+	// the tree is as it was
 	for _, bad := range [][3]string{
 		{"channel", "nightly", "pkl"},
 		{"history", "70000", "pkl"},
@@ -254,15 +350,15 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	}
 
 	// with what was kept forgotten, it is its defaults again
-	opened, file = applied(path, true, nil)
-	if packages(file) != "a.example/app" || kept(opened) != "" {
-		t.Errorf("forgotten: %s, kept %q", packages(file), kept(opened))
+	opened, file, _ = applied(path, true, nil)
+	if packagesOf(file) != "a.example/app" || kept(opened) != "" {
+		t.Errorf("forgotten: %s, kept %q", packagesOf(file), kept(opened))
 	}
 	opened.Close()
 
 	// what was kept for a property the Treefile has no more is not used, and
 	// is not kept again
-	opened, _ = applied(path, false, map[string]string{"channel": "beta", "tool": "true"})
+	opened, _, _ = applied(path, false, map[string]string{"channel": "beta", "tool": "true"})
 	opened.Close()
 	text, err := os.ReadFile(path)
 	if err != nil {
@@ -273,22 +369,218 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 	if err := os.WriteFile(path, []byte(without), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	opened, file = applied(path, false, nil)
-	if packages(file) != "a.example/app" || kept(opened) != "channel:String=beta" {
-		t.Errorf("without: %s, kept %q", packages(file), kept(opened))
+	opened, file, _ = applied(path, false, nil)
+	if packagesOf(file) != "a.example/app" || kept(opened) != "channel:String=beta" {
+		t.Errorf("without: %s, kept %q", packagesOf(file), kept(opened))
 	}
 	opened.Close()
 
+	// A Treefile that imports a file beside it is the tree's intent as any
+	// is, and is applied again as it was recorded. But it cannot be
+	// evaluated again from what the tree has of it, so it is given no other
+	// values without the Treefile itself.
+	beside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(beside, "names.pkl"), []byte("names = new Listing { \"a.example/app\" }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	importing := filepath.Join(beside, "Treefile")
+	importingText := "amends \"orbital:/treefile.pkl\"\nimport \"names.pkl\"\n\nos = \"linux\"\narch = \"arm64\"\n" +
+		"repositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n" +
+		"packages = names.names\n"
+	if err := os.WriteFile(importing, []byte(importingText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	opened, file, outcome = applied(importing, false, nil)
+	if packagesOf(file) != "a.example/app" || outcome.Intent.Layers[0].Replayable {
+		t.Errorf("importing: %s, %+v", packagesOf(file), outcome.Intent.Layers)
+	}
+	opened.Close()
+	opened, file, _ = applied("", false, nil)
+	if packagesOf(file) != "a.example/app" {
+		t.Errorf("importing, again: %s", packagesOf(file))
+	}
+	opened.Close()
+	if _, _, err := apply("", true, nil); orbital.CodeOf(err) != "not-replayable" {
+		t.Errorf("%v", err)
+	}
+
 	// and one that takes none leaves the tree keeping none
-	opened, _ = applied(plain, false, nil)
+	opened, _, _ = applied(plain, false, nil)
 	if kept(opened) != "" {
 		t.Errorf("kept %q", kept(opened))
 	}
-	opened.Close()
-	if opened, _, err := apply(plain, false, map[string]string{"channel": "beta"}); orbital.CodeOf(err) != "invalid-treefile" {
+	if other, _, err := apply(plain, false, map[string]string{"channel": "beta"}); orbital.CodeOf(err) != "invalid-treefile" {
 		t.Errorf("%v", err)
-		if opened != nil {
-			opened.Close()
+		if other != nil {
+			other.Close()
 		}
+	}
+	// An intent that is cleared is none, and the tree is as it was
+	// otherwise.
+	for index, want := range []bool{true, false} {
+		if had, err := opened.ClearIntent(); err != nil || had != want {
+			t.Errorf("clear %d: %v %v", index, had, err)
+		}
+	}
+	if intent, err := opened.Intent(); err != nil || intent != nil {
+		t.Errorf("%+v %v", intent, err)
+	}
+	if entries, err := opened.Repositories(); err != nil || len(entries) != 1 {
+		t.Errorf("%v %v", entries, err)
+	}
+	opened.Close()
+	if _, _, err := apply("", false, nil); orbital.CodeOf(err) != "no-intent" {
+		t.Errorf("%v", err)
+	}
+}
+
+// A Treefile that is laid over a tree's intent adds to the tree and to its
+// intent, and takes nothing away: and the intent, applied with no Treefile,
+// is what the tree is made to be exactly. This is the Rust implementation's
+// a_treefile_is_laid_over_the_intent_of_a_tree, with the Treefiles
+// evaluated: what that holds the tree's packages to needs repositories to
+// take them from, and is held in the package engine, by
+// TestATreefileIsLaidOverTheIntentOfATree there.
+func TestATreefileThatWasEvaluatedIsLaidOverTheIntentOfATree(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	root := filepath.Join(dir, "tree")
+	loader := treefile.Loader(ctx)
+	open := func(root string) engine.Open {
+		return engine.Open{Which: engine.At(root), Clock: func() time.Time { return now }}
+	}
+	with := func(root string, layer bool, paths ...string) (*engine.Orbital, *engine.Outcome) {
+		t.Helper()
+		opened, outcome, err := open(root).WithIntent(ctx, loader, asking(layer, false, nil, paths...))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return opened, outcome
+	}
+	write := func(name, text string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	listed := func(opened *engine.Orbital) string {
+		t.Helper()
+		entries, err := opened.Repositories()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, entry := range entries {
+			names = append(names, entry.Repository().String())
+		}
+		return strings.Join(names, " ")
+	}
+	modes := func(intent *engine.Intent) string {
+		var all []string
+		for _, layer := range intent.Layers {
+			all = append(all, layer.Mode)
+		}
+		return strings.Join(all, " ")
+	}
+	base := write("Treefile", strings.Replace(strings.Replace(plainText, "arch = \"arm64\"\n", "arch = \"arm64\"\nhistory = 7\n", 1),
+		"a.example/app", "a.example/lib", 1))
+
+	// the first, applied exactly: the tree is what it says
+	opened, outcome := with(root, false, base)
+	if !outcome.Change.Exactly() || packagesOf(outcome.Intent.Said) != "a.example/lib" {
+		t.Errorf("%+v", outcome)
+	}
+	// and a repository added by hand, which is no part of the intent
+	address, err := repository.ParseAddress("https://r.example/a.example/hand")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stable, err := repository.ParseChannel("stable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := opened.AddRepository(tree.NewTrustEntry(address, stable)); err != nil {
+		t.Fatal(err)
+	}
+	opened.Close()
+
+	// Two laid over it, in order: what they say is added, the later holds
+	// where both say, and what they do not say is as it was.
+	app := write("App", "amends \"orbital:/treefile.pkl\"\n\nhistory = 3\npackages {\n  \"a.example/app\"\n}\n")
+	last := write("Last", "amends \"orbital:/treefile.pkl\"\n\nhistory = 4\nrepositories {\n  new {\n    "+
+		"address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n    priority = 2\n  }\n}\n")
+	opened, outcome = with(root, true, app, last)
+	over := outcome.Change.Adding
+	if over == nil {
+		t.Fatalf("%+v", outcome.Change)
+	}
+	if packagesOf(over) != "a.example/app" || !over.HasHistory || over.History != 4 {
+		t.Errorf("over: %s, %d", packagesOf(over), over.History)
+	}
+	if said := outcome.Intent.Said; packagesOf(said) != "a.example/lib a.example/app" || !said.HasHistory || said.History != 4 {
+		t.Errorf("the intent: %s, %d", packagesOf(said), said.History)
+	}
+	if modes(outcome.Intent) != "exact layer layer" {
+		t.Errorf("modes: %s", modes(outcome.Intent))
+	}
+	// the tree is given what they say: its own repositories stay, and the
+	// one that was said again is as it is said now
+	if opened.Tree().Config().History != 4 {
+		t.Errorf("history is %d", opened.Tree().Config().History)
+	}
+	if listed(opened) != "a.example/hand a.example/main" {
+		t.Errorf("listed: %s", listed(opened))
+	}
+	entries, err := opened.Repositories()
+	if err != nil || !slices.ContainsFunc(entries, func(entry tree.TrustEntry) bool { return entry.Priority == 2 }) {
+		t.Errorf("%+v %v", entries, err)
+	}
+	// to see what one more would do records nothing
+	seen, err := opened.PlanIntent(loader, asking(true, false, nil, app))
+	if err != nil || len(seen.Intent.Layers) != 4 {
+		t.Errorf("%+v %v", seen, err)
+	}
+	if intent, err := opened.Intent(); err != nil || intent == nil || len(intent.Layers) != 3 {
+		t.Errorf("%+v %v", intent, err)
+	}
+	opened.Close()
+
+	// The intent, applied with no Treefile, is what the tree is made
+	// exactly: what was added by hand is taken away.
+	opened, outcome = with(root, false)
+	if !outcome.AsRecorded || !outcome.Change.Exactly() || listed(opened) != "a.example/main" {
+		t.Errorf("%+v, listed: %s", outcome, listed(opened))
+	}
+	opened.Close()
+
+	// one laid over a tree for another platform is refused, and nothing is
+	// recorded
+	other := write("Other", "amends \"orbital:/treefile.pkl\"\n\nos = \"darwin\"\n")
+	if _, _, err := open(root).WithIntent(ctx, loader, asking(true, false, nil, other)); orbital.CodeOf(err) != "invalid-platform" {
+		t.Errorf("%v", err)
+	}
+	reader, err := open(root).Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if intent, err := reader.Intent(); err != nil || intent == nil || len(intent.Layers) != 3 {
+		t.Errorf("%+v %v", intent, err)
+	}
+	reader.Close()
+	// A Treefile that is applied exactly is the whole of the intent again,
+	// in the place of all of it.
+	opened, outcome = with(root, false, app)
+	if packagesOf(outcome.Intent.Said) != "a.example/app" || len(outcome.Intent.Layers) != 1 || listed(opened) != "" {
+		t.Errorf("%+v, listed: %s", outcome.Intent, listed(opened))
+	}
+	opened.Close()
+
+	// laid over no tree, one makes the tree, and is its intent
+	opened, outcome = with(filepath.Join(dir, "fresh"), true, base)
+	defer opened.Close()
+	if outcome.Intent.Layers[0].Mode != "layer" || listed(opened) != "a.example/main" || opened.Tree().Config().History != 7 {
+		t.Errorf("%+v, listed: %s, history %d", outcome.Intent.Layers, listed(opened), opened.Tree().Config().History)
 	}
 }
