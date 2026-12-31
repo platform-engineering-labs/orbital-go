@@ -77,6 +77,10 @@ func stated(action archive.Declared) map[string]string {
 	case archive.DeclaredSymLink:
 		out["type"] = "SymLink"
 		out["target"] = action.Target.String()
+	case archive.DeclaredTemplate:
+		out["type"] = "Template"
+		out["name"] = action.Name
+		out["source"] = action.Source.String()
 	}
 	if action.Owner != "" {
 		out["owner"] = action.Owner.String()
@@ -92,7 +96,7 @@ func stated(action archive.Declared) map[string]string {
 
 func TestOpkgfileVectors(t *testing.T) {
 	name := func(c opkgfileCase) string { return c.Name }
-	vectortest.Run(t, "../testdata/vectors/opkgfiles.json", 55, name, func(t *testing.T, c opkgfileCase) {
+	vectortest.Run(t, "../testdata/vectors/opkgfiles.json", 70, name, func(t *testing.T, c opkgfileCase) {
 		dir := t.TempDir()
 		for name, text := range c.Files {
 			check(t, os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600))
@@ -189,6 +193,104 @@ actions {
 	if !reflect.DeepEqual(paths, want) {
 		t.Errorf("got %v, want %v", paths, want)
 	}
+}
+
+func TestAnOpkgfileSaysATemplateAndTheBuildHoldsItToItsRules(t *testing.T) {
+	// a directory to build from, with an Opkgfile that has actions and, in
+	// dist, each of files
+	project := func(actions string, files ...string) string {
+		root := t.TempDir()
+		check(t, os.MkdirAll(filepath.Join(root, "dist"), 0o755))
+		for _, file := range files {
+			place := filepath.Join(root, "dist", filepath.FromSlash(file))
+			check(t, os.MkdirAll(filepath.Dir(place), 0o755))
+			check(t, os.WriteFile(place, []byte("port = <%= cfg.app.port %>\n"), 0o644))
+		}
+		check(t, os.WriteFile(filepath.Join(root, "Opkgfile"), []byte(smallest+"actions {\n"+actions+"\n}\n"), 0o644))
+		return root
+	}
+	build := func(root string, restrict bool) (*archive.Builder, error) {
+		options := opkgfile.Options{Platform: linux(t), BuildTime: buildTime(t)}
+		spec, err := opkgfile.Load(context.Background(), filepath.Join(root, "Opkgfile"), options)
+		if err != nil {
+			return nil, err
+		}
+		return archive.FromSpec(spec, filepath.Join(root, "dist"), archive.Defaults{Owner: "app", Group: "staff"}, restrict)
+	}
+	written := func(root string, restrict bool) error {
+		builder, err := build(root, restrict)
+		if err != nil {
+			return err
+		}
+		_, err = builder.Write(&bytes.Buffer{})
+		return err
+	}
+
+	root := project(`  new action.Template { path = "etc/app.conf"; name = "app.conf"; source = "share/app.conf.otpl" }
+  new action.Template { path = "bin/run"; name = "run"; source = "share/app.conf.otpl"; owner = "root"; group = "wheel"; mode = 0o750 }`,
+		"share/app.conf.otpl")
+	var data bytes.Buffer
+	manifest := must[*orbital.Manifest](t)(must[*archive.Builder](t)(build(root, false)).Write(&data))
+	// what is left out is the build's owner and group, and 0644: and no
+	// directory is made for what a template writes
+	var listed []string
+	for _, action := range manifest.Contents() {
+		path, _ := orbital.PathOf(action)
+		line := action.Type() + " " + path.String()
+		if a, is := action.(*orbital.Template); is {
+			line += " " + a.Owner.String() + ":" + a.Group.String() + " " + a.Mode.String() + " " + a.Name + " <- " + a.Source.String()
+		}
+		listed = append(listed, line)
+	}
+	want := []string{
+		"Template bin/run root:wheel 0750 run <- share/app.conf.otpl",
+		"Template etc/app.conf app:staff 0644 app.conf <- share/app.conf.otpl",
+		"Dir share",
+		"File share/app.conf.otpl",
+	}
+	if !reflect.DeepEqual(listed, want) {
+		t.Errorf("got %v, want %v", listed, want)
+	}
+	opened := must[*archive.Archive](t)(archive.Open(bytes.NewReader(data.Bytes()), int64(data.Len())))
+	check(t, opened.CheckContents())
+	dest := filepath.Join(t.TempDir(), "out")
+	check(t, opened.Extract(dest))
+	// nothing is written for a template, nor a directory made for it
+	for _, path := range []string{"etc", "bin"} {
+		if _, err := os.Lstat(filepath.Join(dest, path)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s was made: %v", path, err)
+		}
+	}
+
+	template := func(source string) string {
+		return `  new action.Template { path = "etc/app.conf"; name = "app.conf"; source = "` + source + `" }`
+	}
+	// its source is found in the directory and not declared: and so is not
+	// a file of a package of only what is declared, unless it is declared
+	found := project(template("share/app.conf.otpl"), "share/app.conf.otpl")
+	check(t, written(found, false))
+	if err := written(found, true); !errors.Is(err, orbital.CodeInvalidManifest) {
+		t.Errorf("got %v, want an error with the code invalid-manifest", err)
+	}
+	declared := project(template("share/app.conf.otpl")+"\n  new action.File { path = \"share/app.conf.otpl\" }", "share/app.conf.otpl")
+	check(t, written(declared, true))
+	// not there, a directory, and the path it is written to
+	for _, source := range []string{"share/missing.otpl", "share", "etc/app.conf"} {
+		if err := written(project(template(source), "share/app.conf.otpl"), false); !errors.Is(err, orbital.CodeInvalidManifest) {
+			t.Errorf("%s: got %v, want an error with the code invalid-manifest", source, err)
+		}
+	}
+	// nothing is where it is written to: a file, and a directory
+	for _, there := range []string{"etc/app.conf", "etc/app.conf/x"} {
+		root := project(template("share/app.conf.otpl"), "share/app.conf.otpl", there)
+		for _, restrict := range []bool{false, true} {
+			if _, err := build(root, restrict); !errors.Is(err, orbital.CodeInvalidSource) {
+				t.Errorf("%s: got %v, want an error with the code invalid-source", there, err)
+			}
+		}
+	}
+	// the directory it is in may be there
+	must[*archive.Builder](t)(build(project(template("share/app.conf.otpl"), "share/app.conf.otpl", "etc/other.conf"), false))
 }
 
 func TestABuildReadsTheEnvironmentOfTheProcess(t *testing.T) {

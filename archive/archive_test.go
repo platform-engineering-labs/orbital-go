@@ -2,6 +2,7 @@ package archive_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -66,7 +67,7 @@ func read(data []byte) (outcome, error) {
 
 func TestFormatVectors(t *testing.T) {
 	name := func(c formatCase) string { return c.Name }
-	vectortest.Run(t, "../testdata/vectors/archives.json", 58, name, func(t *testing.T, c formatCase) {
+	vectortest.Run(t, "../testdata/vectors/archives.json", 62, name, func(t *testing.T, c formatCase) {
 		data, err := hex.DecodeString(c.Archive)
 		if err != nil {
 			t.Fatal(err)
@@ -170,6 +171,8 @@ func listing(manifest *orbital.Manifest) []string {
 			out = append(out, fmt.Sprintf("File %s %s:%s %s %d", a.Path, a.Owner, a.Group, a.Mode, a.Size))
 		case *orbital.SymLink:
 			out = append(out, fmt.Sprintf("SymLink %s %s:%s -> %s", a.Path, a.Owner, a.Group, a.Target))
+		case *orbital.Template:
+			out = append(out, fmt.Sprintf("Template %s %s:%s %s %s <- %s", a.Path, a.Owner, a.Group, a.Mode, a.Name, a.Source))
 		}
 	}
 	return out
@@ -326,6 +329,216 @@ func TestWhatIsNotAFileADirectoryOrASymlinkIsRefused(t *testing.T) {
 
 	missing := filepath.Join(t.TempDir(), "nothing")
 	wantCode(t, archive.NewBuilder(header(t)).AddTree(missing, archive.DefaultOwners()), orbital.CodeInvalidSource)
+}
+
+func TestATemplateIsAddedWithTheFileItIsMadeFrom(t *testing.T) {
+	template := func(builder *archive.Builder, path orbital.TreePath, name string, source orbital.TreePath) error {
+		return builder.Template(path, "root", "root", 0o640, name, source)
+	}
+	file := func(builder *archive.Builder, path orbital.TreePath) {
+		t.Helper()
+		check(t, builder.FileBytes(path, "root", "root", 0o640, []byte("port = <%= cfg.ops.port %>\n")))
+	}
+
+	// the file may be added after the template that names it
+	builder := archive.NewBuilder(header(t))
+	check(t, template(builder, "etc/ops.conf", "ops.conf", "share/ops.conf.otpl"))
+	file(builder, "share/ops.conf.otpl")
+	manifest, data := built(t, builder)
+	want := []string{
+		"Template etc/ops.conf root:root 0640 ops.conf <- share/ops.conf.otpl",
+		"File share/ops.conf.otpl root:root 0640 27",
+	}
+	if got := listing(manifest); !slices.Equal(got, want) {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	opened := open(t, data)
+	if !bytes.Equal(opened.Manifest().JSON(), manifest.JSON()) {
+		t.Error("the manifest read is not the manifest written")
+	}
+	check(t, opened.CheckContents())
+	// it has no contents to read
+	wantCode(t, opened.ReadFile("etc/ops.conf", io.Discard), orbital.CodeNoSuchFile)
+
+	// a name that is not one
+	for _, name := range []string{"", "etc/ops.conf", "ops conf", strings.Repeat("a", 65)} {
+		wantCode(t, template(archive.NewBuilder(header(t)), "etc/ops.conf", name, "share/ops.conf.otpl"), orbital.CodeInvalidAction)
+	}
+	// a path that something is at
+	builder = archive.NewBuilder(header(t))
+	file(builder, "etc/ops.conf")
+	wantCode(t, template(builder, "etc/ops.conf", "ops.conf", "etc/ops.conf"), orbital.CodeInvalidManifest)
+	// a source that is no file of the package, said before anything is written
+	builder = archive.NewBuilder(header(t))
+	check(t, template(builder, "etc/ops.conf", "ops.conf", "share/ops.conf.otpl"))
+	var out bytes.Buffer
+	_, err := builder.Write(&out)
+	wantCode(t, err, orbital.CodeInvalidManifest)
+	if out.Len() != 0 {
+		t.Errorf("%d bytes were written", out.Len())
+	}
+	// two of one name
+	builder = archive.NewBuilder(header(t))
+	file(builder, "share/ops.conf.otpl")
+	check(t, template(builder, "etc/a.conf", "ops.conf", "share/ops.conf.otpl"))
+	check(t, template(builder, "etc/b.conf", "ops.conf", "share/ops.conf.otpl"))
+	_, err = builder.Write(io.Discard)
+	wantCode(t, err, orbital.CodeInvalidManifest)
+
+	// a directory that has something where a template is written to
+	builder = archive.NewBuilder(header(t))
+	check(t, template(builder, "share/empty", "empty", "bin/ops"))
+	wantCode(t, builder.AddTree(tree(t), archive.DefaultOwners()), orbital.CodeInvalidSource)
+}
+
+// project makes a directory to build from, with each of files in it, a
+// template each.
+func project(t testing.TB, files ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	for _, file := range files {
+		place := filepath.Join(root, filepath.FromSlash(file))
+		check(t, os.MkdirAll(filepath.Dir(place), 0o755))
+		check(t, os.WriteFile(place, []byte("port = <%= cfg.app.port %>\n"), 0o644))
+	}
+	return root
+}
+
+func declaredTemplate(path orbital.TreePath, name string, source orbital.TreePath) archive.Declared {
+	return archive.Declared{Kind: archive.DeclaredTemplate, Path: path, Name: name, Source: source}
+}
+
+// payloadStart is where the payload starts in an archive: after the preamble
+// and the manifest's frame, whose size the preamble states.
+func payloadStart(data []byte) int {
+	return 16 + int(binary.LittleEndian.Uint32(data[8:12]))
+}
+
+func TestATemplateIsInTheManifestAndNowhereElse(t *testing.T) {
+	root := project(t, "share/app.conf.otpl")
+	run := declaredTemplate("bin/run", "run", "share/app.conf.otpl")
+	run.Owner, run.Group, run.Mode = "root", "wheel", mode(0o750)
+	declared := spec(t, declaredTemplate("etc/app.conf", "app.conf", "share/app.conf.otpl"), run)
+	defaults := archive.Defaults{Owner: "app", Group: "staff"}
+	manifest, data := built(t, must[*archive.Builder](t)(archive.FromSpec(declared, root, defaults, false)))
+
+	// what is left out is the build's owner and group, and 0644: and no
+	// directory is made for what a template writes
+	want := []string{
+		"Template bin/run root:wheel 0750 run <- share/app.conf.otpl",
+		"Template etc/app.conf app:staff 0644 app.conf <- share/app.conf.otpl",
+		"Dir share app:staff 0755",
+		"File share/app.conf.otpl app:staff 0644 27",
+	}
+	if got := listing(manifest); !slices.Equal(got, want) {
+		t.Fatalf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	// the payload is the one file's, and nothing follows it
+	found, _ := manifest.At("share/app.conf.otpl")
+	file, isFile := found.(*orbital.File)
+	if !isFile || file.Offset != 0 {
+		t.Fatalf("the template's source is %+v", found)
+	}
+	if got := len(data) - payloadStart(data); got != int(file.Csize) {
+		t.Errorf("the payload is %d bytes, and the one file takes %d", got, file.Csize)
+	}
+
+	opened := open(t, data)
+	if !bytes.Equal(opened.Manifest().JSON(), manifest.JSON()) {
+		t.Error("the manifest read is not the manifest written")
+	}
+	check(t, opened.CheckContents())
+	dest := filepath.Join(t.TempDir(), "out")
+	check(t, opened.Extract(dest))
+	if found, err := os.Lstat(filepath.Join(dest, "share/app.conf.otpl")); err != nil || !found.Mode().IsRegular() {
+		t.Errorf("the template's source was not extracted: %v", err)
+	}
+	// nothing is written for a template, nor a directory made for it
+	for _, path := range []string{"etc", "bin"} {
+		if _, err := os.Lstat(filepath.Join(dest, path)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s was made: %v", path, err)
+		}
+	}
+}
+
+func TestATemplateIsMadeFromAFileOfThePackage(t *testing.T) {
+	written := func(root string, restrict bool, actions ...archive.Declared) error {
+		builder, err := archive.FromSpec(spec(t, actions...), root, archive.DefaultOwners(), restrict)
+		if err != nil {
+			return err
+		}
+		_, err = builder.Write(io.Discard)
+		return err
+	}
+	root := project(t, "share/app.conf.otpl")
+	template := declaredTemplate("etc/app.conf", "app.conf", "share/app.conf.otpl")
+
+	// found in the directory and not declared
+	check(t, written(root, false, template))
+	// and so not a file of a package of only what is declared
+	wantCode(t, written(root, true, template), orbital.CodeInvalidManifest)
+	// declared
+	check(t, written(root, true, template, archive.Declared{Kind: archive.DeclaredFile, Path: "share/app.conf.otpl"}))
+
+	// not there, a directory, and the path it is written to
+	for _, source := range []orbital.TreePath{"share/missing.otpl", "share", "etc/app.conf"} {
+		err := written(root, false, declaredTemplate("etc/app.conf", "app.conf", source))
+		if !errors.Is(err, orbital.CodeInvalidManifest) {
+			t.Errorf("%s: got %v, want an error with the code invalid-manifest", source, err)
+		}
+	}
+}
+
+func TestNothingIsWhereATemplateIsWrittenTo(t *testing.T) {
+	template := declaredTemplate("etc/app.conf", "app.conf", "share/app.conf.otpl")
+	// a file, and a directory
+	for _, there := range []string{"etc/app.conf", "etc/app.conf/x"} {
+		root := project(t, "share/app.conf.otpl", there)
+		for _, restrict := range []bool{false, true} {
+			_, err := archive.FromSpec(spec(t, template), root, archive.DefaultOwners(), restrict)
+			if !errors.Is(err, orbital.CodeInvalidSource) {
+				t.Errorf("%s: got %v, want an error with the code invalid-source", there, err)
+			}
+		}
+	}
+	// the directory it is in may be there
+	root := project(t, "share/app.conf.otpl", "etc/other.conf")
+	must[*archive.Builder](t)(archive.FromSpec(spec(t, template), root, archive.DefaultOwners(), false))
+}
+
+func TestATemplateKeepsTheRulesOfAManifest(t *testing.T) {
+	for what, actions := range map[string][]archive.Declared{
+		"two of one name": {
+			declaredTemplate("etc/a.conf", "app.conf", "share/a.otpl"),
+			declaredTemplate("etc/b.conf", "app.conf", "share/b.otpl"),
+		},
+		"two written to one path": {
+			declaredTemplate("etc/app.conf", "a", "share/a.otpl"),
+			declaredTemplate("etc/app.conf", "b", "share/b.otpl"),
+		},
+		"written to the path of a directory": {
+			declaredTemplate("etc", "a", "share/a.otpl"),
+			{Kind: archive.DeclaredDir, Path: "etc"},
+		},
+		"something inside what is written": {
+			declaredTemplate("etc", "a", "share/a.otpl"),
+			{Kind: archive.DeclaredDir, Path: "etc/conf.d"},
+		},
+		"made from another template": {
+			declaredTemplate("etc/a.conf", "a", "etc/b.conf"),
+			declaredTemplate("etc/b.conf", "b", "share/b.otpl"),
+		},
+	} {
+		root := project(t, "share/a.otpl", "share/b.otpl")
+		builder, err := archive.FromSpec(spec(t, actions...), root, archive.DefaultOwners(), false)
+		if err == nil {
+			_, err = builder.Write(io.Discard)
+		}
+		if !errors.Is(err, orbital.CodeInvalidManifest) {
+			t.Errorf("%s: got %v, want an error with the code invalid-manifest", what, err)
+		}
+	}
 }
 
 func spec(t testing.TB, actions ...archive.Declared) archive.Spec {

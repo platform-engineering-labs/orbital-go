@@ -11,13 +11,14 @@ import (
 // Manifest is a header and the actions that make up the package.
 //
 // A manifest always keeps its rules: the paths are unique and nest only under
-// directories, there is one signature per key, and the actions are in their
-// one order. So it can always be written, and what is written is what is
-// signed. Make one with [NewManifest] or [ParseManifest].
+// directories, a template is a file of the package and has a name no other
+// has, there is one signature per key, and the actions are in their one
+// order. So it can always be written, and what is written is what is signed.
+// Make one with [NewManifest] or [ParseManifest].
 type Manifest struct {
 	header Header
-	// actions are the directories, files and symlinks by path, then the
-	// signatures by key id.
+	// actions are the directories, files, symlinks and templates by path,
+	// then the signatures by key id.
 	actions []Action
 }
 
@@ -82,6 +83,27 @@ func NewManifest(header *Header, actions []Action) (*Manifest, error) {
 		}
 	}
 
+	// a template is a file of the package, and is known by its name
+	files, names := map[TreePath]bool{}, map[string]bool{}
+	for _, action := range contents {
+		if file, isFile := action.(*File); isFile {
+			files[file.Path] = true
+		}
+	}
+	for _, action := range contents {
+		template, isTemplate := action.(*Template)
+		if !isTemplate {
+			continue
+		}
+		if !files[template.Source] {
+			return nil, badManifest("the template %s has the source %s, which is not a file of the package", template.Name, template.Source)
+		}
+		if names[template.Name] {
+			return nil, badManifest("more than one template with the name %s", template.Name)
+		}
+		names[template.Name] = true
+	}
+
 	keyID := func(action Action) opki.KeyID { return action.(*Signature).KeyID() }
 	sort.SliceStable(signatures, func(i, j int) bool {
 		return compareKeyIDs(keyID(signatures[i]), keyID(signatures[j])) < 0
@@ -120,7 +142,8 @@ func (m *Manifest) Actions() []Action {
 	return out
 }
 
-// Contents returns the directories, files and symlinks, by path, as copies.
+// Contents returns the directories, files, symlinks and templates, by path,
+// as copies.
 func (m *Manifest) Contents() []Action {
 	var out []Action
 	for _, action := range m.actions {
@@ -131,8 +154,8 @@ func (m *Manifest) Contents() []Action {
 	return out
 }
 
-// At returns the directory, file or symlink at path, as a copy, if the
-// package has one.
+// At returns the directory, file, symlink or template at path, as a copy, if
+// the package has one.
 //
 // It is found without going through the others: the contents are kept by
 // path.

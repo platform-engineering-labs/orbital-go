@@ -35,11 +35,13 @@ const (
 	DeclaredDir Kind = iota
 	DeclaredFile
 	DeclaredSymLink
+	DeclaredTemplate
 )
 
 // Declared is an action as an author states it. What is left out is filled in
 // when the package is built: an owner or a group from the [Defaults], a mode
-// from the directory the package is built from.
+// from the directory the package is built from. A template's mode, left out,
+// is 0644: it has nothing in that directory.
 type Declared struct {
 	Kind Kind
 	Path orbital.TreePath
@@ -49,6 +51,10 @@ type Declared struct {
 	Mode *orbital.Mode
 	// Target is where a symlink points. Nothing else has one.
 	Target orbital.Target
+	// Name is what a template is called, and Source the file of the package
+	// that is the template. Nothing else has them.
+	Name   string
+	Source orbital.TreePath
 }
 
 // Defaults is who owns what a package installs, where nothing says otherwise.
@@ -71,6 +77,9 @@ type entry struct {
 	// is written, or bytes when source is empty.
 	source string
 	bytes  []byte
+	// A template's name, and the file of the package that is the template.
+	name     string
+	template orbital.TreePath
 }
 
 // Builder collects what a package contains and writes its archive.
@@ -104,7 +113,9 @@ func invalidSource(format string, args ...any) error {
 // Everything under root goes into the package. What spec declares overrides
 // what is found at the same path, and may name a directory or a symlink that
 // is not under root at all. A declared file must be there: that is where its
-// contents come from.
+// contents come from. Nothing may be where a declared template is written
+// to: that is for configuring a tree to write. Its source is a file of the
+// package, declared or found.
 //
 // With restrict, only what spec declares goes in.
 func FromSpec(spec Spec, root string, defaults Defaults, restrict bool) (*Builder, error) {
@@ -141,6 +152,15 @@ func FromSpec(spec Spec, root string, defaults Defaults, restrict bool) (*Builde
 			err = builder.File(declared.Path, owner, group, mode, place)
 		case DeclaredSymLink:
 			err = builder.SymLink(declared.Path, owner, group, declared.Target)
+		case DeclaredTemplate:
+			if found != nil {
+				return nil, writtenTo(declared.Name, declared.Path, place)
+			}
+			mode := orbital.Mode(0o644)
+			if declared.Mode != nil {
+				mode = *declared.Mode
+			}
+			err = builder.Template(declared.Path, owner, group, mode, declared.Name, declared.Source)
 		default:
 			err = fail(orbital.CodeInvalidAction, "invalid action: %s is declared without an action type", declared.Path)
 		}
@@ -193,8 +213,8 @@ func (b *Builder) Contains(path orbital.TreePath) bool {
 // Dir adds a directory.
 //
 // It fails with [orbital.CodeInvalidManifest] if something is already to go
-// at path. So too for [Builder.File], [Builder.FileBytes] and
-// [Builder.SymLink].
+// at path. So too for [Builder.File], [Builder.FileBytes],
+// [Builder.SymLink] and [Builder.Template].
 func (b *Builder) Dir(path orbital.TreePath, owner, group orbital.Owner, mode orbital.Mode) error {
 	return b.add(path, entry{kind: DeclaredDir, owner: owner, group: group, mode: mode})
 }
@@ -218,6 +238,20 @@ func (b *Builder) SymLink(path orbital.TreePath, owner, group orbital.Owner, tar
 	return b.add(path, entry{kind: DeclaredSymLink, owner: owner, group: group, target: target})
 }
 
+// Template adds a template: a file written at path when a tree is
+// configured, from the file of this package at source. It is called name.
+//
+// That source is a file of the package is checked when the archive is
+// written: the file may be added after.
+//
+// It fails with [orbital.CodeInvalidAction] if name may not be a template's.
+func (b *Builder) Template(path orbital.TreePath, owner, group orbital.Owner, mode orbital.Mode, name string, source orbital.TreePath) error {
+	if err := orbital.CheckTemplateName(name); err != nil {
+		return err
+	}
+	return b.add(path, entry{kind: DeclaredTemplate, owner: owner, group: group, mode: mode, name: name, template: source})
+}
+
 func (b *Builder) add(path orbital.TreePath, e entry) error {
 	if b.Contains(path) {
 		return fail(orbital.CodeInvalidManifest, "invalid manifest: the path %s is specified more than once", path)
@@ -234,7 +268,8 @@ func (b *Builder) add(path orbital.TreePath, e entry) error {
 // them. Symlinks are added as symlinks and not followed.
 //
 // It fails with [orbital.CodeInvalidSource] if root is not a directory, or
-// holds something that is none of the three, such as a socket or a device.
+// holds something that is none of the three, such as a socket or a device,
+// or has something where a template that was added is written to.
 func (b *Builder) AddTree(root string, defaults Defaults) error {
 	if found, err := os.Stat(root); err != nil || !found.IsDir() {
 		return invalidSource("%s is not a directory", root)
@@ -266,6 +301,9 @@ func (b *Builder) walk(dir, prefix string, defaults Defaults) error {
 			return ioError(err)
 		}
 		declared := b.Contains(path)
+		if e := b.entries[path]; declared && e.kind == DeclaredTemplate {
+			return writtenTo(e.name, path, place)
+		}
 		kind := found.Mode().Type()
 		switch {
 		case kind.IsDir():
@@ -301,6 +339,27 @@ func (b *Builder) walk(dir, prefix string, defaults Defaults) error {
 	return nil
 }
 
+// check reports whether an archive can be made of this, by what is known of
+// its templates before any file is read: each is a file of the package and
+// has a name no other has. The manifest checks the rest when it is made.
+func (b *Builder) check(paths []string) error {
+	names := map[string]bool{}
+	for _, name := range paths {
+		e := b.entries[orbital.TreePath(name)]
+		if e.kind != DeclaredTemplate {
+			continue
+		}
+		if source, has := b.entries[e.template]; !has || source.kind != DeclaredFile {
+			return fail(orbital.CodeInvalidManifest, "invalid manifest: the template %s has the source %s, which is not a file of the package", e.name, e.template)
+		}
+		if names[e.name] {
+			return fail(orbital.CodeInvalidManifest, "invalid manifest: more than one template with the name %s", e.name)
+		}
+		names[e.name] = true
+	}
+	return nil
+}
+
 // Write writes the archive to out. It returns the manifest written.
 func (b *Builder) Write(out io.Writer) (*orbital.Manifest, error) {
 	paths := make([]string, 0, len(b.entries))
@@ -309,6 +368,9 @@ func (b *Builder) Write(out io.Writer) (*orbital.Manifest, error) {
 	}
 	// in path order, which is the order the payload is in
 	sort.Strings(paths)
+	if err := b.check(paths); err != nil {
+		return nil, err
+	}
 	var sources []entry
 	for _, name := range paths {
 		if e := b.entries[orbital.TreePath(name)]; e.kind == DeclaredFile {
@@ -342,6 +404,10 @@ func (b *Builder) Write(out io.Writer) (*orbital.Manifest, error) {
 			actions = append(actions, &orbital.Dir{Path: path, Owner: e.owner, Group: e.group, Mode: e.mode})
 		case DeclaredSymLink:
 			actions = append(actions, &orbital.SymLink{Path: path, Owner: e.owner, Group: e.group, Target: e.target})
+		case DeclaredTemplate:
+			actions = append(actions, &orbital.Template{
+				Path: path, Owner: e.owner, Group: e.group, Mode: e.mode, Name: e.name, Source: e.template,
+			})
 		case DeclaredFile:
 			file := packed[next]
 			next++
@@ -535,6 +601,12 @@ func (b *Builder) WriteInto(dir string) (*orbital.Manifest, string, error) {
 		return nil, "", ioError(err)
 	}
 	return manifest, path, nil
+}
+
+// writtenTo is what is said where something is found at the path a template
+// is written to.
+func writtenTo(name string, path orbital.TreePath, place string) error {
+	return invalidSource("the template %s is written to %s when a tree is configured, but %s exists", name, path, place)
 }
 
 // modeOf returns the permission bits of something found on disk, without the

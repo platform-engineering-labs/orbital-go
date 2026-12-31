@@ -6,12 +6,14 @@ import (
 	"slices"
 	"testing"
 
+	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
 // A database of a version before has every table but those that were added
-// since: config in the second, and those of a tree's intent in the third. It
-// is read as it is, and made this version when it is opened to be changed.
+// since: config in the second, those of a tree's intent in the third, and
+// what was written when it was configured in the fourth. It is read as it
+// is, and made this version when it is opened to be changed.
 func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	dir := t.TempDir()
 	raw := func(path string, statements ...string) {
@@ -78,12 +80,12 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	// and one as it was made before: without the table, and saying so
 	old := filepath.Join(dir, "old.db")
 	open(old, tree.Writable).Close()
-	raw(old, "DROP TABLE config", "DROP TABLE intent", "DROP TABLE intent_layer", "PRAGMA user_version = 1")
+	raw(old, "DROP TABLE config", "DROP TABLE intent", "DROP TABLE intent_layer", "DROP TABLE rendered", "PRAGMA user_version = 1")
 	// and one as it was made after that: with config, and no intent
 	second := filepath.Join(dir, "second.db")
 	open(second, tree.Writable).Close()
 	raw(second, "INSERT INTO config VALUES ('properties', 'channel', 'String', 'beta')",
-		"DROP TABLE intent", "DROP TABLE intent_layer", "PRAGMA user_version = 2")
+		"DROP TABLE intent", "DROP TABLE intent_layer", "DROP TABLE rendered", "PRAGMA user_version = 2")
 	reader := open(second, tree.ReadOnly)
 	if kept, err := reader.Config(tree.PropertiesNamespace); err != nil || len(kept) != 1 {
 		t.Errorf("%v %v", kept, err)
@@ -153,6 +155,51 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	set(nil)
 	if got := recorded(); got != nil {
 		t.Errorf("%+v", got)
+	}
+	state.Close()
+
+	// and one as it was made after that: with an intent, and nothing of
+	// what was written when it was configured
+	third := filepath.Join(dir, "third.db")
+	state = open(third, tree.Writable)
+	set(intent)
+	state.Close()
+	raw(third, "DROP TABLE rendered", "PRAGMA user_version = 3")
+	rendered := func(state *tree.State) []tree.Rendered {
+		t.Helper()
+		all, err := state.Rendered()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	reader = open(third, tree.ReadOnly)
+	if got, err := reader.Intent(); err != nil || got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.Equal(got.Layers, intent.Layers) {
+		t.Errorf("%+v %v", got, err)
+	}
+	if got := rendered(reader); len(got) != 0 {
+		t.Errorf("%v", got)
+	}
+	// what has not the table is not written to
+	if err := reader.SetRendered(orbital.PackageName{}, nil); codeOf(err) != "invalid-tree" {
+		t.Errorf("%v", err)
+	}
+	reader.Close()
+	if version(third) != 3 {
+		t.Errorf("reading made it version %d", version(third))
+	}
+	state = open(third, tree.Writable)
+	if version(third) != tree.StateVersion {
+		t.Errorf("version %d", version(third))
+	}
+	if !slices.Equal(schema(third), schema(made)) {
+		t.Errorf("the tables differ:\n%q\n%q", schema(third), schema(made))
+	}
+	if got := recorded(); got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.Equal(got.Layers, intent.Layers) {
+		t.Errorf("%+v", got)
+	}
+	if got := rendered(state); len(got) != 0 {
+		t.Errorf("%v", got)
 	}
 	state.Close()
 
@@ -239,7 +286,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	state.Close()
 
 	// a version that is neither is refused, to read and to change
-	raw(old, "PRAGMA user_version = 4")
+	raw(old, "PRAGMA user_version = 5")
 	for _, access := range []tree.Access{tree.ReadOnly, tree.Writable} {
 		if _, err := tree.OpenState(old, access); codeOf(err) != "unsupported-version" {
 			t.Errorf("%v", err)

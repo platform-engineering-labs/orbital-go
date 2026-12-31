@@ -105,6 +105,20 @@ type Issue struct {
 	Fault Fault
 }
 
+// faultCodes is the kinds of fault, in their order.
+var faultCodes = []FaultCode{FaultMissing, FaultWrongKind, FaultSize, FaultContents, FaultMode, FaultOwner, FaultTarget, FaultUnreadable}
+
+// Compare orders issues by package, then path, then what the package has
+// there, then the fault.
+func (i Issue) Compare(other Issue) int {
+	return cmp.Or(
+		i.Package.Compare(other.Package),
+		cmp.Compare(i.Path, other.Path),
+		cmp.Compare(i.Kind.rank(), other.Kind.rank()),
+		cmp.Compare(slices.Index(faultCodes, i.Fault.Code), slices.Index(faultCodes, other.Fault.Code)),
+	)
+}
+
 func (i Issue) String() string {
 	return fmt.Sprintf("%s: %s (%s)", i.Path, i.Fault, i.Package)
 }
@@ -131,7 +145,7 @@ type Directories map[string][]*orbital.Dir
 func DirectoriesOf(manifests ...*orbital.Manifest) Directories {
 	listed := Directories{}
 	for _, manifest := range manifests {
-		for _, action := range manifest.Contents() {
+		for _, action := range placed(manifest) {
 			if dir, is := action.(*orbital.Dir); is {
 				listed[dir.Path.String()] = append(listed[dir.Path.String()], dir)
 			}
@@ -229,7 +243,7 @@ func VerifyFiles(root string, manifest *orbital.Manifest, owners Owners, listed 
 			issue(above, "", Fault{Code: FaultUnreadable, Found: err.Error()})
 		}
 	}
-	for _, action := range manifest.Contents() {
+	for _, action := range placed(manifest) {
 		treePath, kind, ok := kindOf(action)
 		if !ok {
 			continue
@@ -468,6 +482,10 @@ func repairFile(root string, file *orbital.File, contents Contents, owners Owner
 	return put(staged, place)
 }
 
+// writtenByTemplate is why what a template wrote is not put right by what
+// puts a package's own files right.
+const writtenByTemplate = "it is written by a template: configure the tree to write it again"
+
 // RepairFiles puts right the issues of the package of manifest in the tree
 // at root: each is one [VerifyFiles] gave for it.
 //
@@ -492,7 +510,7 @@ func RepairFiles(root string, manifest *orbital.Manifest, issues []Issue, conten
 	}
 	slices.Sort(paths)
 	actions := map[string]orbital.Action{}
-	for _, action := range manifest.Contents() {
+	for _, action := range placed(manifest) {
 		if path, ok := orbital.PathOf(action); ok {
 			actions[path.String()] = action
 		}
@@ -502,6 +520,16 @@ func RepairFiles(root string, manifest *orbital.Manifest, issues []Issue, conten
 	var none error
 	asked := false
 	for _, path := range paths {
+		// What a template wrote is in no archive, and is not put right from
+		// one: it is written again by configuring the package. Said here,
+		// so that what is at its path is not taken for a directory the
+		// package does not list.
+		if slices.ContainsFunc(byPath[path], func(issue Issue) bool { return issue.Kind == KindTemplate }) {
+			for _, issue := range byPath[path] {
+				done.Unrepaired = append(done.Unrepaired, Unrepaired{Issue: issue, Why: writtenByTemplate})
+			}
+			continue
+		}
 		var err error
 		switch a := actions[path].(type) {
 		case *orbital.Dir:
@@ -554,6 +582,12 @@ func RepairFiles(root string, manifest *orbital.Manifest, issues []Issue, conten
 // not that. Nothing is changed, and a tree that was opened to read is
 // enough.
 //
+// What a package's templates wrote when the tree was configured is looked at
+// too, against what was recorded as written: one that is gone is missing,
+// one that is no file is wrong-kind, and one that is not what was written is
+// contents, each of the kind [KindTemplate]. The issues are in the order of
+// their packages, and then of their paths.
+//
 // It fails with [orbital.CodeNotInstalled] for a name that names nothing
 // installed.
 func (t *Tree) Verify(names ...orbital.PackageName) ([]Issue, error) {
@@ -595,6 +629,26 @@ func (t *Tree) Verify(names ...orbital.PackageName) ([]Issue, error) {
 			issues = append(issues, VerifyFiles(t.root, manifest, owners, listed)...)
 		}
 	}
+	// and what their templates wrote when the tree was configured, which is
+	// held to what was written and not to an archive
+	faults, err := renderedFaults(t.root, state)
+	if err != nil {
+		return nil, err
+	}
+	for _, one := range faults {
+		if len(names) != 0 && !slices.Contains(names, one.Rendered.Package) {
+			continue
+		}
+		fault := Fault{Code: FaultContents}
+		switch one.Fault {
+		case RenderedMissing:
+			fault = Fault{Code: FaultMissing}
+		case RenderedNotAFile:
+			fault = Fault{Code: FaultWrongKind, Found: one.Found}
+		}
+		issues = append(issues, Issue{Package: one.Rendered.Package, Path: one.Rendered.Path.String(), Kind: KindTemplate, Fault: fault})
+	}
+	slices.SortStableFunc(issues, Issue.Compare)
 	return issues, nil
 }
 
@@ -603,6 +657,10 @@ func (t *Tree) Verify(names ...orbital.PackageName) ([]Issue, error) {
 // it is asked only for a package that has a file to write again.
 //
 // Nothing of what is installed changes, so no transaction records it.
+//
+// What a template wrote is written again by evaluating the template, which
+// is not done here: an issue of the kind [KindTemplate] is given back as not
+// put right, with that as why. engine.Orbital.Repair configures its package.
 //
 // It fails with [orbital.CodeReadOnly] if the tree was opened to read, and
 // with [orbital.CodeUnfinishedTransaction] while a transaction is not
@@ -638,6 +696,17 @@ func (t *Tree) Repair(issues []Issue, contents func(manifest *orbital.Manifest) 
 	}
 	slices.SortFunc(names, func(a, b orbital.PackageName) int { return cmp.Compare(a.String(), b.String()) })
 	for _, name := range names {
+		var theirs []Issue
+		for _, issue := range byPackage[name] {
+			if issue.Kind == KindTemplate {
+				done.Unrepaired = append(done.Unrepaired, Unrepaired{Issue: issue, Why: writtenByTemplate})
+			} else {
+				theirs = append(theirs, issue)
+			}
+		}
+		if len(theirs) == 0 {
+			continue
+		}
 		record, err := state.Get(name)
 		if err != nil {
 			return done, err
@@ -645,7 +714,7 @@ func (t *Tree) Repair(issues []Issue, contents func(manifest *orbital.Manifest) 
 		if record == nil {
 			return done, errorf(orbital.CodeNotInstalled, "%s is not installed", name)
 		}
-		one := RepairFiles(t.root, record.Manifest, byPackage[name], func() (Contents, error) {
+		one := RepairFiles(t.root, record.Manifest, theirs, func() (Contents, error) {
 			return contents(record.Manifest)
 		}, owners)
 		done.Repaired = append(done.Repaired, one.Repaired...)

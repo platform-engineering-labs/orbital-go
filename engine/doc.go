@@ -11,12 +11,13 @@
 //     [Query]; and for a repository of the trust list, [View].
 //   - What it gives: [Proposal], [Applied], [PackageChange], [Marked],
 //     [Fetch], [PackageStatus], [Releases] with each [Release] and its
-//     [Standing], [TrustedRepository], [Listed], and from a refresh a
-//     tree.RefreshReport.
+//     [Standing], [TrustedRepository], [Listed], from a refresh a
+//     tree.RefreshReport, and from configuring a [Written] for each file.
 //   - What a program gives it: a tree.Remote, which reaches outside a tree,
 //     of which [Online] is the standard one; a [Chooser], which chooses when
-//     a name is more than one package; and a tree.Progress, which hears each
-//     event as it happens.
+//     a name is more than one package; a tree.Progress, which hears each
+//     event as it happens; and a [TemplateRenderer], which evaluates a
+//     package's templates when the tree is configured.
 //
 // # Pkl
 //
@@ -25,10 +26,16 @@
 // nothing of Pkl: what it is is in its database. A [Treefile] is given as a
 // value, and [TreefileOf] makes one of what a file evaluated to.
 //
-// What evaluates Pkl is the packages treefile, opkgfile and schema, which
-// are built with the tags libpkl and libpkl_static and Pkl's C library: a
-// program that wants a Treefile read imports treefile, for treefile.Load
-// and treefile.Loader, and one that does not carries no Pkl.
+// What evaluates Pkl is the packages treefile, template, opkgfile and
+// schema, which are built with the tags libpkl and libpkl_static and Pkl's C
+// library: a program that wants a Treefile read imports treefile, for
+// treefile.Load and treefile.Loader, one that configures a tree imports
+// template, for template.Renderer, and one that does neither carries no Pkl.
+//
+// A template is made a Pkl module here, text for text, by
+// [CompileTemplate], with what it reads written by [TemplateRoots]: neither
+// evaluates anything. [Orbital.Configure] evaluates each with the
+// [TemplateRenderer] the tree was opened with, and writes what it comes to.
 //
 // # What that is made of
 //

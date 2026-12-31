@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	opki "github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"modernc.org/sqlite"
@@ -25,13 +26,15 @@ const (
 	StateApplicationID = 1330795348
 	// StateVersion is the version of the database's tables that this
 	// implementation reads and writes.
-	StateVersion = 3
-	// stateVersion1 and stateVersion2 are the versions before, which are
-	// read as they are, and made this one when they are opened to be
-	// changed: the first has no config table, and neither has the tables of
-	// a tree's intent.
+	StateVersion = 4
+	// stateVersion1, stateVersion2 and stateVersion3 are the versions
+	// before, which are read as they are, and made this one when they are
+	// opened to be changed: the first has no config table, neither of the
+	// first two has the tables of a tree's intent, and none has the table of
+	// what was written when the tree was configured.
 	stateVersion1 = 1
 	stateVersion2 = 2
+	stateVersion3 = 3
 	// PropertiesNamespace is the namespace of config that holds the values a
 	// Treefile was applied with.
 	PropertiesNamespace = "properties"
@@ -55,6 +58,13 @@ var StateUpgrade1 string
 //go:embed state-2-to-3.sql
 var StateUpgrade2 string
 
+// StateUpgrade3 is the statements that make a database of version 3 one of
+// version 4. It is the file the Rust implementation has as
+// sql/state-3-to-4.sql.
+//
+//go:embed state-3-to-4.sql
+var StateUpgrade3 string
+
 // Setting is something a tree was told, as its config table has it.
 type Setting struct {
 	Name string
@@ -62,6 +72,19 @@ type Setting struct {
 	// Float, Boolean or unknown.
 	Kind  string
 	Value string
+}
+
+// Rendered is a file that was written when a tree was configured, as its
+// rendered table has it.
+type Rendered struct {
+	// Path is where it is in the tree.
+	Path orbital.TreePath
+	// Package is the package whose template wrote it.
+	Package orbital.PackageName
+	// Name is the name of the template.
+	Name string
+	// Digest is the digest of what was written.
+	Digest opki.Digest
 }
 
 // IntentRow is one thing a tree's intent says, as its intent table has it.
@@ -112,14 +135,22 @@ const (
 	KindDir     Kind = "dir"
 	KindFile    Kind = "file"
 	KindSymLink Kind = "symlink"
+	// KindTemplate is the path a template writes when the tree is
+	// configured. It is the package's from when the package is installed,
+	// whether or not anything was written there yet.
+	KindTemplate Kind = "template"
 )
 
 // rank orders what is at a path: a directory that is only implied, which is
-// the empty kind, then a directory, a file and a symlink.
+// the empty kind, then a directory, a file, a symlink and what a template
+// wrote.
 func (k Kind) rank() int {
-	return slices.Index([]Kind{"", KindDir, KindFile, KindSymLink}, k)
+	return slices.Index([]Kind{"", KindDir, KindFile, KindSymLink, KindTemplate}, k)
 }
 
+// kindOf returns what a package has at a path. The path a template writes
+// is the package's from when it is installed, whether or not anything was
+// written there yet.
 func kindOf(action orbital.Action) (orbital.TreePath, Kind, bool) {
 	switch a := action.(type) {
 	case *orbital.Dir:
@@ -128,6 +159,8 @@ func kindOf(action orbital.Action) (orbital.TreePath, Kind, bool) {
 		return a.Path, KindFile, true
 	case *orbital.SymLink:
 		return a.Path, KindSymLink, true
+	case *orbital.Template:
+		return a.Path, KindTemplate, true
 	}
 	return "", "", false
 }
@@ -208,8 +241,13 @@ func invalidState(format string, args ...any) error {
 // the paths it has only because it has something beneath them, which are
 // directories and have the empty kind.
 func pathsOf(manifest *orbital.Manifest) map[string]Kind {
+	return pathsAmong(manifest.Contents())
+}
+
+// pathsAmong is [pathsOf] for some of what a package has.
+func pathsAmong(actions []orbital.Action) map[string]Kind {
 	paths := map[string]Kind{}
-	for _, action := range manifest.Contents() {
+	for _, action := range actions {
 		path, kind, ok := kindOf(action)
 		if !ok {
 			continue
@@ -288,7 +326,7 @@ func upgradeState(db *sql.DB) error {
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return stateError(err)
 	}
-	if id != StateApplicationID || (version != stateVersion1 && version != stateVersion2) {
+	if id != StateApplicationID || version < stateVersion1 || version > stateVersion3 {
 		return nil
 	}
 	tx, err := db.Begin()
@@ -312,6 +350,15 @@ func upgradeState(db *sql.DB) error {
 	}
 	if version == stateVersion2 {
 		if _, err := tx.Exec(StateUpgrade2); err != nil {
+			return stateError(err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", stateVersion3)); err != nil {
+			return stateError(err)
+		}
+		version = stateVersion3
+	}
+	if version == stateVersion3 {
+		if _, err := tx.Exec(StateUpgrade3); err != nil {
 			return stateError(err)
 		}
 		if _, err := tx.Exec(fmt.Sprintf("PRAGMA user_version = %d", StateVersion)); err != nil {
@@ -389,11 +436,88 @@ func (s *State) changeable() error {
 	return nil
 }
 
+// Rendered returns what was written when the tree was configured, in the
+// order of the paths. A database of a version before has none.
+func (s *State) Rendered() ([]Rendered, error) {
+	all := []Rendered{}
+	if s.version < StateVersion {
+		return all, nil
+	}
+	rows, err := s.db.Query("SELECT r.path, p.publisher, p.name, r.name, r.digest FROM rendered r " +
+		"JOIN package p ON p.id = r.package ORDER BY r.path")
+	if err != nil {
+		return nil, stateError(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var path, publisher, name, digest string
+		var one Rendered
+		if err := rows.Scan(&path, &publisher, &name, &one.Name, &digest); err != nil {
+			return nil, stateError(err)
+		}
+		if one.Package, err = orbital.ParsePackageName(publisher + "/" + name); err == nil {
+			if one.Digest, err = opki.ParseDigest(digest); err == nil {
+				one.Path, err = orbital.ParseTreePath(path)
+			}
+		}
+		if err != nil {
+			return nil, invalidState("what was written at %s: %v", path, err)
+		}
+		all = append(all, one)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, stateError(err)
+	}
+	return all, nil
+}
+
+// SetRendered makes what is recorded as written for a package be written,
+// each a path, the name of its template and the digest of what was written:
+// what was recorded for it and is not among them is gone. The package of
+// each is the one that is given, whatever it says.
+//
+// It fails with [orbital.CodeNotInstalled] where the package is not
+// installed, and with [orbital.CodeInvalidTree] where a path is one another
+// package wrote.
+func (s *State) SetRendered(name orbital.PackageName, written []Rendered) error {
+	if err := s.changeable(); err != nil {
+		return err
+	}
+	return s.within(func(tx *sql.Tx) error {
+		row, has, err := rowOf(tx, name)
+		if err != nil {
+			return err
+		}
+		if !has {
+			return notInstalled(name)
+		}
+		if _, err := tx.Exec("DELETE FROM rendered WHERE package = ?1", row); err != nil {
+			return stateError(err)
+		}
+		for _, one := range written {
+			var taken int64
+			err := tx.QueryRow("SELECT package FROM rendered WHERE path = ?1", one.Path.String()).Scan(&taken)
+			if err == nil {
+				return invalidState("%s was written by another package's template", one.Path)
+			}
+			if !errors.Is(err, sql.ErrNoRows) {
+				return stateError(err)
+			}
+			_, err = tx.Exec("INSERT INTO rendered (path, package, name, digest) VALUES (?1, ?2, ?3, ?4)",
+				one.Path.String(), row, one.Name, one.Digest.String())
+			if err != nil {
+				return stateError(err)
+			}
+		}
+		return nil
+	})
+}
+
 // Intent returns the tree's intent, or nil if it has none: it has none
 // where no Treefile it is from is recorded. A database of a version before
 // has none.
 func (s *State) Intent() (*RecordedIntent, error) {
-	if s.version < StateVersion {
+	if s.version < stateVersion3 {
 		return nil, nil
 	}
 	intent := &RecordedIntent{Rows: []IntentRow{}}
@@ -604,7 +728,7 @@ func checkState(db *sql.DB) (int64, error) {
 		return 0, stateError(err)
 	case id != StateApplicationID:
 		return 0, invalidState("the file is not a tree database")
-	case version != StateVersion && version != stateVersion2 && version != stateVersion1:
+	case version < stateVersion1 || version > StateVersion:
 		return 0, errorf(orbital.CodeUnsupportedVersion, "unsupported version %d of the tree's database", version)
 	}
 	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
@@ -623,10 +747,13 @@ func checkState(db *sql.DB) (int64, error) {
 	if version >= stateVersion2 {
 		probes = append(probes, "SELECT namespace, name, type, value FROM config LIMIT 0")
 	}
-	if version >= StateVersion {
+	if version >= stateVersion3 {
 		probes = append(probes,
 			"SELECT kind, seq, name, type, value FROM intent LIMIT 0",
 			"SELECT seq, mode, origin, applied, source, replayable FROM intent_layer LIMIT 0")
+	}
+	if version >= StateVersion {
+		probes = append(probes, "SELECT path, package, name, digest FROM rendered LIMIT 0")
 	}
 	for _, probe := range probes {
 		rows, err := db.Query(probe)
@@ -741,7 +868,9 @@ func notInstalled(name orbital.PackageName) error {
 // Record records that a package is installed: its manifest, whether it was
 // asked for, and the transaction that installed it. It is written whole or
 // not at all. A package that is recorded already, of any version, is
-// replaced, and stays frozen if it was.
+// replaced, and stays frozen if it was. What its templates wrote stays
+// recorded of it, for each path the manifest has a template at still, under
+// that template's name: what it has none at any more is recorded no longer.
 func (s *State) Record(manifest *orbital.Manifest, requested bool, by TransactionID) error {
 	return s.within(func(tx *sql.Tx) error { return recordIn(tx, manifest, requested, false, by) })
 }
@@ -753,6 +882,8 @@ func recordIn(tx *sql.Tx, manifest *orbital.Manifest, requested, frozen bool, by
 	if err != nil {
 		return err
 	}
+	// what its templates wrote, each a path and a digest
+	var written [][2]string
 	{
 		row, has, err := rowOf(tx, name)
 		if err != nil {
@@ -764,6 +895,26 @@ func recordIn(tx *sql.Tx, manifest *orbital.Manifest, requested, frozen bool, by
 				return stateError(err)
 			}
 			frozen = frozen || was
+			// What its templates wrote is recorded of the package, and the
+			// record goes with the row: so it is read first, and what the
+			// one that is recorded has a template for still is recorded of
+			// it again. What was written is there until it is written
+			// again, and is known to be the package's meanwhile.
+			rows, err := tx.Query("SELECT path, digest FROM rendered WHERE package = ?1", row)
+			if err != nil {
+				return stateError(err)
+			}
+			for rows.Next() {
+				var one [2]string
+				if err := rows.Scan(&one[0], &one[1]); err != nil {
+					rows.Close()
+					return stateError(err)
+				}
+				written = append(written, one)
+			}
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+				return stateError(err)
+			}
 			if _, err := tx.Exec("DELETE FROM package WHERE id = ?1", row); err != nil {
 				return stateError(err)
 			}
@@ -791,6 +942,18 @@ func recordIn(tx *sql.Tx, manifest *orbital.Manifest, requested, frozen bool, by
 				if _, err := insert.Exec(path.String(), row, string(kind)); err != nil {
 					return stateError(err)
 				}
+			}
+		}
+		for _, one := range written {
+			found, _ := manifest.At(orbital.TreePath(one[0]))
+			template, is := found.(*orbital.Template)
+			if !is {
+				continue
+			}
+			_, err := tx.Exec("INSERT INTO rendered (path, package, name, digest) VALUES (?1, ?2, ?3, ?4)",
+				one[0], row, template.Name, one[1])
+			if err != nil {
+				return stateError(err)
 			}
 		}
 		return nil
@@ -890,7 +1053,7 @@ func heldBy(publisher, name, kind string) (Owner, error) {
 		return Owner{}, invalidState("%s/%s: %v", publisher, name, err)
 	}
 	switch Kind(kind) {
-	case KindDir, KindFile, KindSymLink:
+	case KindDir, KindFile, KindSymLink, KindTemplate:
 		return Owner{Package: parsed, Kind: Kind(kind)}, nil
 	}
 	return Owner{}, invalidState("unknown path kind %q", kind)
@@ -979,7 +1142,7 @@ func (s *State) Clashes(incoming []*orbital.Manifest, leaving []orbital.PackageN
 					clash(path, Owner{one.name, kind}, other)
 				}
 			}
-			if kind != KindFile && kind != KindSymLink {
+			if kind != KindFile && kind != KindSymLink && kind != KindTemplate {
 				continue
 			}
 			// what is installed beneath the path, which needs a directory

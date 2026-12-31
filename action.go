@@ -13,6 +13,8 @@ const (
 	maxPath = 4096
 	// maxOwner is the longest an owner or group name may be, in bytes.
 	maxOwner = 255
+	// maxTemplateName is the longest a template's name may be, in characters.
+	maxTemplateName = 64
 )
 
 // TreePath is a place inside a tree: bin/ops.
@@ -125,10 +127,11 @@ func ParseMode(text string) (Mode, error) {
 
 func (m Mode) String() string { return fmt.Sprintf("%04o", uint16(m)) }
 
-// Action is one thing a package contains: a *[Dir], a *[File], a *[SymLink]
-// or a *[Signature].
+// Action is one thing a package contains: a *[Dir], a *[File], a *[SymLink],
+// a *[Template] or a *[Signature].
 type Action interface {
-	// Type returns the type as it is written: Dir, File, SymLink or Signature.
+	// Type returns the type as it is written: Dir, File, SymLink, Template or
+	// Signature.
 	Type() string
 	// validate checks the action's own rules.
 	validate() error
@@ -137,8 +140,8 @@ type Action interface {
 	appendJSON(out []byte) []byte
 }
 
-// PathOf returns the path of a directory, file or symlink. A signature has
-// none.
+// PathOf returns the path of a directory, file or symlink, and the path a
+// template is written to. A signature has none.
 func PathOf(action Action) (TreePath, bool) {
 	switch a := action.(type) {
 	case *Dir:
@@ -146,6 +149,8 @@ func PathOf(action Action) (TreePath, bool) {
 	case *File:
 		return a.Path, true
 	case *SymLink:
+		return a.Path, true
+	case *Template:
 		return a.Path, true
 	}
 	return "", false
@@ -183,6 +188,38 @@ type SymLink struct {
 	Target Target
 }
 
+// Template is a file that is written when a tree is configured, from a
+// template.
+type Template struct {
+	// Path is where what is written goes in a tree.
+	Path  TreePath
+	Owner Owner
+	Group Owner
+	Mode  Mode
+	// Name is what the template is called: a tree may put its own in the
+	// place of one by its name.
+	Name string
+	// Source is the template: a file of this package, by where it is in a
+	// tree: share/app/server.conf.otpl.
+	Source TreePath
+}
+
+// CheckTemplateName reports whether name may be what a template is called: 1
+// to 64 characters, each a letter, a digit, '-', '_' or '.'.
+//
+// It fails with [CodeInvalidAction] if it is not.
+func CheckTemplateName(name string) error {
+	allowed := name != "" && len(name) <= maxTemplateName
+	for i := 0; allowed && i < len(name); i++ {
+		c := name[i]
+		allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.'
+	}
+	if !allowed {
+		return errorf(CodeInvalidAction, "invalid action: the template name %q must be 1 to 64 characters, each a letter, a digit, '-', '_' or '.'", name)
+	}
+	return nil
+}
+
 // Signature is a publisher's signature over a package: one opki envelope over
 // the header and one over the whole manifest, made with the same key at the
 // same time.
@@ -209,6 +246,7 @@ func (s *Signature) KeyID() opki.KeyID { return s.Manifest.KeyID }
 func (*Dir) Type() string       { return "Dir" }
 func (*File) Type() string      { return "File" }
 func (*SymLink) Type() string   { return "SymLink" }
+func (*Template) Type() string  { return "Template" }
 func (*Signature) Type() string { return "Signature" }
 
 func validatePlace(path TreePath, owner, group Owner) error {
@@ -229,9 +267,10 @@ func validateMode(mode Mode) error {
 	return nil
 }
 
-func (d *Dir) clone() Action     { c := *d; return &c }
-func (f *File) clone() Action    { c := *f; return &c }
-func (l *SymLink) clone() Action { c := *l; return &c }
+func (d *Dir) clone() Action      { c := *d; return &c }
+func (f *File) clone() Action     { c := *f; return &c }
+func (l *SymLink) clone() Action  { c := *l; return &c }
+func (t *Template) clone() Action { c := *t; return &c }
 
 func (s *Signature) clone() Action {
 	envelope := func(e *opki.Envelope) *opki.Envelope {
@@ -264,6 +303,20 @@ func (l *SymLink) validate() error {
 		return err
 	}
 	_, err := ParseTarget(string(l.Target))
+	return err
+}
+
+func (t *Template) validate() error {
+	if err := validatePlace(t.Path, t.Owner, t.Group); err != nil {
+		return err
+	}
+	if err := validateMode(t.Mode); err != nil {
+		return err
+	}
+	if err := CheckTemplateName(t.Name); err != nil {
+		return err
+	}
+	_, err := ParseTreePath(string(t.Source))
 	return err
 }
 
@@ -309,6 +362,18 @@ func (l *SymLink) appendJSON(out []byte) []byte {
 	object.string("owner", string(l.Owner))
 	object.string("group", string(l.Group))
 	object.string("target", string(l.Target))
+	return object.end()
+}
+
+func (t *Template) appendJSON(out []byte) []byte {
+	object := beginJSONObject(out)
+	object.string("type", t.Type())
+	object.string("path", string(t.Path))
+	object.string("owner", string(t.Owner))
+	object.string("group", string(t.Group))
+	object.string("mode", t.Mode.String())
+	object.string("name", t.Name)
+	object.string("source", string(t.Source))
 	return object.end()
 }
 
@@ -358,7 +423,8 @@ func ParseSignature(data []byte) (*Signature, error) {
 	return signature, nil
 }
 
-// placeFromJSON reads the three fields every directory, file and symlink has.
+// placeFromJSON reads the three fields every directory, file, symlink and
+// template has.
 func placeFromJSON(fields *jsonFields) (path TreePath, owner, group Owner, err error) {
 	var text string
 	if text, err = fields.string("path"); err != nil {
@@ -446,6 +512,28 @@ func actionFromJSON(value jsonValue) (Action, error) {
 			return nil, err
 		}
 		action = link
+	case "Template":
+		template := &Template{}
+		if template.Path, template.Owner, template.Group, err = placeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		if template.Mode, err = modeFromJSON(fields); err != nil {
+			return nil, err
+		}
+		if template.Name, err = fields.string("name"); err != nil {
+			return nil, err
+		}
+		source, err := fields.string("source")
+		if err != nil {
+			return nil, err
+		}
+		if template.Source, err = ParseTreePath(source); err != nil {
+			return nil, err
+		}
+		if err := CheckTemplateName(template.Name); err != nil {
+			return nil, err
+		}
+		action = template
 	case "Signature":
 		version, err := fields.uint64("v")
 		if err != nil {
@@ -479,7 +567,7 @@ func actionFromJSON(value jsonValue) (Action, error) {
 		}
 		action = signature
 	default:
-		return nil, errorf(CodeInvalidAction, "invalid action: unknown action type %q: expected Dir, File, SymLink or Signature", kind)
+		return nil, errorf(CodeInvalidAction, "invalid action: unknown action type %q: expected Dir, File, SymLink, Template or Signature", kind)
 	}
 	if err := fields.finish(); err != nil {
 		return nil, err

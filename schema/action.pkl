@@ -40,3 +40,19 @@ class SymLink extends Action {
 
   target: String
 }
+
+/// A file that is written when a tree is configured, from a template. Nothing
+/// is at its `path` in the directory the package is built from.
+class Template extends Action {
+  fixed type = "Template"
+
+  /// What the template is called.
+  name: String
+
+  /// The template: a file of this package, by where it is in a tree, like
+  /// `share/app/server.conf.otpl`.
+  source: String
+
+  /// Left out, `0o644`.
+  mode: Mode?
+}

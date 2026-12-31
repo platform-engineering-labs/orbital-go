@@ -66,7 +66,7 @@ jobs:
           # what failed is said, wherever it is in what was printed
           go test -race -v ./... > test.log || { grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL' test.log | tail -n 300; exit 1; }
           # a test that was renamed would pass without having run
-          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestTreeConfigVectors TestATreefileIsGivenPropertiesAndTheTreeKeepsThem TestATreefileThatWasEvaluatedIsLaidOverTheIntentOfATree TestWhatATreefileThatWasEvaluatedTellsATreeIsInItsNamespaces TestTreefileVectors TestSysVectors; do
+          for test in TestOpkgfileVectors TestAnOpkgfileAndADirectoryMakeAPackage TestAnOpkgfileSaysATemplateAndTheBuildHoldsItToItsRules TestTreeConfigVectors TestATreefileIsGivenPropertiesAndTheTreeKeepsThem TestATreefileThatWasEvaluatedIsLaidOverTheIntentOfATree TestWhatATreefileThatWasEvaluatedTellsATreeIsInItsNamespaces TestTreefileVectors TestSysVectors TestTemplateVectors TestATemplateWritesWhatItSaysOfWhatItReads TestATemplateThatCannotBeEvaluatedSaysWhere TestATemplateReadsNothingOfTheMachine TestNothingIsAskedOverTheNetwork TestATreeIsConfiguredWithWhatItsTemplatesEvaluateTo; do
             if ! grep -q -- "^--- PASS: ${test}" test.log; then
               echo "::error::${test} did not run"
               tail -n 80 test.log
@@ -89,14 +89,15 @@ jobs:
 
   # What a program embeds has no Pkl in it: the model, archives, solving,
   # repositories, trees and the engine are built and tested with no libpkl,
-  # no tags and no cgo. Only treefile, opkgfile and schema evaluate Pkl.
+  # no tags and no cgo. Only treefile, template, opkgfile and schema evaluate
+  # Pkl.
   without-pkl:
     runs-on: ubuntu-latest
     # a job that hangs is stopped, and is not left to run for six hours
     timeout-minutes: 30
     env:
       CGO_ENABLED: "0"
-      PURE: . ./archive ./solve ./repository/... ./tree ./engine/...
+      PURE: . ./archive ./solve ./repository/... ./tree ./engine/... ./internal/...
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -111,7 +112,7 @@ jobs:
           set -euo pipefail
           go test -v $PURE > test.log || { grep -E -B 30 -- '^\s*--- FAIL|^panic:|^FAIL' test.log | tail -n 300; exit 1; }
           # a test that was renamed would pass without having run
-          for test in TestWhatAProgramEmbedsIsBuiltWithoutPkl TestATreeIsOpenedWithWhatItsDatabaseSays TestWhatATreeIsIsSetAndUnsetUnderItsRules TestIntentVectors TestATreeRecordsItsIntentAndAppliesItAgain TestATreefileIsLaidOverTheIntentOfATree TestWhatATreefileTellsATreeIsInItsNamespaces TestSysVectors TestWhatThisMachineIsIsFound; do
+          for test in TestWhatAProgramEmbedsIsBuiltWithoutPkl TestATreeIsOpenedWithWhatItsDatabaseSays TestWhatATreeIsIsSetAndUnsetUnderItsRules TestIntentVectors TestATreeRecordsItsIntentAndAppliesItAgain TestATreefileIsLaidOverTheIntentOfATree TestWhatATreefileTellsATreeIsInItsNamespaces TestSysVectors TestWhatThisMachineIsIsFound TestTemplateVectors TestATemplateIsAddedWithTheFileItIsMadeFrom TestATemplateIsPassedOverUntilATreeIsConfigured TestWhatATemplateWroteIsItsPackagesAndGoesWithIt TestATreeIsConfiguredAndWhatIsWrittenIsItsPackages TestThePathATemplateWritesIsItsPackagesOwn TestWhatPklSaysIsSaidWithTheLineOfWhatTheFileWasWrittenFrom; do
             if ! grep -q -- "^--- PASS: ${test}" test.log; then
               echo "::error::${test} did not run"
               tail -n 80 test.log

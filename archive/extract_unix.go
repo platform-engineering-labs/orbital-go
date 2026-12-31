@@ -13,7 +13,9 @@ import (
 )
 
 // Extract writes the package's directories, files and symlinks beneath dest,
-// which must not exist yet or be an empty directory.
+// which must not exist yet or be an empty directory. Nothing is written for a
+// template: that is written when a tree is configured, and not from an
+// archive.
 //
 // This is for looking at a package, not for installing one. Files and
 // directories get the permission bits the manifest gives, without the
@@ -59,6 +61,10 @@ func (a *Archive) Extract(dest string) error {
 	}
 	defer decoder.Close()
 	for _, action := range a.manifest.Contents() {
+		// written when a tree is configured, and not from an archive
+		if _, isTemplate := action.(*orbital.Template); isTemplate {
+			continue
+		}
 		path, _ := orbital.PathOf(action)
 		place := filepath.Join(dest, filepath.FromSlash(path.String()))
 		if err := os.MkdirAll(filepath.Dir(place), 0o755); err != nil {

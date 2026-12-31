@@ -99,6 +99,37 @@
     }
   },
   {
+    "name": "templates",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions {\n  new action.Template { path = \"etc/app.conf\"; name = \"app.conf\"; source = \"share/app.conf.otpl\" }\n  new action.Template { path = \"bin/run\"; name = \"run_2-a.sh\"; source = \"share/run.otpl\"; owner = \"app\"; group = \"adm\"; mode = 0o4750 }\n  new action.File { path = \"share/app.conf.otpl\" }\n}\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "ok",
+      "header": "{\"v\":1,\"name\":\"formae\",\"version\":\"1.2.3_20261221T093000Z\",\"publisher\":\"platform.engineering\",\"arch\":\"arm64\",\"os\":\"darwin\",\"summary\":\"\",\"description\":\"\",\"requirements\":[],\"metadata\":{}}",
+      "actions": [
+        {
+          "name": "app.conf",
+          "path": "etc/app.conf",
+          "source": "share/app.conf.otpl",
+          "type": "Template"
+        },
+        {
+          "group": "adm",
+          "mode": "4750",
+          "name": "run_2-a.sh",
+          "owner": "app",
+          "path": "bin/run",
+          "source": "share/run.otpl",
+          "type": "Template"
+        },
+        {
+          "path": "share/app.conf.otpl",
+          "type": "File"
+        }
+      ]
+    }
+  },
+  {
     "name": "built-for-another-platform",
     "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\n",
     "os": "linux",
@@ -319,6 +350,69 @@
   {
     "name": "a-symlink-without-a-target",
     "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.SymLink { path = \"current\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-template-without-a-name",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; source = \"share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-template-without-a-source",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"app.conf\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-template-without-a-path",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { name = \"app.conf\"; source = \"share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-target-on-a-template",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"app.conf\"; source = \"share/app.conf.otpl\"; target = \"x\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-template-with-its-text",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"app.conf\"; source = \"share/app.conf.otpl\"; text = \"port = 1\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-template-mode-out-of-range",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"app.conf\"; source = \"share/app.conf.otpl\"; mode = 0o10000 } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-template-name-that-is-a-number",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = 5; source = \"share/app.conf.otpl\" } }\n",
     "os": "darwin",
     "arch": "arm64",
     "expect": {
@@ -602,6 +696,60 @@
     "arch": "arm64",
     "expect": {
       "result": "invalid-owner"
+    }
+  },
+  {
+    "name": "a-template-name-that-is-empty",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"\"; source = \"share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-action"
+    }
+  },
+  {
+    "name": "a-template-name-with-a-slash",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"etc/app.conf\"; source = \"share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-action"
+    }
+  },
+  {
+    "name": "a-template-name-of-65-characters",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"; source = \"share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-action"
+    }
+  },
+  {
+    "name": "a-template-source-that-leaves-the-tree",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"app.conf\"; source = \"../app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-path"
+    }
+  },
+  {
+    "name": "a-template-source-that-is-absolute",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"etc/app.conf\"; name = \"app.conf\"; source = \"/share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-path"
+    }
+  },
+  {
+    "name": "a-template-path-that-leaves-the-tree",
+    "source": "amends \"orbital:/opkg.pkl\"\n\nimport \"pkl:semver\"\nimport \"orbital:/action.pkl\"\nimport \"orbital:/requirement.pkl\"\n\nname = \"formae\"\nversion = semver.Version(\"1.2.3\")\npublisher = \"platform.engineering\"\nactions { new action.Template { path = \"../etc/app.conf\"; name = \"app.conf\"; source = \"share/app.conf.otpl\" } }\n",
+    "os": "darwin",
+    "arch": "arm64",
+    "expect": {
+      "result": "invalid-path"
     }
   },
   {

@@ -69,6 +69,17 @@ settings, err := opened.Settings()
 name, err := repository.ParseRepositoryName("platform.engineering/pel")
 pel, err := opened.Repository(name)
 listed, err := pel.Contents(engine.All)
+
+// configure a tree: evaluate the templates of its packages, and write what
+// they come to. The package template is what evaluates one, with Pkl.
+opened, err = engine.Open{
+	Which: engine.At("/opt/pel"), Writable: true, Renderer: template.Renderer(ctx),
+}.Open(ctx)
+would, err := opened.PlanConfigure() // what would be written, with nothing written
+written, err := opened.Configure()
+for _, one := range written {
+	fmt.Println(one.Package, one.Name, one.Path, one.Changed)
+}
 ```
 
 What reaches outside a tree is three things, `tree.TrustLookup`, `tree.Backends` and
@@ -86,17 +97,19 @@ carries Google's, and `repository/azstore` so that only one that uses Azure Blob
 Microsoft's.
 
 Pkl is apart in the same way. It is used in one place, the package `schema`, which has the Pkl
-modules and evaluates a file against them, and two packages read a file through it: `opkgfile`
-an Opkgfile, and `treefile` a Treefile. Pkl is evaluated in the program itself, by Pkl's C
-library, so `schema`, `opkgfile` and `treefile`, and what imports them, are built with the tags
-`libpkl` and `libpkl_static`, with cgo and libpkl, and do not build without: see the
-documentation of `schema`. `tree` and `engine` import none of the three.
+modules and evaluates a file against them, and three packages evaluate through it: `opkgfile`
+an Opkgfile, `treefile` a Treefile, and `template` a package's template. Pkl is evaluated in
+the program itself, by Pkl's C library, so `schema`, `opkgfile`, `treefile` and `template`, and
+what imports them, are built with the tags `libpkl` and `libpkl_static`, with cgo and libpkl,
+and do not build without: see the documentation of `schema`. `tree` and `engine` import none of
+the four.
 
 **A tree is opened with no Pkl.** What a tree is (its platform, how it verifies, and how much
 it keeps to reverse) is in its database, in the namespace `tree` of its `config`, so
 `engine.Open{Which: engine.At("/opt/pel")}.Open(ctx)` and `tree.Open(root, access)` need
 nothing given and nothing evaluated. A program carries Pkl only to read a Treefile, with
-`treefile.Load(ctx, path)`, or one that takes properties, with `treefile.Loader(ctx)`.
+`treefile.Load(ctx, path)`, or one that takes properties, with `treefile.Loader(ctx)`, and to
+configure a tree, with `template.Renderer(ctx)`.
 
 **A tree records its intent**: what the Treefiles that were applied to it evaluated to, as
 one, in its database, with the Treefiles as they were written beside it.
@@ -106,6 +119,32 @@ over the intent, and the tree is added to with nothing taken away. With no Treef
 is applied again as it was recorded, with no Pkl evaluated, and with values for its properties
 the Treefiles it is from are evaluated again. `Orbital.ProposeOutcome` is what that does to the
 tree's packages, and `Intent.Said.Pkl` writes the intent out as one Treefile.
+
+**A package has templates, and a tree is configured.** A package's actions are its directories,
+files and symlinks, which are put in a tree when it is installed, and its templates: a
+`Template` action says where what a template writes goes, and the template is a file of the
+package, named `.otpl`, with Pkl between `<%` and `%>`.
+
+```
+listen <%= cfg.app.port %>;
+workers <%= sys.cores_usable %>;
+<% for (host in cfg.app.hostnames) { %>
+server_name <%= host %>;
+<% } %>
+```
+
+Installing a package writes nothing for one. `Orbital.Configure` evaluates the templates of
+every installed package, or of those named, and writes what they come to, from what the tree was
+told (`cfg`), the package (`pkg`), the tree (`tree`) and the machine (`sys`): a template reads
+nothing else, so configuring reads no repository and needs no network, and a tree can be built
+on one machine and configured on another. No evaluation of Pkl sends anything over the network,
+whatever the file says: not a template, a Treefile or an Opkgfile. Every template is evaluated before anything is
+written. The path a template writes is its package's from when the package is installed, so no
+other package has it. What is written is its package's: it is recorded with its digest, found by
+`Orbital.Verify` where it was changed, written again by `Orbital.Repair`, and removed with the
+package. `engine.CompileTemplate` makes a template a Pkl module and `engine.TemplateRoots` says
+what it reads, with no Pkl; an `engine.TemplateRenderer` evaluates the module, and
+`template.Renderer(ctx)` is the one that does it with Pkl.
 
 ## Use
 

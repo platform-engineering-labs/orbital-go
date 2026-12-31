@@ -1,7 +1,8 @@
 // Package schema is where this module uses Pkl: the modules that an Opkgfile
 // and a Treefile amend, and the evaluation of a file against them. Nothing
-// else in the module imports pkl-go, and two packages import this one:
-// opkgfile, which reads an Opkgfile, and treefile, which reads a Treefile.
+// else in the module imports pkl-go, and three packages import this one:
+// opkgfile, which reads an Opkgfile, treefile, which reads a Treefile, and
+// template, which evaluates a template.
 // The packages a program embeds, tree and engine, import neither, and are
 // built with no Pkl.
 //
@@ -28,6 +29,7 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -35,6 +37,7 @@ import (
 
 	"github.com/apple/pkl-go/pkl"
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/internal/pklsaid"
 )
 
 // Files is the modules, each by its name: opkg.pkl, treefile.pkl and what
@@ -61,6 +64,15 @@ type Options struct {
 	Environment map[string]string
 	// Properties is what read("prop:name") gives.
 	Properties map[string]string
+	// Lines is for a file that was written here from another, a template
+	// say: for each of its lines, the line of what it was written from, or
+	// 0. An error in it is then said with that line, "message (line 12)",
+	// and with no place in the file itself, which is no file of anyone's.
+	Lines []int
+	// Alone is whether the file may import no file but itself: Pkl's own
+	// modules, and nothing of the machine's. Otherwise it may import files,
+	// and the modules here.
+	Alone bool
 }
 
 // reader serves the modules to Pkl.
@@ -80,12 +92,69 @@ func (reader) Read(module url.URL) (string, error) {
 	return string(text), nil
 }
 
+// overNetwork is the schemes Pkl reads over the network by: a module at a
+// URL, and a package, which is fetched from one.
+var overNetwork = []string{"http", "https", "package", "projectpackage"}
+
+// unreachable is a proxy that nothing reaches: on this machine, at a port
+// that nothing can listen on.
+const unreachable = "http://127.0.0.1:0"
+
+// refused stands where Pkl's own reader of a scheme would be, and reads
+// nothing: see [offline].
+type refused struct{ scheme string }
+
+func (r refused) Scheme() string          { return r.scheme }
+func (refused) IsGlobbable() bool         { return false }
+func (refused) HasHierarchicalUris() bool { return true }
+func (refused) IsLocal() bool             { return false }
+func (r refused) refuse(what url.URL) error {
+	return fmt.Errorf("nothing is read over the network: %s", what.String())
+}
+
+func (r refused) ListElements(what url.URL) ([]pkl.PathElement, error) { return nil, r.refuse(what) }
+
+// refusedModule is [refused] for a module, and refusedResource for what
+// read names.
+type (
+	refusedModule   struct{ refused }
+	refusedResource struct{ refused }
+)
+
+func (r refusedModule) Read(what url.URL) (string, error)   { return "", r.refuse(what) }
+func (r refusedResource) Read(what url.URL) ([]byte, error) { return nil, r.refuse(what) }
+
+// offline makes an evaluation one that sends nothing over the network,
+// whatever the file it evaluates says.
+//
+// Pkl holds a module to what is allowed only after it has asked for it: an
+// import of a module at a URL that is not allowed is refused, and the
+// request for it was sent by then. So what is allowed does not keep an
+// evaluation off the network, and two things here do.
+//
+//   - The schemes that are read over the network are given readers of this
+//     program's, which Pkl asks in the place of its own, and which read
+//     nothing. So nothing of Pkl's that sends a request is reached.
+//   - Whatever Pkl sends even so is sent to a proxy, with no host that is
+//     reached without it, and the proxy is one that nothing reaches. Port 0
+//     is no port a program listens on, so a connection to it is refused at
+//     once, and the address is this machine's own, so nothing leaves it to
+//     find that out.
+func offline(o *pkl.EvaluatorOptions) {
+	for _, scheme := range overNetwork {
+		o.ModuleReaders = append(o.ModuleReaders, refusedModule{refused{scheme}})
+		o.ResourceReaders = append(o.ResourceReaders, refusedResource{refused{scheme}})
+	}
+	o.Http = &pkl.Http{Proxy: &pkl.Proxy{Address: unreachable}}
+}
+
 // Evaluate evaluates the Pkl file at path and returns what it gives, as JSON
 // is decoded: objects as map[string]any, lists as []any, and a number as a
 // json.Number, so that it stays as it is written.
 //
-// A file may import the modules here, Pkl's own and files: nothing is
-// fetched. It reads what the options allow and nothing else.
+// A file may import the modules here, Pkl's own and files. It reads what the
+// options allow and nothing else, and nothing is fetched: no evaluation
+// sends anything over the network, whatever the file says.
 //
 // It fails with [orbital.CodePkl] when the file cannot be evaluated.
 func Evaluate(ctx context.Context, path string, options Options) (any, error) {
@@ -93,16 +162,26 @@ func Evaluate(ctx context.Context, path string, options Options) (any, error) {
 	if what == "" {
 		what = "the file"
 	}
-	cannot := func(err error) (any, error) {
-		return nil, &orbital.Error{Code: orbital.CodePkl, Message: fmt.Sprintf("%s cannot be evaluated: %v", what, err)}
-	}
 	absolute, err := filepath.Abs(path)
+	cannot := func(err error) (any, error) {
+		why := err.Error()
+		var failed *pkl.EvalError
+		if options.Lines != nil && errors.As(err, &failed) {
+			why = pklsaid.Said(failed.ErrorOutput, absolute, options.Lines)
+		}
+		return nil, &orbital.Error{Code: orbital.CodePkl, Message: fmt.Sprintf("%s cannot be evaluated: %s", what, why)}
+	}
 	if err != nil {
 		return cannot(err)
 	}
 	evaluator, err := pkl.NewEvaluator(ctx, func(o *pkl.EvaluatorOptions) {
-		o.ModuleReaders = []pkl.ModuleReader{reader{}}
-		o.AllowedModules = []string{"orbital:", "pkl:", "file:"}
+		offline(o)
+		if options.Alone {
+			o.AllowedModules = pklsaid.Beside(absolute)
+		} else {
+			o.ModuleReaders = append(o.ModuleReaders, reader{})
+			o.AllowedModules = []string{"orbital:", "pkl:", "file:"}
+		}
 		// What read may name is stated here, and not left to what Pkl allows
 		// by default. Beside it is the one thing Pkl itself reads, to know
 		// how to write its answer.

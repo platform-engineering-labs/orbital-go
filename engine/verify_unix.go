@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/tree"
@@ -53,15 +54,56 @@ func (a asInstalled) WriteFile(file *orbital.File, out io.Writer) error {
 // that was installed, the file is not written, and is given back with why.
 // The rest is put right all the same.
 //
+// What a template wrote is put right by configuring its package again, as
+// [Orbital.Configure] does, once the package's own files are as they are to
+// be: the template is one of them. Where the package cannot be configured,
+// what its templates wrote is given back with that as why.
+//
 // It fails as [tree.Tree.Repair] does, before anything is changed.
 func (o *Orbital) Repair(names ...orbital.Reference) (tree.Repaired, error) {
 	if err := writable(o.tree); err != nil {
 		return tree.Repaired{}, err
 	}
-	issues, err := o.Verify(names...)
+	found, err := o.Verify(names...)
 	if err != nil {
 		return tree.Repaired{}, err
 	}
+	var written, issues []tree.Issue
+	for _, issue := range found {
+		if issue.Kind == tree.KindTemplate {
+			written = append(written, issue)
+		} else {
+			issues = append(issues, issue)
+		}
+	}
+	done, err := o.repairFiles(issues)
+	if err != nil {
+		return done, err
+	}
+	var packages []orbital.PackageName
+	for _, issue := range written {
+		packages = append(packages, issue.Package)
+	}
+	slices.SortFunc(packages, compareNames)
+	for _, name := range slices.Compact(packages) {
+		_, failed := o.Configure(orbital.Reference{Publisher: name.Publisher, Name: name.Name})
+		for _, issue := range written {
+			switch {
+			case issue.Package != name:
+			case failed == nil:
+				done.Repaired = append(done.Repaired, issue)
+			default:
+				done.Unrepaired = append(done.Unrepaired, tree.Unrepaired{Issue: issue, Why: "its package could not be configured: " + failed.Error()})
+			}
+		}
+	}
+	slices.SortStableFunc(done.Repaired, tree.Issue.Compare)
+	return done, nil
+}
+
+// repairFiles puts right what is wrong with the files packages have, from
+// their archives: see [Orbital.Repair].
+func (o *Orbital) repairFiles(issues []tree.Issue) (tree.Repaired, error) {
 	now := o.clock()
 	var opened []*Archives
 	defer func() {

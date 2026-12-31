@@ -122,6 +122,12 @@ type Open struct {
 	// Chooser is who chooses when a name without a publisher is more than
 	// one package, or nil.
 	Chooser Chooser
+	// Renderer is what evaluates a package's templates when the tree is
+	// configured: the package template gives one, which evaluates with Pkl.
+	// It may be nil: what evaluates no template needs none, and evaluating
+	// one is then [orbital.CodeInvalidRequest], and says that one is to be
+	// given.
+	Renderer TemplateRenderer
 	// Registry is where the registry of trees is, where it is not the
 	// user's: it says which tree is current, and a tree that is destroyed is
 	// forgotten there.
@@ -217,7 +223,7 @@ func (o Open) orbital(opened *tree.Tree) *Orbital {
 	if remote == nil {
 		remote = noRemote{}
 	}
-	return &Orbital{tree: opened, remote: remote, chooser: o.Chooser, clock: clock, registry: o.Registry}
+	return &Orbital{tree: opened, remote: remote, chooser: o.Chooser, renderer: o.Renderer, clock: clock, registry: o.Registry}
 }
 
 // Init makes the tree, with config, and opens it to be changed. The
@@ -529,7 +535,9 @@ type Orbital struct {
 	tree    *tree.Tree
 	remote  tree.Remote
 	chooser Chooser
-	clock   func() time.Time
+	// renderer is what evaluates a template, or nil.
+	renderer TemplateRenderer
+	clock    func() time.Time
 	// registry is where the registry of trees is, or "" for the user's.
 	registry string
 	// fetched is where packages that were given by a URL are fetched to, or

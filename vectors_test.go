@@ -335,7 +335,7 @@ func rewrite(kind string, data []byte) ([]byte, error) {
 }
 
 func TestManifestVectors(t *testing.T) {
-	vectortest.Run(t, "testdata/vectors/manifests.json", 180,
+	vectortest.Run(t, "testdata/vectors/manifests.json", 230,
 		func(c manifestCase) string { return c.Name },
 		func(t *testing.T, c manifestCase) {
 			if c.Kind != "header" && c.Kind != "manifest" {

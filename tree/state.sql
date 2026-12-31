@@ -131,3 +131,15 @@ CREATE TABLE intent_layer (
   source TEXT NOT NULL,
   replayable INTEGER NOT NULL
 ) STRICT;
+
+-- What was written when the tree was configured: each file a template of a
+-- package wrote, by where it is in the tree, with the name of the template
+-- and the digest of what was written. A file that is written is its
+-- package's, and is in no archive: so this is what says what it is to be.
+-- A package with a template and no row here for it has not been configured.
+CREATE TABLE rendered (
+  path TEXT PRIMARY KEY,
+  package INTEGER NOT NULL REFERENCES package (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  digest TEXT NOT NULL
+) STRICT, WITHOUT ROWID;

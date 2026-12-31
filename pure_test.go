@@ -10,8 +10,8 @@ import (
 // The packages a program embeds are built with no Pkl in them: with no tags
 // and no cgo, nothing that tree and engine are built from, and nothing their
 // tests are built from, is the package schema or pkl-go. What evaluates Pkl
-// is the packages treefile, opkgfile and schema, which a program imports
-// where it wants a file read.
+// is the packages treefile, template, opkgfile and schema, which a program
+// imports where it wants a file read or a template evaluated.
 func TestWhatAProgramEmbedsIsBuiltWithoutPkl(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("there is no go to list the packages with")

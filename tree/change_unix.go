@@ -97,7 +97,7 @@ func (t *Tree) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, re
 		return err
 	}
 	for _, manifest := range incoming {
-		for _, action := range manifest.Contents() {
+		for _, action := range placed(manifest) {
 			path, _ := orbital.PathOf(action)
 			if top, _, _ := strings.Cut(path.String(), "/"); top == DataDir {
 				return errorf(orbital.CodeInTheWay, "%s: %s is reserved for the tree's own data and cannot hold package files", path, DataDir)
@@ -123,6 +123,12 @@ func (t *Tree) Begin(id TransactionID, jobs []solve.Job, policy solve.Policy, re
 // that one had is taken out once the new one's files are in. An operation
 // that removes takes the package's files out, apart from what a package that
 // stays has, and then takes it out of what is installed.
+//
+// What a package's templates wrote when the tree was configured goes when
+// the package does. Where a package is replaced, it goes where the one that
+// is installed has nothing at its path: where that one has a template that
+// writes there it stays, and is recorded of that one, and where that one
+// has a file there the file is its own.
 //
 // It fails with [orbital.CodeReadOnly], [orbital.CodeNoSuchTransaction], and
 // [orbital.CodeInvalidTransaction] if it is not open. After that, it fails
@@ -162,6 +168,10 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 		}
 		if operation.Change == ChangeRemove {
 			if installed != nil && installed.Manifest.Header().Version.String() == operation.Package.Version.String() {
+				// what its templates wrote goes with it
+				if err := removeRendered(t.root, state, name, nil); err != nil {
+					return err
+				}
 				err := RemoveFiles(t.root, installed.Manifest, func(path string) (bool, error) {
 					return state.Needs(path, apart)
 				})
@@ -187,8 +197,22 @@ func (t *Tree) Resume(id TransactionID, packages Packages) error {
 		if err := InstallFiles(t.root, manifest, contents, owners); err != nil {
 			return err
 		}
+		// What the templates of the one that is replaced wrote goes with
+		// it, where the one that is installed has nothing there. Where it
+		// has a template that writes there, what was written stays until
+		// it is written again: and where it has a file there, that file is
+		// the one that was just put there, and is not touched.
+		has := map[orbital.TreePath]bool{}
+		for _, action := range manifest.Contents() {
+			if path, ok := orbital.PathOf(action); ok {
+				has[path] = true
+			}
+		}
+		if err := removeRendered(t.root, state, name, has); err != nil {
+			return err
+		}
 		if installed != nil && string(installed.Manifest.JSON()) != string(manifest.JSON()) {
-			stays := pathsOf(manifest)
+			stays := pathsAmong(placed(manifest))
 			err := RemoveFiles(t.root, installed.Manifest, func(path string) (bool, error) {
 				if _, has := stays[path]; has {
 					return true, nil

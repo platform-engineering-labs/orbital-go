@@ -1,0 +1,326 @@
+[
+  {
+    "name": "nothing-at-all",
+    "kind": "compile",
+    "expect": {
+      "result": "ok"
+    }
+  },
+  {
+    "name": "text-alone",
+    "kind": "compile",
+    "source": "a \"quoted\" line\n\tand a \\ one\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"a \\\"quoted\\\" line\\n\\tand a \\\\ one\\n\""
+      ]
+    }
+  },
+  {
+    "name": "an-expression",
+    "kind": "compile",
+    "source": "port <%= cfg.app.port %>;\nnext\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"port \"",
+        "1: \"\\(cfg.app.port)\"",
+        "1: \";\\nnext\\n\""
+      ]
+    }
+  },
+  {
+    "name": "an-expression-over-lines",
+    "kind": "compile",
+    "source": "a\n<%= cfg.app.hostnames\n      .join(\" \") %>\nb\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"a\\n\"",
+        "2: \"\\(cfg.app.hostnames .join(\" \"))\"",
+        "3: \"\\nb\\n\""
+      ]
+    }
+  },
+  {
+    "name": "a-line-of-code-leaves-no-line",
+    "kind": "compile",
+    "source": "one\n  <% for (x in xs) { %>\n  - <%= x %>\n  <% } %>\ntwo\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"one\\n\"",
+        "2: for (x in xs) {",
+        "3: \"  - \"",
+        "3: \"\\(x)\"",
+        "3: \"\\n\"",
+        "4: }",
+        "5: \"two\\n\""
+      ]
+    }
+  },
+  {
+    "name": "a-line-of-tags-that-write-nothing",
+    "kind": "compile",
+    "source": "one\n <%# why %> <% when (c) { %>\t<% } %> \ntwo",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"one\\n\"",
+        "2: when (c) {",
+        "2: }",
+        "3: \"two\""
+      ]
+    }
+  },
+  {
+    "name": "the-first-and-the-last-line",
+    "kind": "compile",
+    "source": "<% local x = 1 %>\nmid\n<%# end %>",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: local x = 1",
+        "2: \"mid\\n\""
+      ]
+    }
+  },
+  {
+    "name": "code-beside-text",
+    "kind": "compile",
+    "source": "listen <%= p %><% when (tls) { %> ssl<% } %>;\n  <% when (c) { %> x\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"listen \"",
+        "1: \"\\(p)\"",
+        "1: when (tls) {",
+        "1: \" ssl\"",
+        "1: }",
+        "1: \";\\n  \"",
+        "2: when (c) {",
+        "2: \" x\\n\""
+      ]
+    }
+  },
+  {
+    "name": "an-expression-alone-on-its-line",
+    "kind": "compile",
+    "source": "a\n  <%= x %>\nb\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"a\\n  \"",
+        "2: \"\\(x)\"",
+        "2: \"\\nb\\n\""
+      ]
+    }
+  },
+  {
+    "name": "code-over-lines",
+    "kind": "compile",
+    "source": "a\n<%\n  local total = 1\n  local names = 2\n%>\nb\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"a\\n\"",
+        "3: local total = 1",
+        "4:   local names = 2",
+        "6: \"b\\n\""
+      ]
+    }
+  },
+  {
+    "name": "what-a-tag-takes",
+    "kind": "compile",
+    "source": "a   <%- when (c) { -%>   \nb<% } -%>\nc <%= x -%>  \n  d\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"a\"",
+        "1: when (c) {",
+        "2: \"b\"",
+        "2: }",
+        "3: \"c \"",
+        "3: \"\\(x)\"",
+        "4: \"  d\\n\""
+      ]
+    }
+  },
+  {
+    "name": "what-is-text-for-a-tag",
+    "kind": "compile",
+    "source": "use <%% and %%> here\n<%= \"100%%>\" %>\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"use <% and %> here\\n\"",
+        "2: \"\\(\"100%>\")\"",
+        "2: \"\\n\""
+      ]
+    }
+  },
+  {
+    "name": "lines-that-end-with-a-carriage-return",
+    "kind": "compile",
+    "source": "one\r\n  <% when (c) { %>\r\ntwo\r\n<% } -%>  \r\nthree\r\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"one\\r\\n\"",
+        "2: when (c) {",
+        "3: \"two\\r\\n\"",
+        "4: }",
+        "5: \"three\\r\\n\""
+      ]
+    }
+  },
+  {
+    "name": "a-comment-in-a-line",
+    "kind": "compile",
+    "source": "a <%# not this %>b\n",
+    "expect": {
+      "result": "ok",
+      "lines": [
+        "1: \"a \"",
+        "1: \"b\\n\""
+      ]
+    }
+  },
+  {
+    "name": "a-tag-that-is-not-closed",
+    "kind": "compile",
+    "source": "a\nb <%= x\n",
+    "expect": {
+      "result": "invalid-template"
+    }
+  },
+  {
+    "name": "a-tag-closed-only-by-text",
+    "kind": "compile",
+    "source": "<% when (c) { %%>",
+    "expect": {
+      "result": "invalid-template"
+    }
+  },
+  {
+    "name": "what-a-template-reads",
+    "kind": "roots",
+    "told": [
+      [
+        "app",
+        "hostnames",
+        "other",
+        "[\"a.example\",\"b.example\"]"
+      ],
+      [
+        "app",
+        "log-level",
+        "String",
+        "info"
+      ],
+      [
+        "app",
+        "new",
+        "Boolean",
+        "true"
+      ],
+      [
+        "app",
+        "port",
+        "Int",
+        "8443"
+      ],
+      [
+        "app",
+        "ratio",
+        "Float",
+        "0.5"
+      ],
+      [
+        "app",
+        "upstreams",
+        "other",
+        "{\"api\":{\"tags\":[],\"url\":\"http://10.0.0.5\",\"weight\":3},\"none\":{}}"
+      ],
+      [
+        "my-ns",
+        "a.b",
+        "String",
+        "a \"quoted\" one"
+      ]
+    ],
+    "properties": [
+      [
+        "channel",
+        "String",
+        "beta"
+      ]
+    ],
+    "machine": [
+      [
+        "arch",
+        "String",
+        "arm64"
+      ],
+      [
+        "cores",
+        "Int",
+        "8"
+      ],
+      [
+        "cores_limit",
+        "Float",
+        "1.5"
+      ],
+      [
+        "cores_usable",
+        "Int",
+        "1"
+      ],
+      [
+        "fqdn",
+        "String",
+        "web-1"
+      ],
+      [
+        "hostname",
+        "String",
+        "web-1"
+      ],
+      [
+        "memory",
+        "Int",
+        "17179869184"
+      ],
+      [
+        "memory_usable",
+        "Int",
+        "17179869184"
+      ],
+      [
+        "os",
+        "String",
+        "linux"
+      ],
+      [
+        "os_version",
+        "String",
+        "6.8.0"
+      ]
+    ],
+    "expect": {
+      "result": "ok",
+      "text": "local cfg = new Dynamic {\n  app = new Dynamic {\n    hostnames = new Listing { \"a.example\"; \"b.example\" }\n    `log-level` = \"info\"\n    `new` = true\n    port = 8443\n    ratio = 0.5\n    upstreams = new Dynamic { api = new Dynamic { tags = new Listing {}; url = \"http://10.0.0.5\"; weight = 3 }; none = new Dynamic {} }\n  }\n  `my-ns` = new Dynamic {\n    `a.b` = \"a \\\"quoted\\\" one\"\n  }\n}\nlocal pkg = new Dynamic {\n  name = \"app\"\n  publisher = \"a.example\"\n  version = \"1.4.0\"\n}\nlocal tree = new Dynamic {\n  root = \"/opt/pel\"\n  os = \"linux\"\n  arch = \"arm64\"\n  properties = new Dynamic {\n    channel = \"beta\"\n  }\n}\nlocal sys = new Dynamic {\n  domain = null\n  memory_limit = null\n  arch = \"arm64\"\n  cores = 8\n  cores_limit = 1.5\n  cores_usable = 1\n  fqdn = \"web-1\"\n  hostname = \"web-1\"\n  memory = 17179869184.b\n  memory_usable = 17179869184.b\n  os = \"linux\"\n  os_version = \"6.8.0\"\n}\n"
+    }
+  },
+  {
+    "name": "a-template-that-is-told-nothing",
+    "kind": "roots",
+    "expect": {
+      "result": "ok",
+      "text": "local cfg = new Dynamic {\n}\nlocal pkg = new Dynamic {\n  name = \"app\"\n  publisher = \"a.example\"\n  version = \"1.4.0\"\n}\nlocal tree = new Dynamic {\n  root = \"/opt/pel\"\n  os = \"linux\"\n  arch = \"arm64\"\n  properties = new Dynamic {\n  }\n}\nlocal sys = new Dynamic {\n  cores_limit = null\n  domain = null\n  memory_limit = null\n}\n"
+    }
+  }
+]

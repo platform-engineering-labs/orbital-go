@@ -295,8 +295,25 @@ func actionOf(value any) (archive.Declared, error) {
 		if action.Target, err = orbital.ParseTarget(text); err != nil {
 			return none, err
 		}
+	case "Template":
+		action.Kind = archive.DeclaredTemplate
+		if action.Name, err = fields.text("name"); err != nil {
+			return none, err
+		}
+		if err := orbital.CheckTemplateName(action.Name); err != nil {
+			return none, err
+		}
+		if action.Mode, err = fields.optionalMode("mode"); err != nil {
+			return none, err
+		}
+		if text, err = fields.text("source"); err != nil {
+			return none, err
+		}
+		if action.Source, err = orbital.ParseTreePath(text); err != nil {
+			return none, err
+		}
 	default:
-		return none, invalid("unknown action type %q: expected Dir, File or SymLink", kind)
+		return none, invalid("unknown action type %q: expected Dir, File, SymLink or Template", kind)
 	}
 	return action, fields.finish()
 }

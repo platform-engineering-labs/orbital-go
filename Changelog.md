@@ -33,10 +33,85 @@ Added:
   list like `0-3,8-11`, `tree.MeminfoTotal` reads the memory `/proc/meminfo` says, and
   `tree.FQDN` is a name with its domain, which `Facts.Domain` is the domain of.
   `tree.SysNamespace` is its name.
+- **A package says its templates**, each a `Template` action: the `Path` that is written when
+  a tree is configured, a `Name`, and the `Source`, a file of the package that is the
+  template, named `.otpl`. In an Opkgfile `owner` and `group`, left out, are the build's, and
+  `mode` is `0o644`.
+  - **A manifest holds one to its rules**: its source is a file of the same package, no two
+    have one name, and its path is no other action's, with nothing beneath it. A name is 1
+    to 64 characters, each a letter, a digit, `-`, `_` or `.`: `orbital.CheckTemplateName`.
+  - **A build is refused** where something is at a template's path in the directory it is
+    built from, `invalid-source`, and where its source is not a file the package has,
+    `invalid-manifest`, before any file is read.
+  - **Installing writes nothing for one.** Extracting an archive writes none, and a tree
+    passes it over when a package's files are put in, verified, repaired and taken out.
+  - **The path it writes is its package's from when the package is installed**, with
+    nothing written there yet: it is recorded as the package's, of the kind
+    `tree.KindTemplate`, so `State.Owners` says whose it is, and a package that has
+    something there or beneath it is `clash`.
+  - **A version from before this refuses a package that has one**, as an action it does not
+    know. The format version is still 1.
+  - `orbital.Template`, `archive.DeclaredTemplate` with `Declared.Name` and
+    `Declared.Source`, and `archive.Builder.Template`.
+- **A tree is configured.** A template is a file of its package with Pkl in it:
+  `<%= cfg.app.port %>`, `<% for (x in xs) { %>`, `<%# a comment %>`, with `<%-` and `-%>`
+  to take the blanks about a tag, and `<%%` and `%%>` for a `<%` and a `%>` that are text.
+  - **`Orbital.Configure`** evaluates the templates of every installed package, or of those
+    named, and writes what they come to; **`Orbital.PlanConfigure`** says what would be
+    written, with nothing written. Each gives an `engine.Written` for every file.
+  - **A template reads** what the tree was told, as `cfg`; its package, as `pkg`, whose
+    `version` is the release without when it was built; the tree, as `tree`; and the
+    machine, as `sys`. It reads nothing else: not the environment, no file, and no module
+    but Pkl's own. So configuring needs no network.
+  - **Every template is evaluated before anything is written**, and one that cannot be says
+    which template of which package it is, and its line: `pkl`, or `invalid-template` for a
+    tag that is not closed, which is new, `orbital.CodeInvalidTemplate`.
+  - **What is written is its package's**: it is recorded with its digest, removed with the
+    package, found by `Orbital.Verify` and `tree.Tree.Verify` where it was changed, as an
+    issue of the kind `tree.KindTemplate`, and written again by `Orbital.Repair`, which
+    configures its package once the package's own files are put right. One that was changed
+    by hand is written over. `tree.Tree.Repair` and `tree.RepairFiles` leave such an
+    issue, with why.
+  - **Where a package is replaced by another version**, what a template wrote stays where
+    the new one has a template that writes there, and stays recorded of the package, under
+    the new template's name, until it is written again. Where the new one has a file there,
+    the file is its own and is not touched, and where it has nothing there what was written
+    is removed. So what was written goes with the package whenever the package goes.
+  - **A line of a template ends with a line feed, or a carriage return and a line feed**: a
+    line that holds only tags that write nothing leaves neither.
+  - **No Pkl is in the engine.** `engine.CompileTemplate` makes a template a Pkl module,
+    with the line of the template each line of it is from, an `engine.CompiledTemplate`,
+    and `engine.TemplateRoots` writes what it reads, from an `engine.TemplateOf` and an
+    `engine.TemplateIn`: neither evaluates anything. An `engine.TemplateRenderer` evaluates
+    the module, and `engine.Open.Renderer` is the one a tree is opened with: with none,
+    evaluating a template is `invalid-request`. `engine.RenderTemplate` does both.
+  - **The package `template` evaluates one with Pkl**: `template.Renderer(ctx)` is an
+    `engine.TemplateRenderer`, and `template.Render` evaluates one template. It is built with
+    the tags `libpkl` and `libpkl_static`, as `treefile` is.
+  - In `tree`: `Tree.WriteRendered`, which takes a `tree.Rendering` for each file,
+    `Tree.RenderedFaults` and `tree.RenderedFault`, `tree.Rendered`, `State.Rendered` and
+    `State.SetRendered`, and `Issue.Compare`.
+- **A tree's database is version 4**, with the table `rendered`: `tree.StateVersion` is 4,
+  and `tree.StateUpgrade3` makes one of version 3 one of version 4. One of an earlier
+  version is read as it is and made version 4 when it is first opened to be changed: an
+  older version of this module does not open it after that.
 
 Changed:
 
+- **No evaluation of Pkl sends anything over the network**: not a Treefile, a Treefile
+  that is given values, an Opkgfile or a template, whatever it says. Pkl asks for a module
+  at an `http:` or `https:` URL before it looks at whether the module is allowed, so one
+  that was refused had been asked for by then, and an `import` or an `amends` in a
+  Treefile from someone else reached wherever it named. Now the schemes that are read over
+  the network have readers of this module's, which Pkl asks in the place of its own and
+  which read nothing, and Pkl's own requests are given a proxy that nothing reaches,
+  `http://127.0.0.1:0`. Such an import is `pkl`, as it was, and names the URL.
 - `golang.org/x/sys` is required directly: it is how what a Mac is is asked.
+- **`tree.Tree.Verify` gives its issues in the order of their packages, then their paths**,
+  then what the package has there: a directory a package has something in and does not list
+  was before the rest of its package's, and is now where its path puts it.
+- `schema.Options` has `Lines` and `Alone`, for a file that was written from another and
+  may import nothing of the machine's.
 
 ## v0.15.4 - 2026-12-30
 

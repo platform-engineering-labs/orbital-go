@@ -153,10 +153,23 @@ func ownerAndGroup(action orbital.Action) (orbital.Owner, orbital.Owner) {
 	return "", ""
 }
 
+// placed returns what a package puts in a tree when it is installed: its
+// directories, files and symlinks. A template is written when a tree is
+// configured, and is none of these.
+func placed(manifest *orbital.Manifest) []orbital.Action {
+	var out []orbital.Action
+	for _, action := range manifest.Contents() {
+		if _, isTemplate := action.(*orbital.Template); !isTemplate {
+			out = append(out, action)
+		}
+	}
+	return out
+}
+
 // unlisted returns the directories a manifest has something in and does not
 // list, outermost first.
 func unlisted(manifest *orbital.Manifest) []string {
-	paths := pathsOf(manifest)
+	paths := pathsAmong(placed(manifest))
 	var above []string
 	for path, kind := range paths {
 		if kind == "" {
@@ -180,7 +193,7 @@ func CheckFiles(root string, manifest *orbital.Manifest, owners Owners) error {
 	// A directory the package lists takes the place of a file or a symlink
 	// that is there: nothing beneath it is there to be in the way.
 	var replaced []string
-	for _, action := range manifest.Contents() {
+	for _, action := range placed(manifest) {
 		if _, isDir := action.(*orbital.Dir); !isDir {
 			continue
 		}
@@ -208,7 +221,7 @@ func CheckFiles(root string, manifest *orbital.Manifest, owners Owners) error {
 			return ioAt(place, err)
 		}
 	}
-	for _, action := range manifest.Contents() {
+	for _, action := range placed(manifest) {
 		path, _ := orbital.PathOf(action)
 		place := filepath.Join(root, path.String())
 		if _, dir := action.(*orbital.Dir); !dir {
@@ -312,7 +325,7 @@ func InstallFiles(root string, manifest *orbital.Manifest, contents Contents, ow
 		mode  uint32
 	}
 	var directories []directory
-	for _, action := range manifest.Contents() {
+	for _, action := range placed(manifest) {
 		path, _ := orbital.PathOf(action)
 		// The directories it is in that the package does not list are made
 		// as it is come to, outermost first: what is listed above them is
@@ -424,7 +437,7 @@ func InstallFiles(root string, manifest *orbital.Manifest, contents Contents, ow
 // and does not list. What is not there any more is no error.
 func RemoveFiles(root string, manifest *orbital.Manifest, keep func(path string) (bool, error)) error {
 	var directories []string
-	for path, kind := range pathsOf(manifest) {
+	for path, kind := range pathsAmong(placed(manifest)) {
 		if kind == "" || kind == KindDir {
 			directories = append(directories, path)
 			continue

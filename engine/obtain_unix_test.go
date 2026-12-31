@@ -128,6 +128,22 @@ func (o *outside) publish(publisher, short, on string, needs ...string) {
 // build builds the package publisher/short for on, signed with key. It needs
 // the packages needs of its publisher, in any version.
 func (o *outside) build(publisher, short, on string, key *opki.PrivateKey, needs ...string) string {
+	return o.buildWith(publisher, short, on, key, func(*archive.Builder) {}, needs...)
+}
+
+// publishWith publishes a package that has more: see [outside.buildWith].
+func (o *outside) publishWith(publisher, short, on string, more func(*archive.Builder)) {
+	o.t.Helper()
+	path := o.buildWith(publisher, short, on, o.keys[publisher], more)
+	stable := mustGet[repository.Channel](o.t)(repository.ParseChannel("stable"))
+	if _, err := o.repo(publisher).Publish([]string{path}, []repository.Channel{stable}, 0); err != nil {
+		o.t.Fatal(err)
+	}
+}
+
+// buildWith builds a package that has more: what more gives its builder,
+// after the program every package of the tests has.
+func (o *outside) buildWith(publisher, short, on string, key *opki.PrivateKey, more func(*archive.Builder), needs ...string) string {
 	t := o.t
 	t.Helper()
 	name, version, _ := strings.Cut(short, "@")
@@ -150,6 +166,7 @@ func (o *outside) build(publisher, short, on string, key *opki.PrivateKey, needs
 	if err := builder.FileBytes(file, root, root, mode, []byte(name+" "+version)); err != nil {
 		t.Fatal(err)
 	}
+	more(builder)
 	_, path, err := builder.WriteInto(o.dir)
 	if err != nil {
 		t.Fatal(err)

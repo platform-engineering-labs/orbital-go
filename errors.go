@@ -97,8 +97,11 @@ const (
 	CodeAmbiguous          Code = "ambiguous"
 	CodeInvalidRequest     Code = "invalid-request"
 	CodeInvalidTreefile    Code = "invalid-treefile"
-	CodeNoTrust            Code = "no-trust"
-	CodeTrustLookup        Code = "trust-lookup"
+	// CodeInvalidTemplate: a template is not written as one is: a tag that
+	// is not closed.
+	CodeInvalidTemplate Code = "invalid-template"
+	CodeNoTrust         Code = "no-trust"
+	CodeTrustLookup     Code = "trust-lookup"
 	// Also from the tree package: no tree to act on; no tree of a name or
 	// at a path in the registry; a tree that is registered already; and a
 	// directory that is not a tree, or a registry that is not one.
