@@ -80,12 +80,12 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	// and one as it was made before: without the table, and saying so
 	old := filepath.Join(dir, "old.db")
 	open(old, tree.Writable).Close()
-	raw(old, "DROP TABLE config", "DROP TABLE intent", "DROP TABLE intent_layer", "DROP TABLE rendered", "PRAGMA user_version = 1")
+	raw(old, "DROP TABLE config", "DROP TABLE intent_layer_file", "DROP TABLE intent", "DROP TABLE intent_layer", "DROP TABLE rendered", "PRAGMA user_version = 1")
 	// and one as it was made after that: with config, and no intent
 	second := filepath.Join(dir, "second.db")
 	open(second, tree.Writable).Close()
 	raw(second, "INSERT INTO config VALUES ('properties', 'channel', 'String', 'beta')",
-		"DROP TABLE intent", "DROP TABLE intent_layer", "DROP TABLE rendered", "PRAGMA user_version = 2")
+		"DROP TABLE intent_layer_file", "DROP TABLE intent", "DROP TABLE intent_layer", "DROP TABLE rendered", "PRAGMA user_version = 2")
 	reader := open(second, tree.ReadOnly)
 	if kept, err := reader.Config(tree.PropertiesNamespace); err != nil || len(kept) != 1 {
 		t.Errorf("%v %v", kept, err)
@@ -132,7 +132,9 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 			{Kind: "setting", Name: "history", Value: "7"},
 		},
 		Layers: []tree.IntentLayer{
-			{Mode: "exact", Origin: "Treefile", Applied: "2026-12-30T00:00:00Z", Source: "amends \"orbital:/treefile.pkl\"\n", Replayable: true},
+			// the files it named, in the order of where they were
+			{Mode: "exact", Origin: "Treefile", Applied: "2026-12-30T00:00:00Z", Source: "amends \"orbital:/treefile.pkl\"\n", Replayable: true,
+				Files: []tree.IntentFile{{Path: "a/x.otpl", Text: "one\n"}, {Path: "b.otpl", Text: "<%= two %>"}}},
 			{Mode: "layer", Origin: "More", Applied: "2026-12-30T00:00:01Z", Source: "import \"other.pkl\"\n"},
 		},
 	}
@@ -143,7 +145,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 		}
 	}
 	set(intent)
-	if got := recorded(); got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.Equal(got.Layers, intent.Layers) {
+	if got := recorded(); got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.EqualFunc(got.Layers, intent.Layers, tree.IntentLayer.Equal) {
 		t.Errorf("%+v", got)
 	}
 	// one with no Treefile it is from is none
@@ -164,7 +166,13 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	state = open(third, tree.Writable)
 	set(intent)
 	state.Close()
-	raw(third, "DROP TABLE rendered", "PRAGMA user_version = 3")
+	raw(third, "DROP TABLE rendered", "DROP TABLE intent_layer_file", "PRAGMA user_version = 3")
+	// it has the intent, and none of the files its Treefiles named, which
+	// that version did not keep
+	intent = &tree.RecordedIntent{Rows: intent.Rows, Layers: slices.Clone(intent.Layers)}
+	for at := range intent.Layers {
+		intent.Layers[at].Files = nil
+	}
 	rendered := func(state *tree.State) []tree.Rendered {
 		t.Helper()
 		all, err := state.Rendered()
@@ -174,7 +182,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 		return all
 	}
 	reader = open(third, tree.ReadOnly)
-	if got, err := reader.Intent(); err != nil || got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.Equal(got.Layers, intent.Layers) {
+	if got, err := reader.Intent(); err != nil || got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.EqualFunc(got.Layers, intent.Layers, tree.IntentLayer.Equal) {
 		t.Errorf("%+v %v", got, err)
 	}
 	if got := rendered(reader); len(got) != 0 {
@@ -195,7 +203,7 @@ func TestADatabaseOfTheVersionBeforeIsReadAndThenUpgraded(t *testing.T) {
 	if !slices.Equal(schema(third), schema(made)) {
 		t.Errorf("the tables differ:\n%q\n%q", schema(third), schema(made))
 	}
-	if got := recorded(); got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.Equal(got.Layers, intent.Layers) {
+	if got := recorded(); got == nil || !slices.Equal(got.Rows, intent.Rows) || !slices.EqualFunc(got.Layers, intent.Layers, tree.IntentLayer.Equal) {
 		t.Errorf("%+v", got)
 	}
 	if got := rendered(state); len(got) != 0 {

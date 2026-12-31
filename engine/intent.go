@@ -71,6 +71,13 @@ func (i *Intent) Record() *tree.RecordedIntent {
 	for _, request := range i.Said.Packages {
 		row("package", request.Reference.String(), "", request.String())
 	}
+	for _, template := range i.Said.Templates {
+		// which it is is its name, and is not said twice
+		value := templateValue(template)
+		delete(value, "package")
+		delete(value, "name")
+		row("template", template.Package.String()+":"+template.Name, "", toldJSON(value))
+	}
 	// a namespace is said, and then each setting of it: so that one with
 	// nothing said of it is there still
 	for _, namespace := range slices.Sorted(maps.Keys(i.Said.Told)) {
@@ -95,8 +102,20 @@ func ReadIntent(recorded *tree.RecordedIntent) (*Intent, error) {
 		return invalidTreefile("the tree's intent: "+format, args...)
 	}
 	whole := map[string]any{}
-	repositories, packages := []any{}, []any{}
+	repositories, packages, templates := []any{}, []any{}, []any{}
 	properties := []tree.Setting{}
+	decoded := func(text string) (any, error) {
+		decoder := json.NewDecoder(bytes.NewReader([]byte(text)))
+		decoder.UseNumber()
+		var value any
+		err := decoder.Decode(&value)
+		if err == nil {
+			if _, more := decoder.Token(); more != io.EOF {
+				err = errors.New("trailing characters")
+			}
+		}
+		return value, err
+	}
 	var told map[string][]tree.Setting
 	for _, row := range recorded.Rows {
 		switch row.Kind {
@@ -111,21 +130,22 @@ func ReadIntent(recorded *tree.RecordedIntent) (*Intent, error) {
 			}
 			whole[row.Name] = numberOf(count)
 		case "repository":
-			decoder := json.NewDecoder(bytes.NewReader([]byte(row.Value)))
-			decoder.UseNumber()
-			var value any
-			err := decoder.Decode(&value)
-			if err == nil {
-				if _, more := decoder.Token(); more != io.EOF {
-					err = errors.New("trailing characters")
-				}
-			}
+			value, err := decoded(row.Value)
 			if err != nil {
 				return nil, bad("repository %s: %v", row.Name, err)
 			}
 			repositories = append(repositories, value)
 		case "package":
 			packages = append(packages, row.Value)
+		case "template":
+			at := strings.LastIndex(row.Name, ":")
+			value, err := decoded(row.Value)
+			one, isObject := value.(map[string]any)
+			if at < 0 || err != nil || !isObject {
+				return nil, bad("template %s", row.Name)
+			}
+			one["package"], one["name"] = row.Name[:at], row.Name[at+1:]
+			templates = append(templates, one)
 		case "config":
 			if told == nil {
 				told = map[string][]tree.Setting{}
@@ -143,6 +163,9 @@ func ReadIntent(recorded *tree.RecordedIntent) (*Intent, error) {
 		}
 	}
 	whole["repositories"], whole["packages"] = repositories, packages
+	if len(templates) > 0 {
+		whole["templates"] = templates
+	}
 	inOrder := func(a, b tree.Setting) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Kind, b.Kind), strings.Compare(a.Value, b.Value))
 	}
@@ -270,18 +293,118 @@ func evaluateAll(loader TreefileLoader, paths []string, kept []tree.Setting, giv
 	return all, nil
 }
 
+// writtenAsKept writes a Treefile in dir as a tree keeps one: its text, and
+// beside it the files it named and did not import, each where it was. It
+// returns where the Treefile is.
+func writtenAsKept(dir, source string, files []tree.IntentFile) (string, error) {
+	path := filepath.Join(dir, TreefileName)
+	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+		return "", ioAt(path, err)
+	}
+	for _, file := range files {
+		// Where a file was is what was recorded of it, and is held to what
+		// it was held to when it was read: beside the Treefile, or beneath
+		// where it is. A tree's database is not taken at its word for where
+		// to write.
+		if !besideTreefile(file.Path) {
+			return "", errorf(orbital.CodeInvalidTree,
+				"invalid tree: the tree's intent has a file of a Treefile at %q, which is not beside the Treefile", file.Path)
+		}
+		at := filepath.Join(dir, filepath.FromSlash(file.Path))
+		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+			return "", ioAt(filepath.Dir(at), err)
+		}
+		if err := os.WriteFile(at, []byte(file.Text), 0o600); err != nil {
+			return "", ioAt(at, err)
+		}
+	}
+	return path, nil
+}
+
+// keptIn writes each Treefile an intent is from in a directory of its own
+// beneath dir, as a tree keeps one, and returns where they are, in order.
+func keptIn(dir string, intent *Intent) ([]string, error) {
+	var paths []string
+	for index, layer := range intent.Layers {
+		at := filepath.Join(dir, strconv.Itoa(index))
+		if err := os.Mkdir(at, 0o700); err != nil {
+			return nil, ioAt(at, err)
+		}
+		path, err := writtenAsKept(at, layer.Source, layer.Files)
+		if err != nil {
+			return nil, err
+		}
+		paths = append(paths, path)
+	}
+	return paths, nil
+}
+
+// IntentProperties returns the properties of the Treefiles an intent is
+// from, each once, in the order of their names: the first Treefile that has
+// one says what it is. The Treefiles are evaluated by loader, from what the
+// tree has of them.
+//
+// It fails with [orbital.CodeInvalidRequest] with no loader, with
+// [orbital.CodeNotReplayable] where a Treefile of it cannot be evaluated
+// again from what the tree has of it, with [orbital.CodeInvalidTree] where
+// a file that is recorded of one is not beside it, and as evaluating one
+// does.
+func IntentProperties(loader TreefileLoader, intent *Intent) ([]Property, error) {
+	if loader == nil {
+		return nil, noLoader()
+	}
+	if err := notReplayable(intent); err != nil {
+		return nil, err
+	}
+	dir, err := os.MkdirTemp("", "orbital-intent-*")
+	if err != nil {
+		return nil, ioAt(os.TempDir(), err)
+	}
+	defer os.RemoveAll(dir)
+	paths, err := keptIn(dir, intent)
+	if err != nil {
+		return nil, err
+	}
+	all := []Property{}
+	for _, path := range paths {
+		properties, err := loader.Properties(path)
+		if err != nil {
+			return nil, err
+		}
+		for _, property := range properties {
+			if !slices.ContainsFunc(all, func(held Property) bool { return held.Name == property.Name }) {
+				all = append(all, property)
+			}
+		}
+	}
+	slices.SortStableFunc(all, func(a, b Property) int { return strings.Compare(a.Name, b.Name) })
+	return all, nil
+}
+
+// notReplayable is the error where a Treefile of the intent cannot be
+// evaluated again, or nil.
+func notReplayable(intent *Intent) error {
+	for _, layer := range intent.Layers {
+		if !layer.Replayable {
+			return errorf(orbital.CodeNotReplayable,
+				"the intent cannot be evaluated again: the tree does not have all of the Treefile %s, which imports other files", layer.Origin)
+		}
+	}
+	return nil
+}
+
 // replayable reports whether the Treefile whose text is source says, alone
-// and with the values it was evaluated with, what evaluated says: one that
-// imports files beside it does not, and cannot be evaluated again from its
-// text.
+// with the files it named and with the values it was evaluated with, what
+// evaluated says: one that imports files beside it does not, and cannot be
+// evaluated again from what a tree keeps of it.
 func replayable(loader TreefileLoader, source string, evaluated *Evaluated) bool {
 	dir, err := os.MkdirTemp("", "orbital-intent-*")
 	if err != nil {
 		return false
 	}
 	defer os.RemoveAll(dir)
-	path := filepath.Join(dir, TreefileName)
-	if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+	path, err := writtenAsKept(dir, source, evaluated.Files)
+	if err != nil {
 		return false
 	}
 	again, err := ResolveTreefile(loader, path, nil, evaluated.Values)
@@ -357,28 +480,17 @@ func WorkOut(loader TreefileLoader, recorded *Intent, kept []tree.Setting, asked
 		if loader == nil {
 			return nil, noLoader()
 		}
-		for _, layer := range recorded.Layers {
-			if !layer.Replayable {
-				return nil, errorf(orbital.CodeNotReplayable,
-					"the intent cannot be evaluated again: the tree does not have all of the Treefile %s, which imports other files", layer.Origin)
-			}
+		if err := notReplayable(recorded); err != nil {
+			return nil, err
 		}
 		dir, err := os.MkdirTemp("", "orbital-intent-*")
 		if err != nil {
 			return nil, ioAt(os.TempDir(), err)
 		}
 		defer os.RemoveAll(dir)
-		var paths []string
-		for index, layer := range recorded.Layers {
-			at := filepath.Join(dir, strconv.Itoa(index))
-			if err := os.Mkdir(at, 0o700); err != nil {
-				return nil, ioAt(at, err)
-			}
-			path := filepath.Join(at, TreefileName)
-			if err := os.WriteFile(path, []byte(layer.Source), 0o600); err != nil {
-				return nil, ioAt(path, err)
-			}
-			paths = append(paths, path)
+		paths, err := keptIn(dir, recorded)
+		if err != nil {
+			return nil, err
 		}
 		evaluated, err := evaluateAll(loader, paths, keptUsed, asked.Given)
 		if err != nil {
@@ -423,6 +535,7 @@ func WorkOut(loader TreefileLoader, recorded *Intent, kept []tree.Setting, asked
 		layers = append(layers, tree.IntentLayer{
 			Mode: mode, Origin: file.Origin, Applied: now,
 			Source: string(source), Replayable: replayable(loader, string(source), evaluated[index]),
+			Files: evaluated[index].Files,
 		})
 	}
 	if !asked.Layer {

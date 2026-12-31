@@ -146,6 +146,14 @@ package. `engine.CompileTemplate` makes a template a Pkl module and `engine.Temp
 what it reads, with no Pkl; an `engine.TemplateRenderer` evaluates the module, and
 `template.Renderer(ctx)` is the one that does it with Pkl.
 
+**A tree has templates of its own**, which its Treefile says in `templates`: each for a package,
+by a name. One of a name the package has a template of is in that one's place, and one of
+another name is written where it says, with the package's. Its text is said, or is in a file
+beside the Treefile, which is kept with the Treefile in the tree's intent. **A property that a
+Treefile marks `@Runtime` may be given when the tree is configured**, with
+`Orbital.ConfigureGiven(loader, given)`: the tree's Treefiles are evaluated again, and only
+what the tree is told and its templates are taken of what they then say.
+
 ## Use
 
 ```

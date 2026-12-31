@@ -5,10 +5,8 @@ package engine
 import (
 	"context"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
@@ -57,31 +55,11 @@ func RecordedProperties(loader TreefileLoader, root string) []Property {
 	if err != nil || intent == nil {
 		return all
 	}
-	dir, err := os.MkdirTemp("", "orbital-intent-*")
+	found, err := IntentProperties(loader, intent)
 	if err != nil {
 		return all
 	}
-	defer os.RemoveAll(dir)
-	path := filepath.Join(dir, TreefileName)
-	for _, layer := range intent.Layers {
-		if !layer.Replayable {
-			continue
-		}
-		if err := os.WriteFile(path, []byte(layer.Source), 0o600); err != nil {
-			return []Property{}
-		}
-		properties, err := loader.Properties(path)
-		if err != nil {
-			return []Property{}
-		}
-		for _, property := range properties {
-			if !slices.ContainsFunc(all, func(held Property) bool { return held.Name == property.Name }) {
-				all = append(all, property)
-			}
-		}
-	}
-	slices.SortStableFunc(all, func(a, b Property) int { return strings.Compare(a.Name, b.Name) })
-	return all
+	return found
 }
 
 // saidTime returns a time as it is recorded: as RFC 3339 says it, to the

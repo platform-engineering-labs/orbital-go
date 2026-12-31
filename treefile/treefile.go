@@ -29,6 +29,7 @@ import (
 
 	"github.com/platform-engineering-labs/orbital-go/engine"
 	"github.com/platform-engineering-labs/orbital-go/schema"
+	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
 // Load evaluates the Treefile at path.
@@ -44,7 +45,8 @@ func Load(ctx context.Context, path string) (*engine.Treefile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return engine.TreefileOf(evaluated)
+	file, _, _, err := engine.TreefileBeside(evaluated, filepath.Dir(path))
+	return file, err
 }
 
 // evaluateBeside evaluates a module that is written here, and reads the
@@ -87,7 +89,7 @@ func Properties(ctx context.Context, path string) ([]engine.Property, error) {
 	if err != nil {
 		return nil, err
 	}
-	return engine.PropertiesOf(evaluated), nil
+	return engine.PropertiesOf(evaluated)
 }
 
 // LoadWith evaluates the Treefile at path with values for its properties,
@@ -101,38 +103,40 @@ func Properties(ctx context.Context, path string) ([]engine.Property, error) {
 // that is no property of the Treefile and for a value that is not what its
 // property is.
 func LoadWith(ctx context.Context, path string, values map[string]string) (*engine.Treefile, error) {
-	file, _, err := EvaluateWith(ctx, path, values)
+	file, _, _, err := EvaluateWith(ctx, path, values)
 	return file, err
 }
 
 // EvaluateWith is [LoadWith], and returns too what the properties of the
 // Treefile came to, each by the name of its member: its default, for one
-// that was given nothing.
-func EvaluateWith(ctx context.Context, path string, values map[string]string) (*engine.Treefile, map[string]any, error) {
+// that was given nothing. And the files the Treefile named and did not
+// import, each where it was beside it and its text: the templates it gives
+// by where their files are, which are read from beside it and not by Pkl.
+func EvaluateWith(ctx context.Context, path string, values map[string]string) (*engine.Treefile, map[string]any, []tree.IntentFile, error) {
 	if len(values) == 0 {
 		evaluated, err := schema.Evaluate(ctx, path, schema.Options{What: "the Treefile"})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
-		return engine.TreefileWhole(evaluated)
+		return engine.TreefileBeside(evaluated, filepath.Dir(path))
 	}
 	properties, err := Properties(ctx, path)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	uri, err := uriOf(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	amending, err := engine.AmendingModule(uri, properties, values)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	evaluated, err := evaluateBeside(ctx, amending)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return engine.TreefileWhole(evaluated)
+	return engine.TreefileBeside(evaluated, filepath.Dir(path))
 }
 
 type loader struct{ ctx context.Context }
@@ -145,7 +149,7 @@ func (l loader) LoadWith(path string, values map[string]string) (*engine.Treefil
 	return LoadWith(l.ctx, path, values)
 }
 
-func (l loader) EvaluateWith(path string, values map[string]string) (*engine.Treefile, map[string]any, error) {
+func (l loader) EvaluateWith(path string, values map[string]string) (*engine.Treefile, map[string]any, []tree.IntentFile, error) {
 	return EvaluateWith(l.ctx, path, values)
 }
 

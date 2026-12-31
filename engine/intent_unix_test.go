@@ -29,6 +29,9 @@ import (
 //   - imports, the name of a file beside it whose packages are its own, as
 //     a Treefile that imports is.
 //
+// A template it gives by where its file is is read from beside it, as one
+// is for any loader.
+//
 // That a Treefile is evaluated with Pkl is tested in the package treefile.
 type bySaid struct{}
 
@@ -36,6 +39,13 @@ type takenBySaid struct {
 	Kind      string  `json:"kind"`
 	Default   *string `json:"default"`
 	Sensitive bool    `json:"sensitive"`
+	// Runtime is whether it may be given when a tree is configured.
+	Runtime bool `json:"runtime"`
+	// Tells is the setting the tree is told what it came to as, as
+	// namespace.name, for one that is an integer.
+	Tells string `json:"tells"`
+	// Most is the most an integer may be, where its type says.
+	Most *int64 `json:"most"`
 }
 
 func (bySaid) read(path string) (map[string]any, map[string]takenBySaid, map[string]string, error) {
@@ -82,7 +92,7 @@ func (l bySaid) Properties(path string) ([]engine.Property, error) {
 	}
 	properties := []engine.Property{}
 	for name, one := range takes {
-		property := engine.Property{Name: name, Member: name, Kind: engine.PropertyKind(one.Kind), Sensitive: one.Sensitive}
+		property := engine.Property{Name: name, Member: name, Kind: engine.PropertyKind(one.Kind), Sensitive: one.Sensitive, Runtime: one.Runtime}
 		if one.Default != nil {
 			property.Default, property.HasDefault = *one.Default, true
 		}
@@ -93,19 +103,22 @@ func (l bySaid) Properties(path string) ([]engine.Property, error) {
 }
 
 func (l bySaid) LoadWith(path string, values map[string]string) (*engine.Treefile, error) {
-	file, _, err := l.EvaluateWith(path, values)
+	file, _, _, err := l.EvaluateWith(path, values)
 	return file, err
 }
 
-func (l bySaid) EvaluateWith(path string, values map[string]string) (*engine.Treefile, map[string]any, error) {
+func (l bySaid) EvaluateWith(path string, values map[string]string) (*engine.Treefile, map[string]any, []tree.IntentFile, error) {
 	said, takes, adds, err := l.read(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	properties, _ := l.Properties(path)
+	properties, err := l.Properties(path)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	for name := range values {
 		if _, has := takes[name]; !has {
-			return nil, nil, engine.UnknownProperty(name, properties)
+			return nil, nil, nil, engine.UnknownProperty(name, properties)
 		}
 	}
 	cameTo := map[string]any{}
@@ -118,7 +131,26 @@ func (l bySaid) EvaluateWith(path string, values map[string]string) (*engine.Tre
 			continue
 		}
 		if _, err := property.Literal(value); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
+		}
+		// a value its type does not take is what Pkl would refuse
+		if most := takes[property.Name].Most; most != nil {
+			if number, err := strconv.ParseInt(value, 10, 64); err != nil || number > *most {
+				return nil, nil, nil, &orbital.Error{Code: orbital.CodePkl, Message: "the Treefile cannot be evaluated: " + property.Name + " is " + value}
+			}
+		}
+		if tells := takes[property.Name].Tells; tells != "" {
+			namespace, name, _ := strings.Cut(tells, ".")
+			config, _ := said["config"].(map[string]any)
+			if config == nil {
+				config = map[string]any{}
+			}
+			within, _ := config[namespace].(map[string]any)
+			if within == nil {
+				within = map[string]any{}
+			}
+			within[name] = json.Number(value)
+			config[namespace], said["config"] = within, config
 		}
 		switch property.Kind {
 		case engine.PropertyBoolean:
@@ -139,7 +171,7 @@ func (l bySaid) EvaluateWith(path string, values map[string]string) (*engine.Tre
 	if len(takes) > 0 {
 		said["properties"] = cameTo
 	}
-	return engine.TreefileWhole(said)
+	return engine.TreefileBeside(said, filepath.Dir(path))
 }
 
 // saidIn writes a Treefile for [bySaid] at name in dir, and returns where it
@@ -279,7 +311,7 @@ func TestATreeRecordsItsIntentAndAppliesItAgain(t *testing.T) {
 		t.Errorf("%+v", outcome)
 	}
 	expect(t, "packages", packagesOf(outcome.Intent.Said), "a.example/app", "a.example/tool")
-	if layers := outcome.Intent.Layers; len(layers) != 1 || layers[0] != (tree.IntentLayer{
+	if layers := outcome.Intent.Layers; len(layers) != 1 || !layers[0].Equal(tree.IntentLayer{
 		Mode: "exact", Origin: path, Applied: "2026-12-22T00:00:00Z", Source: text, Replayable: true,
 	}) {
 		t.Errorf("%+v", layers)

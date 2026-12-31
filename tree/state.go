@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	opki "github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
@@ -110,8 +111,27 @@ type IntentLayer struct {
 	Applied string
 	// Source is the Treefile as it was written.
 	Source string
-	// Replayable is whether it can be evaluated again from Source alone.
+	// Replayable is whether it can be evaluated again from Source and Files
+	// alone.
 	Replayable bool
+	// Files is the files it named and did not import, each where it was
+	// beside the Treefile and its text, in the order of where they were.
+	Files []IntentFile
+}
+
+// IntentFile is a file a Treefile of a tree's intent named and did not
+// import, as its intent_layer_file table has it: the text of a template it
+// gave by where its file is.
+type IntentFile struct {
+	// Path is where it was, beside the Treefile.
+	Path string
+	Text string
+}
+
+// Equal reports whether this is the Treefile other is, with the same files.
+func (l IntentLayer) Equal(other IntentLayer) bool {
+	return l.Mode == other.Mode && l.Origin == other.Origin && l.Applied == other.Applied &&
+		l.Source == other.Source && l.Replayable == other.Replayable && slices.Equal(l.Files, other.Files)
 }
 
 // RecordedIntent is a tree's intent as its database has it: what is said,
@@ -541,6 +561,26 @@ func (s *State) Intent() (*RecordedIntent, error) {
 	if len(intent.Layers) == 0 {
 		return nil, nil
 	}
+	if s.version >= StateVersion {
+		files, err := s.db.Query("SELECT layer, path, text FROM intent_layer_file ORDER BY layer, path")
+		if err != nil {
+			return nil, stateError(err)
+		}
+		defer files.Close()
+		for files.Next() {
+			var layer int64
+			var one IntentFile
+			if err := files.Scan(&layer, &one.Path, &one.Text); err != nil {
+				return nil, stateError(err)
+			}
+			if layer >= 1 && layer <= int64(len(intent.Layers)) {
+				intent.Layers[layer-1].Files = append(intent.Layers[layer-1].Files, one)
+			}
+		}
+		if err := files.Err(); err != nil {
+			return nil, stateError(err)
+		}
+	}
 	rows, err := s.db.Query("SELECT kind, name, type, value FROM intent ORDER BY kind, seq")
 	if err != nil {
 		return nil, stateError(err)
@@ -593,6 +633,13 @@ func (s *State) SetIntent(intent *RecordedIntent) error {
 				seq+1, layer.Mode, layer.Origin, layer.Applied, layer.Source, replayable)
 			if err != nil {
 				return stateError(err)
+			}
+			for _, file := range layer.Files {
+				_, err := tx.Exec("INSERT INTO intent_layer_file (layer, path, text) VALUES (?1, ?2, ?3)",
+					seq+1, file.Path, file.Text)
+				if err != nil {
+					return stateError(err)
+				}
 			}
 		}
 	}
@@ -753,7 +800,9 @@ func checkState(db *sql.DB) (int64, error) {
 			"SELECT seq, mode, origin, applied, source, replayable FROM intent_layer LIMIT 0")
 	}
 	if version >= StateVersion {
-		probes = append(probes, "SELECT path, package, name, digest FROM rendered LIMIT 0")
+		probes = append(probes,
+			"SELECT path, package, name, digest FROM rendered LIMIT 0",
+			"SELECT layer, path, text FROM intent_layer_file LIMIT 0")
 	}
 	for _, probe := range probes {
 		rows, err := db.Query(probe)
@@ -1154,6 +1203,30 @@ func (s *State) Clashes(incoming []*orbital.Manifest, leaving []orbital.PackageN
 			for _, other := range beneath {
 				if !gone[other] {
 					clash(path, Owner{one.name, kind}, Owner{Package: other})
+				}
+			}
+		}
+	}
+	// And with what the templates of what is installed wrote. Most of it is
+	// at a path its package has, which was looked at: but a tree has
+	// templates of its own, and where one of those wrote is in no package.
+	// What was written is a file, so nothing is with it at its path, above
+	// it or beneath it.
+	rendered, err := s.Rendered()
+	if err != nil {
+		return nil, err
+	}
+	for _, was := range rendered {
+		if gone[was.Package] {
+			continue
+		}
+		written := was.Path.String()
+		for _, one := range all {
+			for path, kind := range one.paths {
+				beneath := strings.HasPrefix(path, written+"/")
+				above := strings.HasPrefix(written, path+"/") && (kind == KindFile || kind == KindSymLink || kind == KindTemplate)
+				if path == written || beneath || above {
+					clash(path, Owner{one.name, kind}, Owner{was.Package, KindTemplate})
 				}
 			}
 		}

@@ -74,9 +74,16 @@ func sameAt(place string, text []byte) bool {
 // tree was opened to read; with [orbital.CodeNotInstalled] if the package is
 // not installed; and with [orbital.CodeInvalidTree] where a path is one
 // another package has, or another package's template wrote, or is inside the
-// tree's own directory.
+// tree's own directory, and as [Tree.CheckRendered] does besides.
 func (t *Tree) WriteRendered(name orbital.PackageName, written []Rendering) ([]bool, error) {
 	if err := t.writable(); err != nil {
+		return nil, err
+	}
+	templates := make([]*orbital.Template, 0, len(written))
+	for _, one := range written {
+		templates = append(templates, one.Template)
+	}
+	if err := t.CheckRendered(name, templates); err != nil {
 		return nil, err
 	}
 	state, err := t.State()
@@ -84,49 +91,9 @@ func (t *Tree) WriteRendered(name orbital.PackageName, written []Rendering) ([]b
 		return nil, err
 	}
 	defer state.Close()
-	record, err := state.Get(name)
-	if err != nil {
-		return nil, err
-	}
-	if record == nil {
-		return nil, notInstalled(name)
-	}
-	apart := []orbital.PackageName{name}
 	before, err := state.Rendered()
 	if err != nil {
 		return nil, err
-	}
-	for _, one := range written {
-		path := one.Template.Path.String()
-		refused := func(why string) error {
-			return errorf(orbital.CodeInvalidTree, "invalid tree: %s cannot be written: %s", path, why)
-		}
-		if path == DataDir || strings.HasPrefix(path, DataDir+"/") {
-			return nil, refused("it is in the tree's own directory")
-		}
-		needed, err := state.Needs(path, apart)
-		if err != nil {
-			return nil, err
-		}
-		if needed {
-			return nil, refused("another package has it")
-		}
-		if slices.ContainsFunc(before, func(was Rendered) bool { return was.Path == one.Template.Path && was.Package != name }) {
-			return nil, refused("another package's template wrote it")
-		}
-		// What would stop it being written is looked for before any is
-		// written: a directory where it is to be, and something that is no
-		// directory above it.
-		place := filepath.Join(t.root, path)
-		if found, err := os.Lstat(place); err == nil && found.IsDir() {
-			return nil, refused("a directory is there")
-		}
-		for above := filepath.Dir(path); above != "." && above != "/"; above = filepath.Dir(above) {
-			at := filepath.Join(t.root, above)
-			if found, err := os.Stat(at); err == nil && !found.IsDir() {
-				return nil, refused(at + " is above it, and is not a directory")
-			}
-		}
 	}
 	owners, err := t.owners()
 	if err != nil {
@@ -191,6 +158,102 @@ func (t *Tree) WriteRendered(name orbital.PackageName, written []Rendering) ([]b
 		return nil, err
 	}
 	return changed, nil
+}
+
+// CheckRendered looks for what would stop the templates of an installed
+// package writing where they say, with nothing written: what
+// [Tree.WriteRendered] looks for before it writes anything. It is here to
+// be asked of every package before any is written.
+//
+// It fails with [orbital.CodeNotInstalled] if the package is not installed,
+// and with [orbital.CodeInvalidTree] where a path:
+//
+//   - is inside the tree's own directory;
+//   - is one two of the templates write;
+//   - is one the package itself has a directory, a file or a symlink at, or
+//     is beneath a file or a symlink of it, or has something of it beneath;
+//   - is one another package has, or another package's template wrote;
+//   - has a directory at it, or something above it that is no directory, a
+//     symbolic link to one among them.
+func (t *Tree) CheckRendered(name orbital.PackageName, written []*orbital.Template) error {
+	state, err := t.State()
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+	record, err := state.Get(name)
+	if err != nil {
+		return err
+	}
+	if record == nil {
+		return notInstalled(name)
+	}
+	apart := []orbital.PackageName{name}
+	before, err := state.Rendered()
+	if err != nil {
+		return err
+	}
+	for at, template := range written {
+		path := template.Path.String()
+		refused := func(why string) error {
+			return errorf(orbital.CodeInvalidTree, "invalid tree: %s cannot be written: %s", path, why)
+		}
+		if path == DataDir || strings.HasPrefix(path, DataDir+"/") {
+			return refused("it is in the tree's own directory")
+		}
+		if slices.ContainsFunc(written[:at], func(other *orbital.Template) bool { return other.Path == template.Path }) {
+			return refused("two templates of its package write it")
+		}
+		// What the package itself has is not written over: a template of
+		// the tree's own may say any path, its package's files among them.
+		for _, action := range placed(record.Manifest) {
+			placedAt, _ := orbital.PathOf(action)
+			has := placedAt.String()
+			_, isDir := action.(*orbital.Dir)
+			beneath := strings.HasPrefix(path, has+"/") && !isDir
+			if has == path || strings.HasPrefix(has, path+"/") || beneath {
+				return refused("its package has a " + action.Type() + " at " + has)
+			}
+		}
+		needed, err := state.Needs(path, apart)
+		if err != nil {
+			return err
+		}
+		if needed {
+			return refused("another package has it")
+		}
+		if slices.ContainsFunc(before, func(was Rendered) bool { return was.Path == template.Path && was.Package != name }) {
+			return refused("another package's template wrote it")
+		}
+		// What would stop it being written is looked for before any is
+		// written: a directory where it is to be, and something that is no
+		// directory above it.
+		place := filepath.Join(t.root, path)
+		if found, err := os.Lstat(place); err == nil && found.IsDir() {
+			return refused("a directory is there")
+		}
+		for index := range len(path) {
+			if path[index] != '/' {
+				continue
+			}
+			// outermost first, and only what is inside the tree
+			at := filepath.Join(t.root, path[:index])
+			// A symbolic link above it is not followed: where it leads may
+			// be outside the tree, and what says the path may be a
+			// Treefile, which is not signed.
+			found, err := os.Lstat(at)
+			if err != nil {
+				continue
+			}
+			if found.Mode()&fs.ModeSymlink != 0 {
+				return refused(at + " is above it, and is a symbolic link")
+			}
+			if !found.IsDir() {
+				return refused(at + " is above it, and is not a directory")
+			}
+		}
+	}
+	return nil
 }
 
 // RenderedFaults returns what is wrong with what was written when the tree

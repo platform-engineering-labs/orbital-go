@@ -55,6 +55,9 @@ type Property struct {
 	// Sensitive is whether its value is not to be shown, and is not kept by
 	// a tree.
 	Sensitive bool
+	// Runtime is whether it may be given when a tree is configured, and not
+	// only when a Treefile is applied.
+	Runtime bool
 	// About is what the Treefile says of it: the member's doc comment.
 	About string
 }
@@ -225,7 +228,13 @@ func AmendingModule(uri string, properties []Property, values map[string]string)
 
 // PropertiesOf returns the properties that the evaluated [AskingModule] of a
 // Treefile says it takes, in the order of their names.
-func PropertiesOf(evaluated any) []Property {
+//
+// It fails with [orbital.CodeInvalidTreefile] for a property that is marked
+// both @Runtime and @Sensitive. A value that is given when a tree is
+// configured is an option of a command that is run where the tree is, and
+// is seen by whoever lists what runs there: so one that is not to be shown
+// is not given so.
+func PropertiesOf(evaluated any) ([]Property, error) {
 	top, _ := evaluated.(map[string]any)
 	described, _ := top["properties"].(map[string]any)
 	properties := []Property{}
@@ -240,6 +249,7 @@ func PropertiesOf(evaluated any) []Property {
 			one.Member = name
 		}
 		one.Sensitive, _ = about["sensitive"].(bool)
+		one.Runtime, _ = about["runtime"].(bool)
 		switch fallback := about["fallback"].(type) {
 		case nil:
 		case string:
@@ -256,7 +266,12 @@ func PropertiesOf(evaluated any) []Property {
 		}
 		properties = append(properties, one)
 	}
-	return properties
+	for _, both := range properties {
+		if both.Runtime && both.Sensitive {
+			return nil, invalidTreefile("the property %s is marked both @Runtime and @Sensitive: one that is sensitive is not given when a tree is configured", both.Name)
+		}
+	}
+	return properties, nil
 }
 
 // Said returns what an evaluated value of this property is said as: a string
@@ -319,9 +334,10 @@ type TreefileLoader interface {
 	// properties, each by the name it is given by.
 	LoadWith(path string, values map[string]string) (*Treefile, error)
 	// EvaluateWith is LoadWith, and returns too what the properties of the
-	// Treefile came to, each by the name of its member, as [TreefileWhole]
-	// gives them.
-	EvaluateWith(path string, values map[string]string) (*Treefile, map[string]any, error)
+	// Treefile came to, each by the name of its member, and the files the
+	// Treefile named and did not import, as [TreefileBeside] gives them for
+	// the directory the Treefile is in.
+	EvaluateWith(path string, values map[string]string) (*Treefile, map[string]any, []tree.IntentFile, error)
 }
 
 // Evaluated is a Treefile as it was evaluated for a tree: see
@@ -344,6 +360,10 @@ type Evaluated struct {
 	// given nothing: each is its default, whatever it was the last time,
 	// since a sensitive value is not kept.
 	NotGiven []string
+	// Files is the files it named and did not import, each where it was
+	// beside the Treefile and its text: the templates it gave by where
+	// their files are.
+	Files []tree.IntentFile
 }
 
 // ResolveTreefile evaluates the Treefile at path for a tree that kept kept
@@ -378,11 +398,11 @@ func ResolveTreefile(loader TreefileLoader, path string, kept []tree.Setting, gi
 			one.NotGiven = append(one.NotGiven, property.Name)
 		}
 	}
-	file, cameTo, err := loader.EvaluateWith(path, one.Values)
+	file, cameTo, files, err := loader.EvaluateWith(path, one.Values)
 	if err != nil {
 		return nil, err
 	}
-	one.File = file
+	one.File, one.Files = file, files
 	for _, property := range properties {
 		if property.Sensitive {
 			continue

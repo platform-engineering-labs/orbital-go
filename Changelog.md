@@ -63,6 +63,10 @@ Added:
     `version` is the release without when it was built; the tree, as `tree`; and the
     machine, as `sys`. It reads nothing else: not the environment, no file, and no module
     but Pkl's own. So configuring needs no network.
+  - **What would stop a file being written is looked for in every package before anything
+    is written or recorded**: `tree.Tree.CheckRendered`, which `Tree.WriteRendered` asks
+    first and `Orbital.Configure` asks of every package. So where one cannot be written,
+    the tree is as it was, and what was given with `ConfigureGiven` is not kept.
   - **Every template is evaluated before anything is written**, and one that cannot be says
     which template of which package it is, and its line: `pkl`, or `invalid-template` for a
     tag that is not closed, which is new, `orbital.CodeInvalidTemplate`.
@@ -91,7 +95,62 @@ Added:
   - In `tree`: `Tree.WriteRendered`, which takes a `tree.Rendering` for each file,
     `Tree.RenderedFaults` and `tree.RenderedFault`, `tree.Rendered`, `State.Rendered` and
     `State.SetRendered`, and `Issue.Compare`.
-- **A tree's database is version 4**, with the table `rendered`: `tree.StateVersion` is 4,
+- **A tree has templates of its own**, which its Treefile says in `templates`: each for a
+  package, with its publisher, by a name. `engine.Treefile.Templates` is them, each an
+  `engine.TreeTemplate`, in the order of the packages and then of the names.
+  - **One of a name the package has a template of is in that one's place**: its text is the
+    tree's, and where it is written, its mode and its owner are the package's but for what
+    the tree says. **One of another name is the tree's alone**, and says where it is
+    written: its mode is `0644` and its owner `root` where it does not say, and one that
+    does not say where is `invalid-treefile` when the tree is configured.
+  - **Its text is `text`, or is in the file at `source`**, one of the two: a file beside the
+    Treefile or beneath where it is, with no `..` and not from the root. It is read by what
+    reads the Treefile and not by Pkl, `engine.TreefileBeside`, and is kept with the
+    Treefile in the tree's intent, `tree.IntentLayer.Files`, each a `tree.IntentFile`: so
+    the Treefile is evaluated again from what the tree has, with the file gone.
+  - **Laid over the intent**, one is added, or is in the place of the one of the same
+    package and name, whole. `Treefile.Merge`, `Value`, `Pkl`, `Equal` and `Validate` take
+    them with the rest, and a tree's intent records each in a row of the kind `template`.
+  - **`Orbital.Configure` writes them with their package's**, in the order of where they
+    are written. One for a package that is not installed is passed over, and that is
+    logged.
+  - **Where one of the tree's alone wrote is in no package**, so a package that would have
+    anything there, above it or beneath it, is `clash` with the package the template is of:
+    `State.Clashes` looks at what was written. Until it is first written the path is
+    nobody's, and a package that takes it before then is found when the tree is configured.
+  - **It does not write over what its package has**, nor where another template of the
+    package writes: a path the package has a directory, a file or a symlink at, one
+    beneath a file or a symlink of it, and one with something of it beneath, are
+    `invalid-tree` when the tree is configured, and so is a path two templates write.
+  - **A symbolic link above where a template writes is not followed**: where it leads may
+    be outside the tree, so that is `invalid-tree`. And **templates of two packages do not
+    write one path**: that is found of every package together, before any is written.
+  - **It does not set the set-user-id, set-group-id or sticky bits**: its `mode` is no more
+    than `0o777`, which the schema holds it to and `Treefile.Validate` too, and one in the
+    place of a package's that says no mode has the package's without those bits. They are
+    a package's to say, which is signed, and a Treefile is not.
+  - **A file that is recorded of a Treefile is held to where it may be** when the Treefile
+    is evaluated again: one that is not beside the Treefile is `invalid-tree`, and nothing
+    is written for it. A tree's database is not taken at its word for where to write.
+- **A property may be given when a tree is configured**, where its Treefile marks it
+  `@Runtime`: `engine.Property.Runtime` says so. One that is marked `@Sensitive` too is
+  `invalid-treefile` when the properties are read.
+  - **`Orbital.ConfigureGiven`** and **`Orbital.PlanConfigureGiven`** take the values, each
+    by the name it is given by, and what evaluates a Treefile. The Treefiles the tree's
+    intent is from are evaluated again with them, and only what the tree is told and its
+    templates are taken of what they then say: where the platform, the tree's own settings,
+    the repositories or the packages would differ, that is `invalid-treefile`, which says
+    which, and nothing is done.
+  - A property that is not marked is `invalid-treefile`, and so is a name that is none.
+    With no intent it is `no-intent`, and where a Treefile of the intent cannot be evaluated
+    again, `not-replayable`.
+  - What was given is kept as what a property is given when a Treefile is applied is, and
+    the tree is configured again with it where none is given. To plan records nothing.
+  - `engine.IntentProperties` is the properties of the Treefiles an intent is from, each
+    once, and `engine.RecordedProperties` is that for a tree: it has none where a Treefile
+    of the intent cannot be evaluated again, where before it had those of the rest.
+- **A tree's database is version 4**, with the tables `rendered` and `intent_layer_file`:
+  `tree.StateVersion` is 4,
   and `tree.StateUpgrade3` makes one of version 3 one of version 4. One of an earlier
   version is read as it is and made version 4 when it is first opened to be changed: an
   older version of this module does not open it after that.
@@ -110,6 +169,13 @@ Changed:
 - **`tree.Tree.Verify` gives its issues in the order of their packages, then their paths**,
   then what the package has there: a directory a package has something in and does not list
   was before the rest of its package's, and is now where its path puts it.
+- **What evaluates a Treefile gives the files it named too.**
+  `engine.TreefileLoader.EvaluateWith` and `treefile.EvaluateWith` return them after what
+  the properties came to, and `engine.Evaluated.Files` has them: a loader of a program's
+  own is changed to match. `engine.PropertiesOf` returns an error too, for a property that
+  is marked both `@Runtime` and `@Sensitive`.
+- `tree.IntentLayer` has `Files`, and is no longer compared with `==`: `IntentLayer.Equal`
+  compares two.
 - `schema.Options` has `Lines` and `Alone`, for a file that was written from another and
   may import nothing of the machine's.
 

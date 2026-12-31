@@ -750,6 +750,313 @@
     }
   },
   {
+    "name": "the-templates-of-a-tree",
+    "said": [
+      {
+        "templates": [
+          {
+            "group": "www",
+            "mode": 416,
+            "name": "site",
+            "owner": "www",
+            "package": "b.example/web",
+            "path": "etc/site",
+            "text": "one\n"
+          },
+          {
+            "name": "server.conf",
+            "package": "a.example/app",
+            "text": "listen <%= cfg.app.port %>;\n"
+          }
+        ]
+      },
+      {
+        "templates": [
+          {
+            "name": "site",
+            "package": "b.example/web",
+            "text": "a \"new\" one"
+          },
+          {
+            "name": "limits",
+            "package": "a.example/app",
+            "path": "etc/app/limits",
+            "text": ""
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "packages": [],
+        "repositories": [],
+        "templates": [
+          {
+            "name": "limits",
+            "package": "a.example/app",
+            "path": "etc/app/limits",
+            "text": ""
+          },
+          {
+            "name": "server.conf",
+            "package": "a.example/app",
+            "text": "listen <%= cfg.app.port %>;\n"
+          },
+          {
+            "name": "site",
+            "package": "b.example/web",
+            "text": "a \"new\" one"
+          }
+        ]
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {}\n\npackages {}\n\ntemplates {\n  new {\n    package = \"a.example/app\"\n    name = \"limits\"\n    path = \"etc/app/limits\"\n    text = \"\"\n  }\n  new {\n    package = \"a.example/app\"\n    name = \"server.conf\"\n    text = \"listen <%= cfg.app.port %>;\\n\"\n  }\n  new {\n    package = \"b.example/web\"\n    name = \"site\"\n    text = \"a \\\"new\\\" one\"\n  }\n}\n",
+      "rows": [
+        [
+          "template",
+          "a.example/app:limits",
+          "",
+          "{\"path\":\"etc/app/limits\",\"text\":\"\"}"
+        ],
+        [
+          "template",
+          "a.example/app:server.conf",
+          "",
+          "{\"text\":\"listen <%= cfg.app.port %>;\\n\"}"
+        ],
+        [
+          "template",
+          "b.example/web:site",
+          "",
+          "{\"text\":\"a \\\"new\\\" one\"}"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-template-of-a-tree-says-all-it-has",
+    "said": [
+      {
+        "templates": [
+          {
+            "group": "daemon",
+            "mode": 384,
+            "name": "x",
+            "owner": "app",
+            "package": "a.example/app",
+            "path": "etc/x",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "packages": [],
+        "repositories": [],
+        "templates": [
+          {
+            "group": "daemon",
+            "mode": 384,
+            "name": "x",
+            "owner": "app",
+            "package": "a.example/app",
+            "path": "etc/x",
+            "text": "t"
+          }
+        ]
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {}\n\npackages {}\n\ntemplates {\n  new {\n    package = \"a.example/app\"\n    name = \"x\"\n    path = \"etc/x\"\n    mode = 0o600\n    owner = \"app\"\n    group = \"daemon\"\n    text = \"t\"\n  }\n}\n",
+      "rows": [
+        [
+          "template",
+          "a.example/app:x",
+          "",
+          "{\"group\":\"daemon\",\"mode\":384,\"owner\":\"app\",\"path\":\"etc/x\",\"text\":\"t\"}"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-template-with-neither-its-text-nor-its-file",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "x",
+            "package": "a.example/app"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-with-both-its-text-and-its-file",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "x",
+            "package": "a.example/app",
+            "source": "x.otpl",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-by-a-file-with-nowhere-to-read-it",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "x",
+            "package": "a.example/app",
+            "source": "x.otpl"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-by-a-file-that-is-not-beside",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "x",
+            "package": "a.example/app",
+            "source": "../x.otpl"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-of-a-package-without-its-publisher",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "x",
+            "package": "app",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-with-a-name-that-is-none",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "a name",
+            "package": "a.example/app",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-said-twice",
+    "said": [
+      {
+        "templates": [
+          {
+            "name": "x",
+            "package": "a.example/app",
+            "text": "t"
+          },
+          {
+            "name": "x",
+            "package": "a.example/app",
+            "text": "u"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-with-a-mode-that-is-none",
+    "said": [
+      {
+        "templates": [
+          {
+            "mode": 4096,
+            "name": "x",
+            "package": "a.example/app",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-that-would-set-more-than-its-permissions",
+    "said": [
+      {
+        "templates": [
+          {
+            "mode": 512,
+            "name": "x",
+            "package": "a.example/app",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-template-with-something-more",
+    "said": [
+      {
+        "templates": [
+          {
+            "more": 1,
+            "name": "x",
+            "package": "a.example/app",
+            "text": "t"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
     "name": "the-namespace-of-the-tree-is-not-said",
     "said": [
       {

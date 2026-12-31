@@ -143,3 +143,14 @@ CREATE TABLE rendered (
   name TEXT NOT NULL,
   digest TEXT NOT NULL
 ) STRICT, WITHOUT ROWID;
+
+-- The files a Treefile of the intent named and did not import: the text of a
+-- template it gave by where its file is. They are kept with the Treefile,
+-- each by where it was beside it, so that the Treefile is evaluated again
+-- with nothing but the tree at hand.
+CREATE TABLE intent_layer_file (
+  layer INTEGER NOT NULL REFERENCES intent_layer (seq) ON DELETE CASCADE,
+  path TEXT NOT NULL,
+  text TEXT NOT NULL,
+  PRIMARY KEY (layer, path)
+) STRICT, WITHOUT ROWID;

@@ -420,6 +420,28 @@ func TestATreeIsConfiguredWithWhatItsTemplatesEvaluateTo(t *testing.T) {
 	if _, err := opened.PlanConfigure(); codeOf(err) != "pkl" {
 		t.Errorf("planning: %v", err)
 	}
+	// What would stop a file being written is found before any is written:
+	// so the tree is as it was, and what is recorded of it is what is there.
+	if err := opened.Set("app", tree.Setting{Name: "hostnames", Kind: "other", Value: "[]"}); err != nil {
+		t.Fatal(err)
+	}
+	rowsBefore, machineBefore := recorded(opened), read("etc/conf/machine")
+	remove("etc/conf/server.conf")
+	if err := os.Mkdir(filepath.Join(root, "etc/conf/server.conf"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := opened.Configure(); codeOf(err) != "invalid-tree" || !strings.Contains(err.Error(), "a directory is there") {
+		t.Errorf("a directory where a template writes: %v", err)
+	}
+	if read("etc/conf/machine") != machineBefore || !slices.Equal(recorded(opened), rowsBefore) {
+		t.Error("something was written or recorded though a file could not be written")
+	}
+	remove("etc/conf/server.conf")
+	// and with it out of the way, it is written
+	mustGet[[]engine.Written](t)(opened.Configure())
+	if !strings.HasPrefix(read("etc/conf/server.conf"), "listen 1;") {
+		t.Errorf("the server's configuration is %q", read("etc/conf/server.conf"))
+	}
 	// a tree that was opened to read is not configured
 	opened.Close()
 	reader := mustGet[*engine.Orbital](t)(open().Open(ctx))

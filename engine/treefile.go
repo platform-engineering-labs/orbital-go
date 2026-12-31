@@ -2,12 +2,17 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
@@ -60,6 +65,183 @@ type Treefile struct {
 	// A namespace that is here is exactly what is here of it, and one that
 	// is not is not this Treefile's.
 	Told map[string][]tree.Setting
+	// Templates are the tree's own templates, each of a package and by a
+	// name: in the order of the packages and then of the names.
+	Templates []TreeTemplate
+}
+
+// TreeTemplate is a template a tree has of its own, for a package: see
+// [Treefile.Templates].
+//
+// One of a name the package has a template of is in that one's place: its
+// text is this one's, and where it is written and how are the package's but
+// for what is said here. One of another name is the tree's alone, and says
+// where it is written.
+type TreeTemplate struct {
+	// Package is the package it is of.
+	Package orbital.PackageName
+	// Name is what it is called.
+	Name string
+	// Text is the template itself.
+	Text string
+	// Path is where what it writes goes in a tree, or "" where that is not
+	// said.
+	Path orbital.TreePath
+	// Mode is the permission bits of what it writes, or nil where they are
+	// not said: no more than 0777, since the set-user-id, set-group-id and
+	// sticky bits are not a tree's own template's to set.
+	Mode *orbital.Mode
+	// Owner and Group are who owns what it writes, or "" where that is not
+	// said.
+	Owner, Group orbital.Owner
+}
+
+// compare orders templates by their packages and then by their names.
+func (t TreeTemplate) compare(other TreeTemplate) int {
+	return cmp.Or(t.Package.Compare(other.Package), strings.Compare(t.Name, other.Name))
+}
+
+// readTemplate reads a template of a tree's own from what a Treefile
+// evaluates to.
+//
+//   - Its text is said, as text, or is in a file beside the Treefile, at
+//     source: one of the two. A file is read from beside, and what was read
+//     is put with files. Where it is has no ".." in it and does not begin at
+//     the root, so that it is beside the Treefile and is kept with it. With
+//     beside "", there is nowhere to read one from.
+//   - Its package is said with its publisher.
+func readTemplate(value any, beside string, files *[]tree.IntentFile) (TreeTemplate, error) {
+	none := TreeTemplate{}
+	f, err := fieldsOf(value, "a template")
+	if err != nil {
+		return none, err
+	}
+	// a copy, so that taking a field leaves what was evaluated as it was
+	f.fields = maps.Clone(f.fields)
+	said, has, err := f.text("package")
+	if err != nil {
+		return none, err
+	}
+	if !has {
+		return none, invalidTreefile("`package` is required in a template")
+	}
+	one := TreeTemplate{}
+	if one.Package, err = orbital.ParsePackageName(said); err != nil {
+		return none, invalidTreefile("the package %q of a template must be said with its publisher, as publisher/name", said)
+	}
+	if one.Name, has, err = f.text("name"); err != nil {
+		return none, err
+	}
+	if !has {
+		return none, invalidTreefile("`name` is required in a template")
+	}
+	if err := orbital.CheckTemplateName(one.Name); err != nil {
+		return none, invalidTreefile("%s", err.Error())
+	}
+	what := "the template " + one.Name + " of " + one.Package.String()
+	text, hasText, err := f.text("text")
+	if err != nil {
+		return none, err
+	}
+	source, hasSource, err := f.text("source")
+	if err != nil {
+		return none, err
+	}
+	switch {
+	case hasText && hasSource:
+		return none, invalidTreefile("%s says both `text` and `source`: it is to say one", what)
+	case !hasText && !hasSource:
+		return none, invalidTreefile("%s says neither `text` nor `source`: it is to say one", what)
+	case hasText:
+		one.Text = text
+	default:
+		if !besideTreefile(source) {
+			return none, invalidTreefile("the `source` of %s, %q, must be a file beside the Treefile or beneath where it is", what, source)
+		}
+		if beside == "" {
+			return none, invalidTreefile("%s is given by where its file is, %q, and there is nowhere to read it from", what, source)
+		}
+		at := filepath.Join(beside, filepath.FromSlash(source))
+		read, err := os.ReadFile(at)
+		if err == nil && !utf8.Valid(read) {
+			err = errors.New("it is not valid UTF-8")
+		}
+		if err != nil {
+			return none, invalidTreefile("the file of %s, %s, cannot be read: %v", what, at, err)
+		}
+		one.Text = string(read)
+		*files = append(*files, tree.IntentFile{Path: source, Text: one.Text})
+	}
+	if said, has, err = f.text("path"); err != nil {
+		return none, err
+	} else if has {
+		if one.Path, err = orbital.ParseTreePath(said); err != nil {
+			return none, err
+		}
+	}
+	// The bits that make what is written run as its owner, and the like,
+	// are a package's to say, which is signed: a Treefile is not, and what
+	// it writes in a tree that root owns would be root's.
+	bits, has, err := f.number("mode", 0o777)
+	if err != nil {
+		return none, err
+	}
+	if has {
+		mode := orbital.Mode(bits)
+		one.Mode = &mode
+	}
+	if said, has, err = f.text("owner"); err != nil {
+		return none, err
+	} else if has {
+		if one.Owner, err = orbital.ParseOwner(said); err != nil {
+			return none, err
+		}
+	}
+	if said, has, err = f.text("group"); err != nil {
+		return none, err
+	} else if has {
+		if one.Group, err = orbital.ParseOwner(said); err != nil {
+			return none, err
+		}
+	}
+	if err := f.finish(); err != nil {
+		return none, err
+	}
+	return one, nil
+}
+
+// besideTreefile reports whether source is where a file is beside a
+// Treefile or beneath where it is: it does not begin at the root, and has no
+// "." before it and no ".." in it.
+func besideTreefile(source string) bool {
+	if source == "" || strings.HasPrefix(source, "/") {
+		return false
+	}
+	for index, part := range strings.Split(source, "/") {
+		if part == ".." || (part == "." && index == 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// templateValue is a template of a tree's own as a Treefile evaluates to
+// one, with its text said.
+func templateValue(template TreeTemplate) map[string]any {
+	one := map[string]any{"package": template.Package.String(), "name": template.Name, "text": template.Text}
+	if template.Path != "" {
+		one["path"] = template.Path.String()
+	}
+	if template.Mode != nil {
+		one["mode"] = numberOf(uint64(*template.Mode))
+	}
+	if template.Owner != "" {
+		one["owner"] = template.Owner.String()
+	}
+	if template.Group != "" {
+		one["group"] = template.Group.String()
+	}
+	return one
 }
 
 // ReservedNamespaces are the namespaces a Treefile does not say: they are
@@ -166,16 +348,34 @@ func TreefileOf(evaluated any) (*Treefile, error) {
 // properties came to, each by the name of its member: none, for one that
 // has none.
 func TreefileWhole(evaluated any) (*Treefile, map[string]any, error) {
+	file, cameTo, _, err := TreefileBeside(evaluated, "")
+	return file, cameTo, err
+}
+
+// TreefileBeside is [TreefileWhole] for a Treefile that is in the directory
+// beside.
+//
+// A template that is given by where its file is has its text read from
+// there, and not by Pkl: what was read is returned too, each where it was
+// and its text, in the order of where they were. With beside "", there is
+// nowhere to read from, and one that is given so is
+// [orbital.CodeInvalidTreefile].
+func TreefileBeside(evaluated any, beside string) (*Treefile, map[string]any, []tree.IntentFile, error) {
 	file, cameTo := &Treefile{}, map[string]any{}
-	if err := file.read(evaluated, cameTo); err != nil {
-		return nil, nil, err
+	files, err := file.read(evaluated, cameTo, beside)
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	return file, cameTo, nil
+	return file, cameTo, files, nil
 }
 
 // read makes the file be what evaluated says, and puts what its properties
-// came to in cameTo.
-func (file *Treefile) read(evaluated any, cameTo map[string]any) error {
+// came to in cameTo. It returns the files that were read from beside.
+func (file *Treefile) read(evaluated any, cameTo map[string]any, beside string) (files []tree.IntentFile, err error) {
+	return files, file.readInto(evaluated, cameTo, beside, &files)
+}
+
+func (file *Treefile) readInto(evaluated any, cameTo map[string]any, beside string, files *[]tree.IntentFile) error {
 	top, err := fieldsOf(evaluated, "the Treefile")
 	if err != nil {
 		return err
@@ -275,6 +475,22 @@ func (file *Treefile) read(evaluated any, cameTo map[string]any) error {
 	if file.Told, err = readTold(top.take("config")); err != nil {
 		return err
 	}
+	templates, err := top.list("templates")
+	if err != nil {
+		return err
+	}
+	for _, value := range templates {
+		template, err := readTemplate(value, beside, files)
+		if err != nil {
+			return err
+		}
+		file.Templates = append(file.Templates, template)
+	}
+	slices.SortStableFunc(file.Templates, TreeTemplate.compare)
+	slices.SortFunc(*files, func(a, b tree.IntentFile) int {
+		return cmp.Or(strings.Compare(a.Path, b.Path), strings.Compare(a.Text, b.Text))
+	})
+	*files = slices.Compact(*files)
 	if err := top.finish(); err != nil {
 		return err
 	}
@@ -409,6 +625,8 @@ func (f *Treefile) Config(machine orbital.Platform) (tree.Config, error) {
 //     is replaced whole.
 //   - Security and History are over's where it says them.
 //   - OS and Arch are over's where this does not say them.
+//   - A template of the tree's own is added, and is in the place of one of
+//     the same package and name, whole.
 //   - A namespace of what the tree is told that this has not is added, and
 //     in one it has, a setting is added or is in the place of the one of its
 //     name.
@@ -461,6 +679,11 @@ func (f *Treefile) Merge(over *Treefile) error {
 			f.Packages = append(f.Packages, request)
 		}
 	}
+	for _, template := range over.Templates {
+		f.Templates = slices.DeleteFunc(f.Templates, func(held TreeTemplate) bool { return held.compare(template) == 0 })
+		f.Templates = append(f.Templates, template)
+	}
+	slices.SortStableFunc(f.Templates, TreeTemplate.compare)
 	for namespace, settings := range over.Told {
 		if f.Told == nil {
 			f.Told = map[string][]tree.Setting{}
@@ -476,6 +699,7 @@ func (f *Treefile) clone() *Treefile {
 	other := *f
 	other.Repositories = slices.Clone(f.Repositories)
 	other.Packages = slices.Clone(f.Packages)
+	other.Templates = slices.Clone(f.Templates)
 	if f.Told != nil {
 		other.Told = make(map[string][]tree.Setting, len(f.Told))
 		for namespace, settings := range f.Told {
@@ -554,6 +778,13 @@ func (f *Treefile) Value() map[string]any {
 		packages = append(packages, request.String())
 	}
 	whole["packages"] = packages
+	if len(f.Templates) > 0 {
+		templates := []any{}
+		for _, template := range f.Templates {
+			templates = append(templates, templateValue(template))
+		}
+		whole["templates"] = templates
+	}
 	if len(f.Told) > 0 {
 		told := map[string]any{}
 		for namespace, settings := range f.Told {
@@ -663,6 +894,29 @@ func (f *Treefile) Pkl(properties []tree.Setting) string {
 		}
 		out.WriteString("}\n")
 	}
+	if len(f.Templates) > 0 {
+		out.WriteString("\ntemplates {\n")
+		for _, template := range f.Templates {
+			out.WriteString("  new {\n")
+			out.WriteString("    package = " + quotedPkl(template.Package.String()) + "\n")
+			out.WriteString("    name = " + quotedPkl(template.Name) + "\n")
+			if template.Path != "" {
+				out.WriteString("    path = " + quotedPkl(template.Path.String()) + "\n")
+			}
+			if template.Mode != nil {
+				fmt.Fprintf(&out, "    mode = 0o%o\n", uint16(*template.Mode))
+			}
+			if template.Owner != "" {
+				out.WriteString("    owner = " + quotedPkl(template.Owner.String()) + "\n")
+			}
+			if template.Group != "" {
+				out.WriteString("    group = " + quotedPkl(template.Group.String()) + "\n")
+			}
+			out.WriteString("    text = " + quotedPkl(template.Text) + "\n")
+			out.WriteString("  }\n")
+		}
+		out.WriteString("}\n")
+	}
 	if len(f.Told) > 0 {
 		out.WriteString("\nconfig {\n")
 		for _, namespace := range slices.Sorted(maps.Keys(f.Told)) {
@@ -719,6 +973,20 @@ func (f *Treefile) Validate() error {
 			return invalidTreefile("package %s is listed more than once", request.Reference)
 		}
 		packages[request.Reference.String()] = true
+	}
+	named := map[string]bool{}
+	for _, template := range f.Templates {
+		if err := orbital.CheckTemplateName(template.Name); err != nil {
+			return invalidTreefile("%s", err.Error())
+		}
+		if template.Mode != nil && *template.Mode > 0o777 {
+			return invalidTreefile("the template %s of %s has a mode over 0o777: a tree's own template does not set the set-user-id, set-group-id or sticky bits", template.Name, template.Package)
+		}
+		pair := template.Package.String() + ":" + template.Name
+		if named[pair] {
+			return invalidTreefile("the template %s of %s is said more than once", template.Name, template.Package)
+		}
+		named[pair] = true
 	}
 	// what the tree is told is held to what a Treefile may say of it
 	for _, namespace := range slices.Sorted(maps.Keys(f.Told)) {

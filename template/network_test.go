@@ -109,7 +109,7 @@ func TestNothingIsAskedOverTheNetwork(t *testing.T) {
 	}
 	given := written("Given", "extends \"orbital:/treefile.pkl\"\nimport \""+at("http", "/x.pkl")+"\" as more\n\n"+
 		"properties: Given\nclass Given {\n  channel: String = \"stable\"\n}\n\n"+says+"history = more.x\n")
-	_, _, err := treefile.EvaluateWith(ctx, given, map[string]string{"channel": "beta"})
+	_, _, _, err := treefile.EvaluateWith(ctx, given, map[string]string{"channel": "beta"})
 	refused("a Treefile that is given values", err)
 
 	// an Opkgfile

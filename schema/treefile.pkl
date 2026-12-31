@@ -85,6 +85,45 @@ repositories: Listing<Repository>
 /// neither is removed.
 packages: Listing<String>
 
+/// A template of the tree's own, for a package.
+class Template {
+  /// The package it is of, with its publisher: `publisher/name`.
+  package: String
+
+  /// What it is called. One of a name the package has a template of is in
+  /// that one's place.
+  name: String
+
+  /// The template: a file beside the Treefile, or beneath where it is, as
+  /// in `templates/server.conf.otpl`. This or `text`.
+  source: String?
+
+  /// The template itself. This or `source`.
+  text: String?
+
+  /// Where what it writes goes in a tree. Left out, where the package's
+  /// template of this name says: one that the package has none of says it.
+  path: String?
+
+  /// The permission bits of what it writes, `0o640`. Left out, the
+  /// package's, or `0o644`. The set-user-id, set-group-id and sticky bits
+  /// are not a Treefile's to set.
+  mode: Int(isBetween(0, 0o777))?
+
+  /// The user and the group that own what it writes, in a tree that root
+  /// owns. Left out, the package's, or `root`.
+  owner: String?
+  group: String?
+}
+
+/// The tree's own templates: each in the place of a package's of the same
+/// name, or beside them. They are evaluated when the tree is configured, as
+/// a package's are.
+///
+/// In a Treefile that is laid over a tree's intent, one is added, or is in
+/// the place of the one of the same package and name.
+templates: Listing<Template>
+
 /// What the tree is told, by namespace: the settings a package's templates
 /// read as `cfg.<namespace>.<name>`.
 ///
@@ -129,6 +168,13 @@ open class Sensitive extends Annotation {
   value: Boolean = true
 }
 
+/// Marks a property that may be given when a tree is configured, and not
+/// only when a Treefile is applied to it: `ops configure --port 8443`. What
+/// it is given then changes what the tree is told, in `config`, and its
+/// templates, and nothing else: a property that the packages or the
+/// repositories follow from is not one of these.
+open class Runtime extends Annotation {}
+
 /// What a value of the type is written as: `Int`, `Float`, `Boolean` or
 /// `String`, or null where it is none of them.
 function written(t: reflect.Type): String? =
@@ -154,6 +200,7 @@ function described(clazz: reflect.Class): Mapping =
         type = written(p.type) ?? "other"
         fallback = p.defaultValue
         sensitive = p.annotations.filterIsInstance(Sensitive).firstOrNull?.value ?? false
+        runtime = !p.annotations.filterIsInstance(Runtime).isEmpty
         about = p.docComment
       }
     }

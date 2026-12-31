@@ -47,11 +47,11 @@ func evaluatedFrom(t *testing.T, text []byte) any {
 
 // sameIntent reports whether two intents say the same.
 func sameIntent(a, b *engine.Intent) bool {
-	return a.Said.Equal(b.Said) && slices.Equal(a.Properties, b.Properties) && slices.Equal(a.Layers, b.Layers)
+	return a.Said.Equal(b.Said) && slices.Equal(a.Properties, b.Properties) && slices.EqualFunc(a.Layers, b.Layers, tree.IntentLayer.Equal)
 }
 
 func TestIntentVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/intents.json", 19,
+	vectortest.Run(t, "../testdata/vectors/intents.json", 30,
 		func(c intentCase) string { return c.Name },
 		func(t *testing.T, c intentCase) {
 			came := func() (*engine.Intent, *tree.RecordedIntent, error) {

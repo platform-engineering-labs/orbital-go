@@ -276,7 +276,7 @@ func TestATreefileIsGivenPropertiesAndTheTreeKeepsThem(t *testing.T) {
 		t.Errorf("the intent says %s: %+v", packagesOf(file), outcome)
 	}
 	wasText, _ := os.ReadFile(path)
-	if layers := outcome.Intent.Layers; len(layers) != 1 || layers[0] != (tree.IntentLayer{
+	if layers := outcome.Intent.Layers; len(layers) != 1 || !layers[0].Equal(tree.IntentLayer{
 		Mode: "exact", Origin: path, Applied: "2026-12-22T00:00:00Z", Source: string(wasText), Replayable: true,
 	}) {
 		t.Errorf("%+v", layers)
@@ -730,5 +730,100 @@ func TestWhatATreefileThatWasEvaluatedTellsATreeIsInItsNamespaces(t *testing.T) 
 	}
 	if again, err := treefile.Load(ctx, written); err != nil || !again.Equal(file) {
 		t.Errorf("written as\n%s\nit is %+v: %v", file.Pkl(nil), again, err)
+	}
+}
+
+// A property says whether it is given when a tree is configured, by being
+// marked @Runtime, whatever else it is marked: and one that is sensitive is
+// not marked so. And a Treefile says the tree's own templates, each with
+// exactly what it says of it.
+func TestAPropertyIsMarkedForConfiguringAndATreefileSaysTemplates(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	write := func(name, properties, more string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		text := "extends \"orbital:/treefile.pkl\"\n\nproperties: Given\nclass Given {\n" + properties + "}\n\nos = \"linux\"\narch = \"arm64\"\n" + more
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	path := write("Treefile", "  /// The port.\n  @Flag { name = \"app-port\" }\n  @Runtime {}\n  port: UInt16 = 8080\n\n"+
+		"  /// Whether it is on.\n  @Runtime {}\n  on: Boolean = false\n\n"+
+		"  @Sensitive {}\n  token: String?\n\n  @Sensitive { value = false }\n  @Runtime {}\n  shown: String = \"x\"\n\n  channel: String = \"stable\"\n",
+		"templates {\n  new {\n    package = \"a.example/app\"\n    name = \"all\"\n    path = \"etc/app/all\"\n    mode = 0o600\n    owner = \"app\"\n    group = \"daemon\"\n    text = \"port <%= cfg.app.port %>\\n\"\n  }\n"+
+			"  new { package = \"a.example/app\"; name = \"least\"; text = \"\" }\n"+
+			"  when (properties.on) { new { package = \"a.example/app\"; name = \"more\"; text = \"on\" } }\n}\n")
+	properties, err := treefile.Properties(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marked := []string{}
+	for _, one := range properties {
+		marked = append(marked, fmt.Sprintf("%s runtime=%t sensitive=%t", one.Name, one.Runtime, one.Sensitive))
+	}
+	want := []string{"app-port runtime=true sensitive=false", "channel runtime=false sensitive=false", "on runtime=true sensitive=false",
+		"shown runtime=true sensitive=false", "token runtime=false sensitive=true"}
+	if !slices.Equal(marked, want) {
+		t.Errorf("marked %q, want %q", marked, want)
+	}
+
+	said := func(file *engine.Treefile) []string {
+		all := []string{}
+		for _, one := range file.Templates {
+			mode := "-"
+			if one.Mode != nil {
+				mode = one.Mode.String()
+			}
+			all = append(all, fmt.Sprintf("%s %s %q path=%q mode=%s owner=%q group=%q", one.Package, one.Name, one.Text, one.Path, mode, one.Owner, one.Group))
+		}
+		return all
+	}
+	file, err := treefile.Load(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTemplates := []string{
+		`a.example/app all "port <%= cfg.app.port %>\n" path="etc/app/all" mode=0600 owner="app" group="daemon"`,
+		`a.example/app least "" path="" mode=- owner="" group=""`,
+	}
+	if got := said(file); !slices.Equal(got, wantTemplates) {
+		t.Errorf("templates %q, want %q", got, wantTemplates)
+	}
+	// with a value for a property, the module that amends it says them too
+	file, _, files, err := treefile.EvaluateWith(ctx, path, map[string]string{"on": "true"})
+	if err != nil || len(files) != 0 {
+		t.Fatalf("%v %v", files, err)
+	}
+	if got := said(file); !slices.Equal(got, append(wantTemplates, `a.example/app more "on" path="" mode=- owner="" group=""`)) {
+		t.Errorf("templates %q", got)
+	}
+	// one that says none has none, and what it is written as says none
+	none, err := treefile.Load(ctx, write("None", "", ""))
+	if err != nil || len(none.Templates) != 0 || strings.Contains(none.Pkl(nil), "templates") {
+		t.Errorf("%+v %v", none, err)
+	}
+
+	// a property that is not to be shown is not given when a tree is
+	// configured
+	both := write("Both", "  @Runtime {}\n  @Sensitive {}\n  token: String?\n", "")
+	if _, err := treefile.Properties(ctx, both); orbital.CodeOf(err) != "invalid-treefile" || !strings.Contains(err.Error(), "token is marked both @Runtime and @Sensitive") {
+		t.Errorf("%v", err)
+	}
+	if _, err := treefile.LoadWith(ctx, both, map[string]string{"token": "x"}); orbital.CodeOf(err) != "invalid-treefile" {
+		t.Errorf("%v", err)
+	}
+	// what a template may not be, by the schema: a mode that sets more
+	// than permissions, of which 0o1000 is the least
+	for _, mode := range []string{"0o1000", "0o4755", "0o10000", "-1"} {
+		bad := write("Bad", "", "templates {\n  new { package = \"a.example/app\"; name = \"x\"; text = \"\"; mode = "+mode+" }\n}\n")
+		if _, err := treefile.Load(ctx, bad); orbital.CodeOf(err) != "pkl" {
+			t.Errorf("a mode of %s: %v", mode, err)
+		}
+	}
+	most := write("Most", "", "templates {\n  new { package = \"a.example/app\"; name = \"x\"; text = \"\"; mode = 0o777 }\n}\n")
+	if file, err := treefile.Load(ctx, most); err != nil || len(file.Templates) != 1 || file.Templates[0].Mode == nil || *file.Templates[0].Mode != 0o777 {
+		t.Errorf("a mode of 0o777: %+v %v", file, err)
 	}
 }
