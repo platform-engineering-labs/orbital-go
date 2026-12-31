@@ -3,6 +3,27 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.17.0 - 2026-12-31
+
+Changed:
+
+- **Repositories use [ostore-go](https://github.com/platform-engineering-labs/ostore-go)
+  `v0.1.0` directly for storage**, replacing the module's own filesystem, memory, HTTPS, S3,
+  Google Cloud Storage and Azure Blob Storage implementations.
+  - `repository.Repository`, `tree.Backends` and `engine.Online` use `ostore.Source`,
+    `ostore.Store`, `ostore.Open` and `ostore.OpenSource` directly.
+  - `repository/s3store`, `repository/gcsstore`, `repository/azstore` and the store types in
+    `repository` (`Source`, `Store`, `MemoryStore`, `FsStore`, `HTTPSource`, `HTTPAuth`,
+    `ObjectKey`, `Prefix`, `Object`, `Got`, `Tag`, `When`, `Wrote`, `Size`) are removed; use
+    `ostore-go` and blank-import `ostore-go/s3store`, `ostore-go/gcsstore` or
+    `ostore-go/azstore` where cloud buckets are needed. `engine.Online`'s `S3`, `GCS` and
+    `Azure` hooks are removed.
+  - `repository.MarkerKey`, `MetadataKey`, `ArchiveKey`, `IsArchive`, `PlatformPrefix`,
+    `CacheImmutable` and `CacheMutable` remain for orbital's own object keys and
+    `Cache-Control` values.
+  - Opening a bucket whose `ostore-go` subpackage is not imported returns `ostore`'s
+    `invalid-store` error code.
+
 ## v0.16.0 - 2026-12-31
 
 Added:
