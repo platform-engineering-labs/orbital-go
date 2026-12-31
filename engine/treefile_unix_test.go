@@ -21,6 +21,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // treefileOf is a Treefile for linux-arm64 with the repository of
@@ -377,7 +378,7 @@ func TestARepositoryOfTheTrustListIsReadAndChangedByItsName(t *testing.T) {
 	remote.publish("a.example", "mac@1.0.0", "darwin-arm64")
 	added := remote.build("a.example", "new@2.0.0", "linux-arm64", remote.keys["a.example"])
 	// a repository that the trust list has, and that is not made yet
-	remote.stores["a.example/next"] = repository.NewMemoryStore()
+	remote.stores["a.example/next"] = ostore.NewMemoryStore()
 
 	next := entryOf(t, "a.example")
 	next.Address = mustGet[repository.Address](t)(repository.ParseAddress("https://r.example/a.example/next"))
@@ -1066,7 +1067,7 @@ type served struct {
 	asked *[]string
 }
 
-func (s served) Store(entry tree.TrustEntry) (repository.Store, error) {
+func (s served) Store(entry tree.TrustEntry) (ostore.Store, error) {
 	return nil, &orbital.Error{Code: orbital.CodeInvalidRepository, Message: entry.Repository().String() + " is in no store"}
 }
 
@@ -1113,7 +1114,7 @@ func (a asked) Repair(_ []orbital.Platform) ([]repository.Changed, error) {
 	a.note("repair")
 	return nil, nil
 }
-func (a asked) GC(platform orbital.Platform, _ time.Time) ([]repository.ObjectKey, error) {
+func (a asked) GC(platform orbital.Platform, _ time.Time) ([]ostore.ObjectKey, error) {
 	a.note("gc %s", platform)
 	return nil, nil
 }

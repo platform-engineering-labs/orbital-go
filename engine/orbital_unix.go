@@ -18,6 +18,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // Orbital on one tree: what a program that embeds the library opens, and
@@ -1041,8 +1042,8 @@ func (n noRemote) Trust(opki.Domain, *opki.DomainTrust) (*opki.DomainTrust, erro
 
 func (n noRemote) Chain(opki.Domain, opki.KeyID) (*opki.DomainTrust, error) { return nil, n.none() }
 
-func (n noRemote) Source(tree.TrustEntry) (repository.Source, error) { return nil, n.none() }
+func (n noRemote) Source(tree.TrustEntry) (ostore.Source, error) { return nil, n.none() }
 
-func (n noRemote) Store(tree.TrustEntry) (repository.Store, error) { return nil, n.none() }
+func (n noRemote) Store(tree.TrustEntry) (ostore.Store, error) { return nil, n.none() }
 
 func (n noRemote) Fetch(string, io.Writer) error { return n.none() }

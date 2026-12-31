@@ -18,8 +18,8 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 Orbital is being built a layer at a time, each in Rust and then here. Six are done: the model,
 in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, solving, in the
-package `solve`, repositories, in the packages `repository`, `repository/s3store`,
-`repository/gcsstore` and `repository/azstore`, trees, in
+package `solve`, repositories, in the package `repository` (on
+[ostore-go](https://github.com/platform-engineering-labs/ostore-go) for storage), trees, in
 the package `tree`, and the engine, in the package `engine`, which is what a program that embeds
 Orbital uses: its documentation says what is for a program and what is beneath.
 
@@ -84,17 +84,17 @@ for _, one := range written {
 
 What reaches outside a tree is three things, `tree.TrustLookup`, `tree.Backends` and
 `tree.Fetcher`, and a program may give its own of any one and keep the standard ones of the
-rest: `tree.Provided{TrustLookup: mine, Backends: online, Fetcher: online}`. A store is handed
-keys that were checked once, `repository.ObjectKey`, and a listing takes a
-`repository.Prefix`. A repository is changed through `repository.Operations`, which is the
-repository in a store unless what opens the stores is a `tree.Operator` and says otherwise.
+rest: `tree.Provided{TrustLookup: mine, Backends: online, Fetcher: online}`. A repository reads
+from an `ostore.Source` and writes to an `ostore.Store`, with keys checked once as
+`ostore.ObjectKey` and listings by `ostore.Prefix`. A repository is changed through
+`repository.Operations`, which is the repository in a store unless what opens the stores is a
+`tree.Operator` and says otherwise.
 
 The model, `archive`, `solve`, `repository`, `tree` and `engine` are Go alone: they are built
 with no tags and no cgo, `CGO_ENABLED=0` too, and `repository` and `tree` keep what they keep
-with a SQLite that is Go too. `repository/s3store` is apart so that only a program that uses S3
-carries AWS's client, `repository/gcsstore` so that only one that uses Google Cloud Storage
-carries Google's, and `repository/azstore` so that only one that uses Azure Blob Storage carries
-Microsoft's.
+with a SQLite that is Go too. Cloud stores live in `ostore-go`'s own subpackages (`s3store`,
+`gcsstore`, `azstore`), imported for their side effects by a program that needs them, so that
+`orbital-go` carries no cloud SDK.
 
 Pkl is apart in the same way. It is used in one place, the package `schema`, which has the Pkl
 modules and evaluates a file against them, and three packages evaluate through it: `opkgfile`

@@ -2,6 +2,7 @@ package repository_test
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +18,7 @@ import (
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/archive"
 	"github.com/platform-engineering-labs/orbital-go/repository"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // now is when the tests are run, as far as verifying goes.
@@ -113,19 +115,19 @@ type world struct {
 	key   *opki.PrivateKey
 	trust *opki.DomainTrust
 	dir   string
-	store *repository.MemoryStore
+	store *ostore.MemoryStore
 }
 
 func newWorld(t testing.TB) *world {
 	key, trust := signer(t)
-	w := &world{t: t, key: key, trust: trust, dir: t.TempDir(), store: repository.NewMemoryStore()}
+	w := &world{t: t, key: key, trust: trust, dir: t.TempDir(), store: ostore.NewMemoryStore()}
 	if err := w.repo().Init(); err != nil {
 		t.Fatal(err)
 	}
 	return w
 }
 
-func repositoryIn(source repository.Source) *repository.Repository {
+func repositoryIn(source ostore.Source) *repository.Repository {
 	name, _ := orbital.ParseName("main")
 	return repository.New(source, repository.RepositoryName{Publisher: opki.MustParseDomain("a.example"), Name: name})
 }
@@ -156,10 +158,10 @@ func (w *world) publish(on string, prune uint32, to []repository.Channel, shorts
 	}
 }
 
-func keysOf(t testing.TB, store repository.Store) []string {
+func keysOf(t testing.TB, store ostore.Store) []string {
 	t.Helper()
 	keys := []string{}
-	for _, object := range must[[]repository.Object](t)(store.List(under(""))) {
+	for _, object := range must[[]ostore.Object](t)(store.List(context.Background(), under(""))) {
 		if object.Key != repository.MarkerKey() {
 			keys = append(keys, strings.ReplaceAll(object.Key.String(), "_"+built, ""))
 		}
@@ -192,7 +194,7 @@ func (w *world) read(on string, from ...repository.Channel) []string {
 }
 
 // keyTexts is keys as they are written.
-func keyTexts(keys []repository.ObjectKey) []string {
+func keyTexts(keys []ostore.ObjectKey) []string {
 	texts := []string{}
 	for _, key := range keys {
 		texts = append(texts, key.String())
@@ -211,7 +213,7 @@ var stable, dev = []repository.Channel{"stable"}, []repository.Channel{"dev"}
 
 func TestARepositoryIsInitialisedBeforeItIsUsed(t *testing.T) {
 	w := newWorld(t)
-	bare := repository.NewMemoryStore()
+	bare := ostore.NewMemoryStore()
 	repo := repositoryIn(bare)
 	if found, _ := repo.Exists(); found {
 		t.Fatal("a repository in an empty store")
@@ -223,14 +225,14 @@ func TestARepositoryIsInitialisedBeforeItIsUsed(t *testing.T) {
 	equal(t, "refresh", []string{code(err)}, []string{"no-such-repository"})
 	_, err = repo.Yank(idOf("app@1.0.0"), nil)
 	equal(t, "yank", []string{code(err)}, []string{"no-such-repository"})
-	if objects, _ := bare.List(under("")); len(objects) != 0 {
+	if objects, _ := bare.List(context.Background(), under("")); len(objects) != 0 {
 		t.Errorf("written to: %v", objects)
 	}
 
 	if err := repo.Init(); err != nil {
 		t.Fatal(err)
 	}
-	if size, _ := bare.Size(k(repository.Marker)); size != (repository.Size{State: repository.SizeKnown, Bytes: 0}) {
+	if size, _ := bare.Size(context.Background(), k(repository.Marker)); size != (ostore.Size{State: ostore.SizeKnown, Bytes: 0}) {
 		t.Errorf("the marker: %+v", size)
 	}
 	if _, err := repo.Publish([]string{built}, stable, 0); err != nil {
@@ -252,12 +254,12 @@ func TestARepositoryIsInitialisedBeforeItIsUsed(t *testing.T) {
 
 func TestAStoreThatIsNoRepositoryIsLeftAsItIs(t *testing.T) {
 	w := newWorld(t)
-	theirs := repository.NewMemoryStore()
+	theirs := ostore.NewMemoryStore()
 	other := filepath.Join(w.dir, "somebody-elses")
 	if err := os.WriteFile(other, []byte("not ours"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := theirs.Write(k("backups/2026.tar"), other); err != nil {
+	if err := theirs.Write(context.Background(), k("backups/2026.tar"), other, ostore.Meta{}); err != nil {
 		t.Fatal(err)
 	}
 	repo := repositoryIn(theirs)
@@ -271,13 +273,13 @@ func TestAStoreThatIsNoRepositoryIsLeftAsItIs(t *testing.T) {
 // the next change to metadata is written: what another publisher does in
 // between.
 type between struct {
-	*repository.MemoryStore
+	*ostore.MemoryStore
 	then func()
 }
 
-func (b *between) WriteIf(key repository.ObjectKey, from string, when repository.When) (repository.Wrote, error) {
-	written, err := b.MemoryStore.WriteIf(key, from, when)
-	if err == nil && written == repository.Written && b.then != nil {
+func (b *between) WriteIf(ctx context.Context, key ostore.ObjectKey, from string, when ostore.When, meta ostore.Meta) (ostore.Wrote, error) {
+	written, err := b.MemoryStore.WriteIf(ctx, key, from, when, meta)
+	if err == nil && written == ostore.Written && b.then != nil {
 		then := b.then
 		b.then = nil
 		then()
@@ -325,7 +327,7 @@ func TestAnArchiveThatIsNotListedIsWrittenAgainAndNotReliedOn(t *testing.T) {
 	must[[]repository.Changed](t)(w.repo().RemoveFromChannel(idOf("app@1.0.0"), "stable", nil))
 	modified := func() time.Time {
 		t.Helper()
-		objects := must[[]repository.Object](t)(w.store.List(under("linux-arm64/app")))
+		objects := must[[]ostore.Object](t)(w.store.List(context.Background(), under("linux-arm64/app")))
 		if len(objects) != 1 {
 			t.Fatalf("%v", objects)
 		}
@@ -539,23 +541,23 @@ func TestCheckRepairAndGC(t *testing.T) {
 
 	stray := w.build("stray@1.0.0", "linux-arm64")
 	for _, name := range []string{"stray@1.0.0", "old@1.0.0"} {
-		if err := w.store.Write(k(key(name)), stray); err != nil {
+		if err := w.store.Write(context.Background(), k(key(name)), stray, ostore.Meta{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	w.store.SetModified(k(key("old@1.0.0")), time.Now().Add(-48*time.Hour))
 	w.store.SetModified(k(key("app@1.0.0")), time.Now().Add(-48*time.Hour))
-	w.store.Delete(k(key("lib@1.0.0")))
+	w.store.Delete(context.Background(), k(key("lib@1.0.0")))
 	short := filepath.Join(w.dir, "short")
 	os.WriteFile(short, []byte("cut off"), 0o644)
-	w.store.Write(k(key("tool@1.0.0")), short)
+	w.store.Write(context.Background(), k(key("tool@1.0.0")), short, ostore.Meta{})
 
 	check := must[*repository.Check](t)(repo.Check(linux))
 	equal(t, "unlisted", keyTexts(check.Unlisted), []string{key("old@1.0.0"), key("stray@1.0.0")})
 	equal(t, "missing", strings_(check.Missing), []string{idText("lib", "1.0.0"), idText("tool", "1.0.0")})
 
 	// gc deletes what is not listed and is old
-	deleted := keyTexts(must[[]repository.ObjectKey](t)(repo.GC(linux, time.Now().Add(-24*time.Hour))))
+	deleted := keyTexts(must[[]ostore.ObjectKey](t)(repo.GC(linux, time.Now().Add(-24*time.Hour))))
 	equal(t, "deleted", deleted, []string{key("old@1.0.0")})
 	// repair takes out what has no archive, and goes one way
 	repaired := must[[]repository.Changed](t)(repo.Repair(nil))
@@ -657,10 +659,10 @@ func TestARefreshVerifiesAndFetchesOnlyWhatChanged(t *testing.T) {
 	// what is not metadata does not take the place of what is kept
 	junk := filepath.Join(w.dir, "junk")
 	os.WriteFile(junk, []byte("not zstd"), 0o644)
-	w.store.Write(k("linux-arm64/metadata.db.zst"), junk)
+	w.store.Write(context.Background(), k("linux-arm64/metadata.db.zst"), junk, ostore.Meta{})
 	expect("junk", grown, policy(), "invalid-metadata")
 	equal(t, "kept", listed(), []string{"app", "evil", "lib"})
-	w.store.Delete(k("linux-arm64/metadata.db.zst"))
+	w.store.Delete(context.Background(), k("linux-arm64/metadata.db.zst"))
 	expect("gone", grown, policy(), "absent")
 	if _, err := os.Stat(kept); err == nil {
 		t.Error("the copy stayed")
@@ -686,7 +688,7 @@ func TestAPackageIsFetchedAndIsTheOneListed(t *testing.T) {
 	}
 	// one that is there is not fetched again: the store no longer has it
 	key := fmt.Sprintf("linux-arm64/app@1.0.0_%s-linux-arm64.opkg", "20261221T093000Z")
-	w.store.Delete(k(key))
+	w.store.Delete(context.Background(), k(key))
 	if again, err := repo.Fetch(*app, into); err != nil || again != fetched {
 		t.Errorf("fetched again: %v", err)
 	}
@@ -695,7 +697,7 @@ func TestAPackageIsFetchedAndIsTheOneListed(t *testing.T) {
 	_, err := repo.Fetch(*app, into)
 	equal(t, "gone from the store", []string{code(err)}, []string{"no-such-package"})
 	// what the repository has under a package's key is another package
-	w.store.Write(k(strings.Replace(key, "app@", "lib@", 1)), built)
+	w.store.Write(context.Background(), k(strings.Replace(key, "app@", "lib@", 1)), built, ostore.Meta{})
 	_, err = repo.Fetch(*lib, into)
 	equal(t, "another package", []string{code(err)}, []string{"invalid-archive"})
 }
@@ -703,17 +705,17 @@ func TestAPackageIsFetchedAndIsTheOneListed(t *testing.T) {
 // raced is a store in which another publisher gets in first: before each of
 // the first races writes of metadata on a condition, other is run.
 type raced struct {
-	*repository.MemoryStore
+	*ostore.MemoryStore
 	races int
 	other func(left int)
 }
 
-func (r *raced) WriteIf(key repository.ObjectKey, from string, when repository.When) (repository.Wrote, error) {
+func (r *raced) WriteIf(ctx context.Context, key ostore.ObjectKey, from string, when ostore.When, meta ostore.Meta) (ostore.Wrote, error) {
 	if r.races > 0 {
 		r.races--
 		r.other(r.races)
 	}
-	return r.MemoryStore.WriteIf(key, from, when)
+	return r.MemoryStore.WriteIf(ctx, key, from, when, meta)
 }
 
 func TestAPublisherThatLosesARaceDoesItsWorkOver(t *testing.T) {
@@ -744,126 +746,25 @@ func TestAPublisherThatLosesARaceDoesItsWorkOver(t *testing.T) {
 	}
 }
 
-// aStore is what every store does.
-func aStore(t *testing.T, store repository.Store) {
-	dir := t.TempDir()
-	file := func(contents string) string {
-		path := filepath.Join(dir, "file")
-		os.WriteFile(path, []byte(contents), 0o644)
-		return path
+func TestARepositorySetsCacheControlForEachObject(t *testing.T) {
+	w := newWorld(t)
+	w.publish("linux-arm64", 0, stable, "app@1.0.0")
+	archive := repository.ArchiveKey(idOf("app@1.0.0"), platformOf("linux-arm64"))
+	if got := w.store.CacheControl(repository.MarkerKey()); got != repository.CacheMutable {
+		t.Errorf("marker cache-control: %q", got)
 	}
-	get := func(key string, known *repository.Tag) (repository.Got, repository.Tag, string) {
-		var out bytes.Buffer
-		got, tag, err := store.ReadVersioned(k(key), known, &out)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return got, tag, out.String()
+	if got := w.store.CacheControl(repository.MetadataKey(platformOf("linux-arm64"))); got != repository.CacheMutable {
+		t.Errorf("metadata cache-control: %q", got)
 	}
-	if got, _, _ := get("a/one", nil); got != repository.Missing {
-		t.Error("an object that is not there")
-	}
-	if size, _ := store.Size(k("a/one")); size.State != repository.SizeMissing {
-		t.Error("the size of an object that is not there")
-	}
-	store.Delete(k("a/one"))
-
-	// a plain write and a plain read, with no version
-	if err := store.Write(k("a/one"), file("first")); err != nil {
-		t.Fatal(err)
-	}
-	var plain bytes.Buffer
-	if found, _ := store.Read(k("a/one"), &plain); !found || plain.String() != "first" {
-		t.Errorf("read: %q", plain.String())
-	}
-	if found, _ := store.Read(k("a/none"), io.Discard); found {
-		t.Error("read what is not there")
-	}
-	got, first, contents := get("a/one", nil)
-	if got != repository.Found || contents != "first" {
-		t.Errorf("get: %v %q", got, contents)
-	}
-	if got, _, contents := get("a/one", &first); got != repository.Unchanged || contents != "" {
-		t.Errorf("get what is known: %v %q", got, contents)
-	}
-	if size, _ := store.Size(k("a/one")); size != (repository.Size{State: repository.SizeKnown, Bytes: 5}) {
-		t.Errorf("size: %d", size)
-	}
-
-	// written only if it is absent, or as it was read
-	put := func(key, contents string, when repository.When) (repository.Tag, bool) {
-		wrote, err := store.WriteIf(k(key), file(contents), when)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if wrote != repository.Written {
-			return "", false
-		}
-		// which version it then is is read, and not said by the write
-		_, tag, _ := get(key, nil)
-		return tag, true
-	}
-	if _, written := put("a/one", "second", repository.Absent); written {
-		t.Error("written over")
-	}
-	if _, written := put("a/one", "second", repository.Is("stale")); written {
-		t.Error("written on a stale version")
-	}
-	second, written := put("a/one", "second", repository.Is(first))
-	if !written || second == first {
-		t.Errorf("not written: %v", second)
-	}
-	if got, tag, contents := get("a/one", &first); got != repository.Found || tag != second || contents != "second" {
-		t.Errorf("get: %v %q", got, contents)
-	}
-	if _, written := put("a/one", "third", repository.Is(first)); written {
-		t.Error("written on the version before")
-	}
-	if _, written := put("b/two", "third", repository.Absent); !written {
-		t.Error("not written where there was none")
-	}
-	if _, written := put("b/two", "third", repository.Absent); written {
-		t.Error("written twice")
-	}
-	if _, written := put("b/gone", "third", repository.Is("stale")); written {
-		t.Error("written where the object is gone")
-	}
-	store.Write(k("a/three"), file(""))
-
-	var listed []string
-	for _, object := range must[[]repository.Object](t)(store.List(under(""))) {
-		listed = append(listed, fmt.Sprintf("%s %d", object.Key, object.Size))
-	}
-	equal(t, "listed", listed, []string{"a/one 6", "a/three 0", "b/two 5"})
-	if objects, _ := store.List(under("b/")); len(objects) != 1 {
-		t.Errorf("under b/: %v", objects)
-	}
-	store.Delete(k("a/one"))
-	if got, _, _ := get("a/one", &second); got != repository.Missing {
-		t.Error("deleted, and there")
-	}
-	for _, key := range []string{"", "/a", "a//b", "a/../b", "a/.", `a\b`} {
-		if _, err := repository.ParseObjectKey(key); code(err) != "io" {
-			t.Errorf("%q: %v", key, err)
-		}
-	}
-}
-
-func TestAStoreInMemory(t *testing.T) { aStore(t, repository.NewMemoryStore()) }
-
-func TestAStoreInADirectory(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "not", "there", "yet")
-	aStore(t, repository.NewFsStore(root))
-	// the lock a writer takes is not an object
-	if _, err := os.Stat(filepath.Join(root, "a", ".lock")); err != nil {
-		t.Error(err)
+	if got := w.store.CacheControl(archive); got != repository.CacheImmutable {
+		t.Errorf("archive cache-control: %q", got)
 	}
 }
 
 func TestPublishersInADirectoryAtOnceLoseNothing(t *testing.T) {
 	dir := t.TempDir()
 	key, trust := signer(t)
-	store := repository.NewFsStore(filepath.Join(dir, "repos", "a.example", "main"))
+	store := ostore.NewFsStore(filepath.Join(dir, "repos", "a.example", "main"))
 	if err := repositoryIn(store).Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -903,7 +804,7 @@ func TestPublishersInADirectoryAtOnceLoseNothing(t *testing.T) {
 		t.Errorf("%d packages", count)
 	}
 	// what is not a repository is not written to
-	elsewhere := repositoryIn(repository.NewFsStore(filepath.Join(dir, "repos", "a.example", "typo")))
+	elsewhere := repositoryIn(ostore.NewFsStore(filepath.Join(dir, "repos", "a.example", "typo")))
 	_, err := elsewhere.Publish([]string{build(t, work, "q@1.0.0", "linux-arm64", key, "")}, stable, 0)
 	equal(t, "a path that was mistyped", []string{code(err)}, []string{"no-such-repository"})
 	if _, err := os.Stat(filepath.Join(dir, "repos", "a.example", "typo")); err == nil {
@@ -912,10 +813,10 @@ func TestPublishersInADirectoryAtOnceLoseNothing(t *testing.T) {
 }
 
 // unversioned is a store that does not say which version an object is.
-type unversioned struct{ *repository.MemoryStore }
+type unversioned struct{ *ostore.MemoryStore }
 
-func (u unversioned) ReadVersioned(key repository.ObjectKey, _ *repository.Tag, to io.Writer) (repository.Got, repository.Tag, error) {
-	got, _, err := u.MemoryStore.ReadVersioned(key, nil, to)
+func (u unversioned) ReadVersioned(ctx context.Context, key ostore.ObjectKey, _ *ostore.Tag, to io.Writer) (ostore.Got, ostore.Tag, error) {
+	got, _, err := u.MemoryStore.ReadVersioned(ctx, key, nil, to)
 	return got, "", err
 }
 
@@ -945,8 +846,8 @@ func TestMetadataWhoseVersionIsNotSaidIsReadEachTimeAndNotChanged(t *testing.T) 
 }
 
 // k is a key of a store.
-func k(text string) repository.ObjectKey {
-	key, err := repository.ParseObjectKey(text)
+func k(text string) ostore.ObjectKey {
+	key, err := ostore.ParseObjectKey(text)
 	if err != nil {
 		panic(err)
 	}
@@ -954,42 +855,15 @@ func k(text string) repository.ObjectKey {
 }
 
 // under is how keys begin, to list them by.
-func under(text string) repository.Prefix {
-	prefix, err := repository.ParsePrefix(text)
+func under(text string) ostore.Prefix {
+	prefix, err := ostore.ParsePrefix(text)
 	if err != nil {
 		panic(err)
 	}
 	return prefix
 }
 
-func TestAKeyIsCheckedOnceAndAPrefixIsNotAKey(t *testing.T) {
-	// a key is parts with / between them, none of them empty, . or ..
-	for _, good := range []string{".ops", "linux-arm64/metadata.db.zst", "a/b/c.opkg"} {
-		if key, err := repository.ParseObjectKey(good); err != nil || key.String() != good {
-			t.Errorf("%q: %v", good, err)
-		}
-	}
-	for _, bad := range []string{"", "/a", "a/", "a//b", "a/../b", "a/.", `a\b`, "a\x00b"} {
-		if _, err := repository.ParseObjectKey(bad); code(err) != "io" {
-			t.Errorf("%q: %v", bad, err)
-		}
-	}
-	// how keys begin: every key, the keys of a directory, or of a name
-	for _, good := range []string{"", "linux-arm64/", "linux-arm64/app", "a/b/"} {
-		if prefix, err := repository.ParsePrefix(good); err != nil || prefix.String() != good {
-			t.Errorf("%q: %v", good, err)
-		}
-	}
-	for _, bad := range []string{"/a", "a//b", "../a", "a/..", `a\`} {
-		if _, err := repository.ParsePrefix(bad); code(err) != "io" {
-			t.Errorf("%q: %v", bad, err)
-		}
-	}
-	if repository.AllKeys().String() != "" || k("a/one").Prefix().String() != "a/one" {
-		t.Error("the prefix of every key, and of one key")
-	}
-
-	// what a repository calls its own objects is said in one place
+func TestWhatARepositoryCallsItsObjectsIsSaidInOnePlace(t *testing.T) {
 	linux := platformOf("linux-arm64")
 	equal(t, "names", []string{
 		repository.MarkerKey().String(), repository.MetadataKey(linux).String(),
@@ -998,7 +872,7 @@ func TestAKeyIsCheckedOnceAndAPrefixIsNotAKey(t *testing.T) {
 		repository.Marker, "linux-arm64/metadata.db.zst",
 		"linux-arm64/app@1.0.0_20261221T093000Z-linux-arm64.opkg", "linux-arm64/",
 	})
-	if !repository.ArchiveKey(idOf("app@1.0.0"), linux).IsArchive() || repository.MetadataKey(linux).IsArchive() {
+	if !repository.IsArchive(repository.ArchiveKey(idOf("app@1.0.0"), linux)) || repository.IsArchive(repository.MetadataKey(linux)) {
 		t.Error("which key is an archive's")
 	}
 }

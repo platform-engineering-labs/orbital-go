@@ -29,13 +29,13 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-west-2
-      - name: A store and a repository in the bucket
+      - name: A repository in the bucket
         env:
           ORBITAL_S3_TEST: s3://orbital-repo-test
         run: |
-          go test -count=1 -v ./repository/s3store/ > live.log || { tail -n 50 live.log; exit 1; }
+          go test -count=1 -v ./repository/ -run 'S3' > live.log || { tail -n 50 live.log; exit 1; }
           # a test that was skipped would pass
-          for test in AStoreInABucket ARepositoryInABucket PublishersInABucketAtOnceLoseNothing; do
+          for test in ARepositoryInAnS3Bucket PublishersInAnS3BucketAtOnceLoseNothing; do
             grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
           done
 
@@ -53,13 +53,13 @@ jobs:
       - uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-      - name: A store and a repository in the bucket
+      - name: A repository in the bucket
         env:
           ORBITAL_GCS_TEST: gs://ops-test.platform.engineering
         run: |
-          go test -count=1 -v ./repository/gcsstore/ > live.log || { tail -n 50 live.log; exit 1; }
+          go test -count=1 -v ./repository/ -run 'GCS' > live.log || { tail -n 50 live.log; exit 1; }
           # a test that was skipped would pass
-          for test in AStoreInABucket ARepositoryInABucket PublishersInABucketAtOnceLoseNothing; do
+          for test in ARepositoryInAGCSBucket PublishersInAGCSBucketAtOnceLoseNothing; do
             grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
           done
 
@@ -81,12 +81,12 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      - name: A store and a repository in the container
+      - name: A repository in the container
         env:
           ORBITAL_AZURE_TEST: ${{ vars.ORBITAL_AZURE_TEST }}
         run: |
-          go test -count=1 -v ./repository/azstore/ > live.log || { tail -n 50 live.log; exit 1; }
+          go test -count=1 -v ./repository/ -run 'Azure' > live.log || { tail -n 50 live.log; exit 1; }
           # a test that was skipped would pass
-          for test in AStoreInAContainer ARepositoryInAContainer PublishersInAContainerAtOnceLoseNothing; do
+          for test in ARepositoryInAnAzureContainer PublishersInAnAzureContainerAtOnceLoseNothing; do
             grep -q -- "^--- PASS: Test${test}" live.log || { echo "::error::Test${test} did not run"; exit 1; }
           done

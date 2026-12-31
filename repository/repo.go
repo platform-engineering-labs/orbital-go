@@ -2,6 +2,7 @@ package repository
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha512"
 	"encoding/hex"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	opki "github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/archive"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // Every change is made to the metadata of one platform, by reading it,
@@ -31,6 +33,12 @@ const (
 	// tries is how many times a change is tried when others change the
 	// repository too.
 	tries = 5
+	// CacheMutable is the Cache-Control of objects that change: metadata and
+	// the repository marker.
+	CacheMutable = "no-cache"
+	// CacheImmutable is the Cache-Control of an archive, whose version and
+	// build time are in its name.
+	CacheImmutable = "public, max-age=31536000, immutable"
 )
 
 // allPlatforms is every platform a repository may have packages for, in the
@@ -111,7 +119,7 @@ type Changed struct {
 type Check struct {
 	// Unlisted is the keys of the archives that the metadata does not list,
 	// in order.
-	Unlisted []ObjectKey
+	Unlisted []ostore.ObjectKey
 	// Missing is the packages the metadata lists that have no archive, or
 	// one of another size, in order.
 	Missing []orbital.ID
@@ -119,19 +127,19 @@ type Check struct {
 
 // Repository is a repository in a store.
 type Repository struct {
-	source Source
+	source ostore.Source
 	// store is the source, if it can be written.
-	store     Store
+	store     ostore.Store
 	publisher opki.Domain
 	name      orbital.Name
 }
 
 // New returns the repository publisher/name in a store, whose root is the
-// repository's. A store that is only a [Source] gives a repository that is
-// only read.
-func New(source Source, named RepositoryName) *Repository {
+// repository's. A store that is only an [ostore.Source] gives a repository
+// that is only read.
+func New(source ostore.Source, named RepositoryName) *Repository {
 	publisher, name := named.Publisher, named.Name
-	store, _ := source.(Store)
+	store, _ := source.(ostore.Store)
 	return &Repository{source: source, store: store, publisher: publisher, name: name}
 }
 
@@ -209,8 +217,8 @@ func unpack(from string, to io.Writer) error {
 
 // Exists reports whether there is a repository in the store.
 func (r *Repository) Exists() (bool, error) {
-	size, err := r.source.Size(MarkerKey())
-	found := size.State != SizeMissing
+	size, err := r.source.Size(context.Background(), MarkerKey())
+	found := size.State != ostore.SizeMissing
 	return found, err
 }
 
@@ -359,15 +367,15 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 	// something was left out of the copy, so that it is tried again: what
 	// did not verify may only have been dated ahead of a clock that was
 	// wrong.
-	var known *Tag
+	var known *ostore.Tag
 	verifiedBefore := false
 	if info, err := os.Stat(kept); err == nil && info.Mode().IsRegular() {
 		if text, err := os.ReadFile(tagPath); err == nil {
 			if tag, against, found := strings.Cut(string(text), "\n"); found && against == trusted {
 				verifiedBefore = true
 				if tag != "" {
-					known = new(Tag)
-					*known = Tag(tag)
+					known = new(ostore.Tag)
+					*known = ostore.Tag(tag)
 				}
 			}
 		}
@@ -378,7 +386,7 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 		return nil, ioAt(dir, err)
 	}
 	defer os.Remove(packed.Name())
-	got, tag, err := r.source.ReadVersioned(MetadataKey(platform), known, packed)
+	got, tag, err := r.source.ReadVersioned(context.Background(), MetadataKey(platform), known, packed)
 	if closing := packed.Close(); err == nil && closing != nil {
 		err = ioAt(packed.Name(), closing)
 	}
@@ -386,9 +394,9 @@ func (r *Repository) RefreshCovering(platform orbital.Platform, kept string, tru
 		return nil, err
 	}
 	switch got {
-	case Unchanged:
+	case ostore.Unchanged:
 		return &PlatformRefresh{State: RefreshUnchanged}, nil
-	case Missing:
+	case ostore.Missing:
 		if err := r.require(); err != nil {
 			return nil, err
 		}
@@ -595,7 +603,7 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 		return "", ioAt(dir, err)
 	}
 	defer os.Remove(fetched.Name())
-	found, err := r.source.Read(ArchiveKey(id, entry.Header.Platform()), fetched)
+	found, err := r.source.Read(context.Background(), ArchiveKey(id, entry.Header.Platform()), fetched)
 	if err == nil {
 		err = fetched.Sync()
 	}
@@ -603,8 +611,7 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 		err = ioAt(dest, closing)
 	}
 	if err != nil {
-		var known *orbital.Error
-		if errors.As(err, &known) {
+		if orbital.CodeOf(err) != "" {
 			return "", err
 		}
 		return "", ioAt(dest, err)
@@ -630,7 +637,7 @@ func (r *Repository) Fetch(entry Entry, dir string) (string, error) {
 }
 
 // writable returns the store, or fails for a repository that is only read.
-func (r *Repository) writable() (Store, error) {
+func (r *Repository) writable() (ostore.Store, error) {
 	if r.store == nil {
 		return nil, errorf(orbital.CodeAccessDenied, "access denied: %s is in a read-only store", r)
 	}
@@ -651,7 +658,8 @@ func (r *Repository) Init() error {
 	if there {
 		return errorf(orbital.CodeRepositoryExists, "repository %s/%s already exists", r.publisher, r.name)
 	}
-	objects, err := store.List(AllKeys())
+	ctx := context.Background()
+	objects, err := store.List(ctx, ostore.AllKeys())
 	if err != nil {
 		return err
 	}
@@ -666,7 +674,7 @@ func (r *Repository) Init() error {
 	}
 	empty.Close()
 	defer os.Remove(empty.Name())
-	return store.Write(MarkerKey(), empty.Name())
+	return store.Write(ctx, MarkerKey(), empty.Name(), ostore.Meta{CacheControl: CacheMutable})
 }
 
 // Reset empties the repository that is in the store: everything in it is
@@ -683,7 +691,8 @@ func (r *Repository) Reset() error {
 	if err := r.require(); err != nil {
 		return err
 	}
-	objects, err := store.List(AllKeys())
+	ctx := context.Background()
+	objects, err := store.List(ctx, ostore.AllKeys())
 	if err != nil {
 		return err
 	}
@@ -691,7 +700,7 @@ func (r *Repository) Reset() error {
 		if object.Key == MarkerKey() {
 			continue
 		}
-		if err := store.Delete(object.Key); err != nil {
+		if err := store.Delete(ctx, object.Key); err != nil {
 			return err
 		}
 	}
@@ -714,7 +723,7 @@ func (r *Repository) sweep(platform orbital.Platform) {
 type draft struct {
 	dir string
 	// tag is the version that was read, or nil if the store had none.
-	tag      *Tag
+	tag      *ostore.Tag
 	metadata *Metadata
 }
 
@@ -740,7 +749,7 @@ func (r *Repository) draft(platform orbital.Platform, make bool) (made *draft, e
 	if err != nil {
 		return nil, ioAt(packed, err)
 	}
-	got, tag, err := r.source.ReadVersioned(MetadataKey(platform), nil, out)
+	got, tag, err := r.source.ReadVersioned(context.Background(), MetadataKey(platform), nil, out)
 	if closing := out.Close(); err == nil && closing != nil {
 		err = ioAt(packed, closing)
 	}
@@ -748,9 +757,9 @@ func (r *Repository) draft(platform orbital.Platform, make bool) (made *draft, e
 		return nil, err
 	}
 	var metadata *Metadata
-	var read *Tag
+	var read *ostore.Tag
 	switch {
-	case got == Found:
+	case got == ostore.Found:
 		file, err := os.Create(path)
 		if err != nil {
 			return nil, ioAt(path, err)
@@ -792,17 +801,17 @@ func (r *Repository) commit(platform orbital.Platform, draft *draft) (bool, erro
 	if err := pack(filepath.Join(draft.dir, "metadata.db"), packed); err != nil {
 		return false, err
 	}
-	when := Absent
+	when := ostore.Absent
 	if draft.tag != nil {
 		// nothing says whether it is still what was read
 		if !draft.tag.Said() {
 			return false, errorf(orbital.CodeInvalidRepository,
 				"the store of %s does not report a version for its metadata, so it cannot be changed without risking the loss of concurrent changes", r)
 		}
-		when = Is(*draft.tag)
+		when = ostore.Is(*draft.tag)
 	}
-	wrote, err := r.store.WriteIf(MetadataKey(platform), packed, when)
-	return wrote == Written, err
+	wrote, err := r.store.WriteIf(context.Background(), MetadataKey(platform), packed, when, ostore.Meta{CacheControl: CacheMutable})
+	return wrote == ostore.Written, err
 }
 
 func (r *Repository) busy(platform orbital.Platform) error {
@@ -810,8 +819,9 @@ func (r *Repository) busy(platform orbital.Platform) error {
 }
 
 func (r *Repository) deleteArchives(platform orbital.Platform, removed []orbital.ID) error {
+	ctx := context.Background()
 	for _, id := range removed {
-		if err := r.store.Delete(ArchiveKey(id, platform)); err != nil {
+		if err := r.store.Delete(ctx, ArchiveKey(id, platform)); err != nil {
 			return err
 		}
 	}
@@ -921,6 +931,7 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 		if err != nil {
 			return nil, err
 		}
+		ctx := context.Background()
 		for _, pkg := range packages {
 			if hasID(pruned.Removed, pkg.id) {
 				continue
@@ -928,9 +939,9 @@ func (r *Repository) publishTo(platform orbital.Platform, packages []offered, ch
 			key := ArchiveKey(pkg.id, platform)
 			// one that was listed is not about to be deleted: any other is
 			// written again, which makes it new
-			size, err := r.store.Size(key)
-			if err == nil && !(hasID(had, pkg.id) && size == (Size{State: SizeKnown, Bytes: pkg.size})) {
-				err = r.store.Write(key, pkg.path)
+			size, err := r.store.Size(ctx, key)
+			if err == nil && !(hasID(had, pkg.id) && size == ostore.Known(pkg.size)) {
+				err = r.store.Write(ctx, key, pkg.path, ostore.Meta{CacheControl: CacheImmutable})
 			}
 			if err != nil {
 				return nil, err
@@ -1129,11 +1140,11 @@ func (r *Repository) Prune(count uint32, platforms []orbital.Platform) ([]Change
 // package taken out this way was not yanked, and can be published again.
 func (r *Repository) Repair(platforms []orbital.Platform) ([]Changed, error) {
 	return r.each(platforms, nil, false, func(platform orbital.Platform, metadata *Metadata) (bool, []orbital.ID, error) {
-		objects, err := r.store.List(PlatformPrefix(platform))
+		objects, err := r.store.List(context.Background(), PlatformPrefix(platform))
 		if err != nil {
 			return false, nil, err
 		}
-		sizes := map[ObjectKey]uint64{}
+		sizes := map[ostore.ObjectKey]uint64{}
 		for _, object := range objects {
 			sizes[object.Key] = object.Size
 		}
@@ -1177,7 +1188,7 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 		id   orbital.ID
 		size uint64
 	}
-	listed := map[ObjectKey]listing{}
+	listed := map[ostore.ObjectKey]listing{}
 	draft, err := r.draft(platform, false)
 	if err != nil {
 		return nil, err
@@ -1196,18 +1207,18 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 			listed[ArchiveKey(id, platform)] = listing{id, entry.Size}
 		}
 	}
-	objects, err := store.List(PlatformPrefix(platform))
+	objects, err := store.List(context.Background(), PlatformPrefix(platform))
 	if err != nil {
 		return nil, err
 	}
-	check := &Check{Unlisted: []ObjectKey{}, Missing: []orbital.ID{}}
+	check := &Check{Unlisted: []ostore.ObjectKey{}, Missing: []orbital.ID{}}
 	for _, object := range objects {
 		entry, found := listed[object.Key]
 		delete(listed, object.Key)
 		switch {
 		case found && entry.size != object.Size:
 			check.Missing = append(check.Missing, entry.id)
-		case !found && object.Key.IsArchive():
+		case !found && IsArchive(object.Key):
 			check.Unlisted = append(check.Unlisted, object.Key)
 		}
 	}
@@ -1224,7 +1235,7 @@ func (r *Repository) Check(platform orbital.Platform) (*Check, error) {
 // An archive is written before the metadata that lists it, so one that is
 // not listed may be a publisher's that has not finished: before is to be
 // long enough ago that none is.
-func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]ObjectKey, error) {
+func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]ostore.ObjectKey, error) {
 	store, err := r.writable()
 	if err != nil {
 		return nil, err
@@ -1232,7 +1243,7 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]ObjectKe
 	if err := r.require(); err != nil {
 		return nil, err
 	}
-	listed := map[ObjectKey]bool{}
+	listed := map[ostore.ObjectKey]bool{}
 	draft, err := r.draft(platform, false)
 	if err != nil {
 		return nil, err
@@ -1247,26 +1258,27 @@ func (r *Repository) GC(platform orbital.Platform, before time.Time) ([]ObjectKe
 			listed[ArchiveKey(id, platform)] = true
 		}
 	}
-	objects, err := store.List(PlatformPrefix(platform))
+	ctx := context.Background()
+	objects, err := store.List(ctx, PlatformPrefix(platform))
 	if err != nil {
 		return nil, err
 	}
-	deleted := []ObjectKey{}
+	deleted := []ostore.ObjectKey{}
 	for _, object := range objects {
-		if !object.Key.IsArchive() || listed[object.Key] || !object.Modified.Before(before) {
+		if !IsArchive(object.Key) || listed[object.Key] || !object.Modified.Before(before) {
 			continue
 		}
 		// looked at again just before it goes: one that was written since
 		// is somebody's who is publishing it
-		still, err := store.List(object.Key.Prefix())
+		still, err := store.List(ctx, object.Key.Prefix())
 		if err != nil {
 			return nil, err
 		}
-		old := slices.ContainsFunc(still, func(now Object) bool {
+		old := slices.ContainsFunc(still, func(now ostore.Object) bool {
 			return now.Key == object.Key && now.Modified.Before(before)
 		})
 		if old {
-			if err := store.Delete(object.Key); err != nil {
+			if err := store.Delete(ctx, object.Key); err != nil {
 				return nil, err
 			}
 			deleted = append(deleted, object.Key)
@@ -1303,7 +1315,7 @@ type Operations interface {
 	// Repair: see [Repository.Repair].
 	Repair(platforms []orbital.Platform) ([]Changed, error)
 	// GC: see [Repository.GC].
-	GC(platform orbital.Platform, before time.Time) ([]ObjectKey, error)
+	GC(platform orbital.Platform, before time.Time) ([]ostore.ObjectKey, error)
 }
 
 var _ Operations = (*Repository)(nil)

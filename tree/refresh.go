@@ -10,6 +10,7 @@ import (
 	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // Refreshing a tree: bringing its publishers' trust snapshots and the copies
@@ -34,11 +35,11 @@ type TrustLookup interface {
 type Backends interface {
 	// Source returns the store that the repository of a trust list entry is
 	// in, to read.
-	Source(entry TrustEntry) (repository.Source, error)
+	Source(entry TrustEntry) (ostore.Source, error)
 	// Store returns the store that the repository of a trust list entry is
 	// published to, to change: where the entry says it publishes, or where
 	// it is.
-	Store(entry TrustEntry) (repository.Store, error)
+	Store(entry TrustEntry) (ostore.Store, error)
 }
 
 // Operator is what a [Backends] also is where a repository of its is not

@@ -9,8 +9,8 @@ import (
 
 	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
-	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // Online is what is outside a tree, reached over the network.
@@ -18,30 +18,21 @@ import (
 // A publisher's trust is read from DNS through Lookup, which answers only
 // with what it has validated: the package engine/dns makes one with opki's
 // resolver. A repository is reached where its address says, with what the
-// machine has for credentials and no more.
+// machine has for credentials and no more. To open repositories in S3,
+// Google Cloud Storage or Azure Blob Storage, import the matching package of
+// ostore-go (s3store, gcsstore or azstore).
 type Online struct {
 	// Lookup is what DNS is read through.
 	Lookup opki.Lookup
-	// Context is what each lookup is made with. Nil is the background.
+	// Context is what each lookup and store call is made with. Nil is the
+	// background.
 	Context context.Context
-	// S3 opens a repository that is in a bucket. It is nil in a program that
-	// does not use package repository/s3store, where such a repository is
-	// [orbital.CodeInvalidRepository].
-	S3 func(ctx context.Context, url string) (repository.Store, error)
-	// GCS opens a repository that is in a bucket of Google Cloud Storage. It
-	// is nil in a program that does not use package repository/gcsstore,
-	// where such a repository is [orbital.CodeInvalidRepository].
-	GCS func(ctx context.Context, url string) (repository.Store, error)
-	// Azure opens a repository that is in a container of Azure Blob Storage.
-	// It is nil in a program that does not use package repository/azstore,
-	// where such a repository is [orbital.CodeInvalidRepository].
-	Azure func(ctx context.Context, url string) (repository.Store, error)
 
 	// clients is the clients that were made, each by where it reaches and
 	// whose credentials it has: one is made once and used for whatever is
 	// asked of that place after.
 	mu      sync.Mutex
-	clients map[string]repository.Source
+	clients map[string]ostore.Source
 }
 
 // ambient is whose credentials a client has. Until credentials are designed
@@ -57,40 +48,22 @@ func (o *Online) Clients() int {
 }
 
 // client returns the client for what is at uri, made if there is none yet.
-// One that can be written to is a [repository.Store] too.
-func (o *Online) client(uri string) (repository.Source, error) {
+// One that can be written to is an [ostore.Store] too.
+func (o *Online) client(uri string) (ostore.Source, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	key := uri + " " + ambient
 	if client, made := o.clients[key]; made {
 		return client, nil
 	}
-	var client repository.Source
+	var client ostore.Source
 	var err error
-	scheme, rest, _ := strings.Cut(uri, "://")
+	scheme, _, _ := strings.Cut(uri, "://")
 	switch scheme {
-	case "file":
-		client = repository.NewFsStore(strings.TrimPrefix(rest, "localhost"))
 	case "https", "http":
-		client, err = repository.NewHTTPSource(uri, repository.HTTPAuth{})
-	case "s3":
-		if o.S3 == nil {
-			return nil, errorf(orbital.CodeInvalidRepository,
-				"%s is an S3 address, but this program was built without S3 support", uri)
-		}
-		client, err = o.S3(o.context(), uri)
-	case "gs":
-		if o.GCS == nil {
-			return nil, errorf(orbital.CodeInvalidRepository,
-				"%s is a Google Cloud Storage address, but this program was built without Cloud Storage support", uri)
-		}
-		client, err = o.GCS(o.context(), uri)
-	case "az":
-		if o.Azure == nil {
-			return nil, errorf(orbital.CodeInvalidRepository,
-				"%s is an Azure Blob Storage address, but this program was built without Blob Storage support", uri)
-		}
-		client, err = o.Azure(o.context(), uri)
+		client, err = ostore.OpenSource(o.context(), uri)
+	case "file", "s3", "gs", "az":
+		client, err = ostore.Open(o.context(), uri)
 	default:
 		return nil, errorf(orbital.CodeInvalidRepository, "%s has an unsupported URL scheme", uri)
 	}
@@ -98,7 +71,7 @@ func (o *Online) client(uri string) (repository.Source, error) {
 		return nil, err
 	}
 	if o.clients == nil {
-		o.clients = map[string]repository.Source{}
+		o.clients = map[string]ostore.Source{}
 	}
 	o.clients[key] = client
 	return client, nil
@@ -129,9 +102,9 @@ func (o *Online) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainTr
 	return opki.ResolveChain(o.context(), o.Lookup, publisher, signer, time.Now())
 }
 
-// Fetch writes the file at a URL to to: over https, or from a bucket where
-// S3 was given. It fails with [orbital.CodeNoSuchPackage] where there is
-// nothing at the URL.
+// Fetch writes the file at a URL to to: over https, or from a bucket whose
+// ostore-go package is imported. It fails with [orbital.CodeNoSuchPackage]
+// where there is nothing at the URL.
 func (o *Online) Fetch(url string, to io.Writer) error {
 	cut := strings.LastIndex(url, "/")
 	scheme, _, isURL := strings.Cut(url, "://")
@@ -145,11 +118,11 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 	if err != nil {
 		return err
 	}
-	object, err := repository.ParseObjectKey(url[cut+1:])
+	object, err := ostore.NewObjectKey(url[cut+1:])
 	if err != nil {
 		return err
 	}
-	found, err := source.Read(object, to)
+	found, err := source.Read(o.context(), object, to)
 	if err != nil {
 		return err
 	}
@@ -163,7 +136,7 @@ func (o *Online) Fetch(url string, to io.Writer) error {
 // published to, to change: where the entry says it publishes, or where it
 // is. A repository that is only read over HTTPS cannot be changed, and is
 // [orbital.CodeInvalidRepository].
-func (o *Online) Store(entry tree.TrustEntry) (repository.Store, error) {
+func (o *Online) Store(entry tree.TrustEntry) (ostore.Store, error) {
 	address := entry.Address
 	if entry.Publish != nil {
 		address = *entry.Publish
@@ -172,7 +145,7 @@ func (o *Online) Store(entry tree.TrustEntry) (repository.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	store, writes := client.(repository.Store)
+	store, writes := client.(ostore.Store)
 	if !writes {
 		return nil, errorf(orbital.CodeInvalidRepository,
 			"%s is an HTTP(S) address, which is read-only: set a separate publish address for the repository", address)
@@ -182,6 +155,6 @@ func (o *Online) Store(entry tree.TrustEntry) (repository.Store, error) {
 
 // Source returns the store that the repository of a trust list entry is in,
 // by what kind its address is.
-func (o *Online) Source(entry tree.TrustEntry) (repository.Source, error) {
+func (o *Online) Source(entry tree.TrustEntry) (ostore.Source, error) {
 	return o.client(entry.Address.URI)
 }

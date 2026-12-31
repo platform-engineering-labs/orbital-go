@@ -22,6 +22,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/solve"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 const built = "20261221T093000Z"
@@ -50,7 +51,7 @@ func mustGet[T any](t testing.TB) func(T, error) T {
 type outside struct {
 	t      testing.TB
 	dir    string
-	stores map[string]*repository.MemoryStore
+	stores map[string]*ostore.MemoryStore
 	trusts map[string]*opki.DomainTrust
 	keys   map[string]*opki.PrivateKey
 	// lookups is the publishers that were looked up, in order.
@@ -78,7 +79,7 @@ func (o *outside) Fetch(url string, to io.Writer) error {
 }
 
 func newOutside(t testing.TB) *outside {
-	return &outside{t: t, dir: t.TempDir(), stores: map[string]*repository.MemoryStore{},
+	return &outside{t: t, dir: t.TempDir(), stores: map[string]*ostore.MemoryStore{},
 		trusts: map[string]*opki.DomainTrust{}, keys: map[string]*opki.PrivateKey{}}
 }
 
@@ -110,7 +111,7 @@ func signer(t testing.TB, publisher string) (*opki.PrivateKey, *opki.DomainTrust
 func (o *outside) publisher(publisher string) {
 	o.t.Helper()
 	o.keys[publisher], o.trusts[publisher] = signer(o.t, publisher)
-	o.stores[publisher+"/main"] = repository.NewMemoryStore()
+	o.stores[publisher+"/main"] = ostore.NewMemoryStore()
 	if err := o.repo(publisher).Init(); err != nil {
 		o.t.Fatal(err)
 	}
@@ -212,14 +213,14 @@ func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainT
 	return all.Clone(), nil
 }
 
-func (o *outside) Store(entry tree.TrustEntry) (repository.Store, error) {
+func (o *outside) Store(entry tree.TrustEntry) (ostore.Store, error) {
 	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
 	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
-func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
+func (o *outside) Source(entry tree.TrustEntry) (ostore.Source, error) {
 	o.reached = append(o.reached, entry.Repository().String())
 	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
@@ -383,7 +384,7 @@ func TestWhatARepositorySwappedIsRefused(t *testing.T) {
 	other, _ := signer(t, "a.example")
 	forged := o.build("a.example", "lib@1.0.0", "linux-arm64", other)
 	key := "linux-arm64/lib@1.0.0_" + built + "-linux-arm64.opkg"
-	if err := o.stores["a.example/main"].Write(k(key), forged); err != nil {
+	if err := o.stores["a.example/main"].Write(context.Background(), k(key), forged, ostore.Meta{}); err != nil {
 		t.Fatal(err)
 	}
 	// It has the header that was listed, so it is told apart by its size, or
@@ -470,8 +471,8 @@ func written(operations []tree.Operation) []string {
 func sizeOf(t *testing.T, o *outside, pkg, on string) uint64 {
 	t.Helper()
 	name, version, _ := strings.Cut(pkg, "@")
-	size, err := o.stores["a.example/main"].Size(k(on + "/" + name + "@" + version + "_" + built + "-" + on + ".opkg"))
-	if err != nil || size.State != repository.SizeKnown {
+	size, err := o.stores["a.example/main"].Size(context.Background(), k(on+"/"+name+"@"+version+"_"+built+"-"+on+".opkg"))
+	if err != nil || size.State != ostore.SizeKnown {
 		t.Fatalf("%+v %v", size, err)
 	}
 	return size.Bytes
@@ -944,7 +945,7 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 	dir := t.TempDir()
 	root := filepath.Join(dir, "repos", "a.example", "main")
 	name, _ := orbital.ParseName("main")
-	repo := repository.New(repository.NewFsStore(root), repository.RepositoryName{Publisher: publisher, Name: name})
+	repo := repository.New(ostore.NewFsStore(root), repository.RepositoryName{Publisher: publisher, Name: name})
 	if err := repo.Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -1006,7 +1007,7 @@ func TestATreeIsRefreshedAndChangedFromDNSAndADirectory(t *testing.T) {
 
 	// a repository in a bucket is not reached without the store for one
 	bucket := mustGet[repository.Address](t)(repository.ParseAddress("s3://bucket/repos/a.example/main"))
-	if _, err := online.Source(tree.NewTrustEntry(bucket, stable)); codeOf(err) != "invalid-repository" {
+	if _, err := online.Source(tree.NewTrustEntry(bucket, stable)); codeOf(err) != "invalid-store" {
 		t.Errorf("%v", err)
 	}
 }
@@ -1213,8 +1214,8 @@ func TestTheProgramIsRunAgainUnderSudoAsItWasRun(t *testing.T) {
 }
 
 // k is a key of a store.
-func k(text string) repository.ObjectKey {
-	key, err := repository.ParseObjectKey(text)
+func k(text string) ostore.ObjectKey {
+	key, err := ostore.NewObjectKey(text)
 	if err != nil {
 		panic(err)
 	}
@@ -1222,8 +1223,8 @@ func k(text string) repository.ObjectKey {
 }
 
 // under is how keys begin, to list them by.
-func under(text string) repository.Prefix {
-	prefix, err := repository.ParsePrefix(text)
+func under(text string) ostore.Prefix {
+	prefix, err := ostore.ParsePrefix(text)
 	if err != nil {
 		panic(err)
 	}

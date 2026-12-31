@@ -3,8 +3,8 @@
 //
 //   - [Metadata] is what a repository says it has for one platform, and in
 //     which channels.
-//   - A [Store] is where a repository is kept: a directory, or a bucket. A
-//     [Source] is one that is only read.
+//   - Stores are read and written through [github.com/platform-engineering-labs/ostore-go]:
+//     a directory, memory, HTTPS, S3, Google Cloud Storage and Azure Blob Storage.
 //   - A [Repository] is a repository in a store: publishing to it, changing
 //     what is in its channels, and reading and fetching from it.
 //

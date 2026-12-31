@@ -16,6 +16,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/archive"
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 var refreshNow = time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
@@ -35,7 +36,7 @@ func mustGet[T any](t testing.TB) func(T, error) T {
 type outside struct {
 	t      testing.TB
 	dir    string
-	stores map[string]*repository.MemoryStore
+	stores map[string]*ostore.MemoryStore
 	trusts map[string]*opki.DomainTrust
 	keys   map[string]*opki.PrivateKey
 	// lookups is the publishers that were looked up, in order.
@@ -51,7 +52,7 @@ func (o *outside) Fetch(url string, _ io.Writer) error {
 }
 
 func newOutside(t testing.TB) *outside {
-	return &outside{t: t, dir: t.TempDir(), stores: map[string]*repository.MemoryStore{},
+	return &outside{t: t, dir: t.TempDir(), stores: map[string]*ostore.MemoryStore{},
 		trusts: map[string]*opki.DomainTrust{}, keys: map[string]*opki.PrivateKey{}}
 }
 
@@ -79,7 +80,7 @@ func (o *outside) publisher(publisher string) {
 		Roots: []opki.KeyID{root.KeyID()}, Certs: []*opki.Certificate{root, issuer, leaf},
 		FetchedAt: refreshNow.Add(-time.Hour), ExpiresAt: refreshNow.Add(time.Hour),
 	}
-	o.stores[publisher+"/main"] = repository.NewMemoryStore()
+	o.stores[publisher+"/main"] = ostore.NewMemoryStore()
 	if err := o.repo(publisher).Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -143,14 +144,14 @@ func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainT
 	return all.Clone(), nil
 }
 
-func (o *outside) Store(entry tree.TrustEntry) (repository.Store, error) {
+func (o *outside) Store(entry tree.TrustEntry) (ostore.Store, error) {
 	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
 	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
-func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
+func (o *outside) Source(entry tree.TrustEntry) (ostore.Source, error) {
 	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}

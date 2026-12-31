@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/archive"
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // Obtained is a package that was got, and is ready to install.
@@ -289,14 +291,14 @@ const saidEvery = 64 * 1024
 // counted is a repository's store, with what is read of a package said as
 // it comes.
 type counted struct {
-	repository.Source
+	ostore.Source
 	tree *tree.Tree
 	id   orbital.ID
 	size uint64
 }
 
-func (c *counted) Read(key repository.ObjectKey, to io.Writer) (bool, error) {
-	return c.Source.Read(key, &counting{to: to, of: c})
+func (c *counted) Read(ctx context.Context, key ostore.ObjectKey, to io.Writer) (bool, error) {
+	return c.Source.Read(ctx, key, &counting{to: to, of: c})
 }
 
 type counting struct {

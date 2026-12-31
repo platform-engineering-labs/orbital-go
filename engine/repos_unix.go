@@ -11,6 +11,7 @@ import (
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // A repository of a tree's trust list: what it has, and changing it.
@@ -354,7 +355,7 @@ func (r *TrustedRepository) Repair() ([]repository.Changed, error) {
 
 // GC deletes the archives of a platform that nothing lists and that were
 // last written before before: see [repository.Repository.GC].
-func (r *TrustedRepository) GC(platform orbital.Platform, before time.Time) ([]repository.ObjectKey, error) {
+func (r *TrustedRepository) GC(platform orbital.Platform, before time.Time) ([]ostore.ObjectKey, error) {
 	opened, err := r.published()
 	if err != nil {
 		return nil, err

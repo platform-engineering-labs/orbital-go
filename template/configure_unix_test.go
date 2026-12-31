@@ -23,6 +23,7 @@ import (
 	"github.com/platform-engineering-labs/orbital-go/template"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 	"github.com/platform-engineering-labs/orbital-go/treefile"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // now is the time a tree is refreshed and changed at, in these tests.
@@ -44,7 +45,7 @@ func mustGet[T any](t testing.TB) func(T, error) T {
 type outside struct {
 	t     testing.TB
 	dir   string
-	store *repository.MemoryStore
+	store *ostore.MemoryStore
 	trust *opki.DomainTrust
 	key   *opki.PrivateKey
 }
@@ -62,7 +63,7 @@ func newOutside(t testing.TB) *outside {
 	root := mustGet[*opki.Certificate](t)(ca.Root(domain, rootKey, at("root")))
 	issuer := mustGet[*opki.Certificate](t)(ca.Issuer(root, rootKey, issuerKey.PublicKeyDER(), at("issuer")))
 	leaf := mustGet[*opki.Certificate](t)(ca.Signer(issuer, issuerKey, signerKey.PublicKeyDER(), at("release")))
-	o := &outside{t: t, dir: t.TempDir(), store: repository.NewMemoryStore(), key: signerKey, trust: &opki.DomainTrust{
+	o := &outside{t: t, dir: t.TempDir(), store: ostore.NewMemoryStore(), key: signerKey, trust: &opki.DomainTrust{
 		Domain: domain, Authority: domain,
 		Roots: []opki.KeyID{root.KeyID()}, Certs: []*opki.Certificate{root, issuer, leaf},
 		FetchedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour),
@@ -138,14 +139,14 @@ func (o *outside) Chain(of opki.Domain, signer opki.KeyID) (*opki.DomainTrust, e
 	return o.trust.Clone(), nil
 }
 
-func (o *outside) Store(entry tree.TrustEntry) (repository.Store, error) {
+func (o *outside) Store(entry tree.TrustEntry) (ostore.Store, error) {
 	if entry.Repository().String() == publisher+"/main" {
 		return o.store, nil
 	}
 	return nil, &orbital.Error{Code: orbital.CodeNoSuchRepository, Message: "no repository " + entry.Repository().String()}
 }
 
-func (o *outside) Source(entry tree.TrustEntry) (repository.Source, error) {
+func (o *outside) Source(entry tree.TrustEntry) (ostore.Source, error) {
 	if entry.Repository().String() == publisher+"/main" {
 		return o.store, nil
 	}
