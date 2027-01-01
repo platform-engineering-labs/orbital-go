@@ -320,6 +320,9 @@ func (t *Tree) refreshOne(state *State, remote Remote, entry TrustEntry, trust *
 //     at now, or that the tree does not have, is looked up again and kept.
 //     Where it is offline, nothing is looked up, and the snapshot the tree
 //     has is used however old it is.
+//   - Where it is. A repository that was added by its short name is found
+//     again by its publisher's records, as [Tree.Located] does it, and one
+//     that has moved is read whole from where it is now.
 //   - The signers. Before what a repository lists is verified, the
 //     certificates of the keys that signed it, which the snapshot does not
 //     have, are looked up and kept with it.
@@ -337,7 +340,10 @@ func (t *Tree) refreshOne(state *State, remote Remote, entry TrustEntry, trust *
 // as reading the trust list does. One repository fails with
 // [orbital.CodeNoTrust] where the security is offline and the tree has no
 // snapshot of the publisher, with [orbital.CodeTrustLookup] where the trust
-// could not be looked up, and as [Remote] and
+// could not be looked up, or the records of where a repository is, with
+// [orbital.CodeNoSuchRepository] and [orbital.CodeInvalidRepository] where
+// the publisher's records no longer say where a repository that was added by
+// its short name is, and as [Remote] and
 // [repository.Repository.Refresh] do.
 func (t *Tree) Refresh(remote Remote, now time.Time) (*RefreshReport, error) {
 	if err := t.writable(); err != nil {
@@ -365,6 +371,11 @@ func (t *Tree) Refresh(remote Remote, now time.Time) (*RefreshReport, error) {
 		trust := trusts[publisher]
 		if trust == nil {
 			trust, one.Err = t.trustOf(state, remote, publisher, now)
+		}
+		if one.Err == nil {
+			trusts[publisher] = trust
+			// where it is now, before anything is read from there
+			entry, one.Err = t.Located(remote, entry)
 		}
 		if one.Err == nil {
 			one.Platforms, trust, one.Err = t.refreshOne(state, remote, entry, trust, policy)

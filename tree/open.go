@@ -72,6 +72,9 @@ type Tree struct {
 	progress Progress
 	// logger is where what is done is logged, or nil for nowhere.
 	logger *slog.Logger
+	// located is where the repositories that were added by their short
+	// names were found, for as long as the tree is open.
+	located located
 	// lock is held for as long as the tree is open to be changed.
 	lock *os.File
 }

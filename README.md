@@ -96,6 +96,13 @@ from an `ostore.Source` and writes to an `ostore.Store`, with keys checked once 
 `repository.Operations`, which is the repository in a store unless what opens the stores is a
 `tree.Operator` and says otherwise.
 
+A repository is added to a tree by its address, or by its short name, `publisher/reponame`:
+`orbital.ResolveRepository` finds where it is by the publisher's records in DNS, and
+`tree.NamedTrustEntry` is its entry. The tree keeps the short name, and finds where the
+repository is again each time it reaches it, so that it follows a repository its publisher
+moves. What looks up trust says where a publisher's repositories are by being a
+`tree.RepositoryLookup` too, as `engine.Online` is.
+
 The model, `archive`, `solve`, `repository`, `tree` and `engine` are Go alone: they are built
 with no tags and no cgo, `CGO_ENABLED=0` too, and `repository` and `tree` keep what they keep
 with a SQLite that is Go too. Cloud stores live in `ostore-go`'s own subpackages (`s3store`,

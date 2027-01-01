@@ -102,6 +102,16 @@ func (o *Online) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainTr
 	return opki.ResolveChain(o.context(), o.Lookup, publisher, signer, time.Now())
 }
 
+// Repositories returns the records a publisher has of where its repositories
+// are, looked up now.
+func (o *Online) Repositories(publisher opki.Domain) ([]opki.Repo, error) {
+	found, err := opki.ResolveRepos(o.context(), o.Lookup, publisher, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return found.Records, nil
+}
+
 // Fetch writes the file at a URL to to: over https, or from a bucket whose
 // ostore-go package is imported. It fails with [orbital.CodeNoSuchPackage]
 // where there is nothing at the URL.

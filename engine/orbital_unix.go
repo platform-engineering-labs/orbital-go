@@ -896,6 +896,21 @@ func (o *Orbital) AddRepository(entry tree.TrustEntry) error {
 	return o.change(func(state *tree.State) error { return state.AddRepository(entry) })
 }
 
+// ResolveRepository returns where the repository named is, by the records
+// its publisher has in DNS, looked up now: see [tree.Tree.Resolve]. It is
+// how a repository is added by its short name: what is found is the address
+// of a [tree.NamedTrustEntry]. It fails as [tree.Tree.Resolve] does, and
+// with [orbital.CodeInvalidRequest] where the tree's security is offline,
+// which looks nothing up.
+func (o *Orbital) ResolveRepository(named repository.RepositoryName) (repository.Address, error) {
+	if o.tree.Security() == tree.SecurityOffline {
+		return repository.Address{}, errorf(orbital.CodeInvalidRequest,
+			"%s: a repository is added by its short name by looking up where it is, which is not done with "+
+				"the security `offline`: give its address instead", named)
+	}
+	return o.tree.Resolve(o.remote, named)
+}
+
 // UpdateRepository changes a repository of the trust list.
 func (o *Orbital) UpdateRepository(entry tree.TrustEntry) error {
 	return o.change(func(state *tree.State) error { return state.UpdateRepository(entry) })
@@ -1041,6 +1056,8 @@ func (n noRemote) Trust(opki.Domain, *opki.DomainTrust) (*opki.DomainTrust, erro
 }
 
 func (n noRemote) Chain(opki.Domain, opki.KeyID) (*opki.DomainTrust, error) { return nil, n.none() }
+
+func (n noRemote) Repositories(opki.Domain) ([]opki.Repo, error) { return nil, n.none() }
 
 func (n noRemote) Source(tree.TrustEntry) (ostore.Source, error) { return nil, n.none() }
 

@@ -3,6 +3,34 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## Unreleased
+
+Added:
+
+- **A repository is added to a tree by its short name,** `publisher/reponame`. Where it is is
+  found by the records its publisher has in DNS, which opki looks up and DNSSEC validates:
+  `Orbital.ResolveRepository` finds it, and `tree.NamedTrustEntry` is its entry. Adding one by
+  its address is as it was.
+  - **The short name is what the tree keeps, and where the repository is is found again each
+    time** its store is opened: to refresh it, to fetch an archive, to list everything it has,
+    to fetch a package without installing it, and to change it. A publisher's records are
+    looked up once while a tree is open. One that was added by its address is never looked up.
+  - **A repository that its publisher moves is followed.** The tree says so once, as a warning
+    and to what listens, as the event `tree.EventMoved`, keeps the new address, and reads the
+    repository's metadata whole from the new place. Nothing about verifying changes: what is
+    read is verified against the publisher's keys wherever it came from.
+  - **With the security `offline` nothing is looked up,** and the repository is where it was
+    last found. One is not added by its short name with it: that is `invalid-request`.
+  - **Records that cannot be looked up are `trust-lookup`,** as a publisher's trust that
+    cannot be is. A record that is gone is `no-such-repository`, and one that has come to say
+    another repository is `invalid-repository`. At a refresh that repository is not refreshed
+    and the others are, and its entry and what the tree has of it stay.
+- In `tree`: the interface `RepositoryLookup`, which what looks up trust also is where it
+  says where a publisher's repositories are, and which `engine.Online` is; `Tree.Resolve` and
+  `Tree.Located`; `Provided.Repositories`; and `Event.From` and `Event.To`.
+  - A `tree.Remote` that is not a `RepositoryLookup` finds no repository by its short name:
+    that is `invalid-request`. What wraps another `Remote` is to hand `Repositories` on to it.
+
 ## v0.17.1 - 2027-01-01
 
 Changed:

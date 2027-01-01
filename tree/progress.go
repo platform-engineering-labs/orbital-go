@@ -23,6 +23,11 @@ const (
 	// EventRefreshed is a repository that was refreshed, or could not be:
 	// Refreshed says what it gave.
 	EventRefreshed EventKind = "refreshed"
+	// EventMoved is a repository that was added by its short name and is
+	// not where it was last found: its publisher moved it, and the tree
+	// follows. Repository says which, From where it was last found, and To
+	// where it is now.
+	EventMoved EventKind = "moved"
 	// EventCached is a package that is to be installed, was in the cache,
 	// and verified: ID says which.
 	EventCached EventKind = "cached"
@@ -48,6 +53,9 @@ type Event struct {
 	Repository repository.RepositoryName
 	// Refreshed is what refreshing a repository gave.
 	Refreshed *RepositoryRefresh
+	// From is where a repository that moved was last found, and To where it
+	// is now.
+	From, To repository.Address
 	// ID is the package.
 	ID orbital.ID
 	// Fetched is how many bytes have come, and Size the size of the

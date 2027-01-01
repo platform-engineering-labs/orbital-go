@@ -62,7 +62,11 @@ type copied struct {
 func fresh(t *tree.Tree, remote tree.Remote, entry tree.TrustEntry, of []orbital.Platform, dir string,
 	trust *opki.DomainTrust, policy opki.VerifyPolicy) ([]copied, *opki.DomainTrust, error) {
 	offline := t.Security() == tree.SecurityOffline
-	source, err := remote.Source(entry)
+	at, err := t.Located(remote, entry)
+	if err != nil {
+		return nil, trust, err
+	}
+	source, err := remote.Source(at)
 	if err != nil {
 		return nil, trust, err
 	}
@@ -193,9 +197,18 @@ func (r *TrustedRepository) Name() repository.RepositoryName { return r.entry.Re
 // Entry returns its entry in the trust list, as it was when this was had.
 func (r *TrustedRepository) Entry() tree.TrustEntry { return r.entry }
 
-// published returns what changes the repository, where it is published to.
+// published returns what changes the repository, where it is published to:
+// where its entry says it is published, or else where it is, which of one
+// that was added by its short name is where it is found now.
 func (r *TrustedRepository) published() (repository.Operations, error) {
-	return tree.Operations(r.remote, r.entry)
+	if r.entry.Publish != nil {
+		return tree.Operations(r.remote, r.entry)
+	}
+	entry, err := r.tree.Located(r.remote, r.entry)
+	if err != nil {
+		return nil, err
+	}
+	return tree.Operations(r.remote, entry)
 }
 
 // Contents returns what it has, in the order of the platforms, and then as

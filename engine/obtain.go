@@ -246,7 +246,11 @@ func obtainOne(t *tree.Tree, remote tree.Remote, entries []tree.TrustEntry, acce
 			}) {
 				continue
 			}
-			source, err := remote.Source(entry)
+			at, err := t.Located(remote, entry)
+			if err != nil {
+				return nil, err
+			}
+			source, err := remote.Source(at)
 			if err != nil {
 				return nil, err
 			}

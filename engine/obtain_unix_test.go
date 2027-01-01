@@ -63,6 +63,28 @@ type outside struct {
 	reached []string
 	// at is the files there are at URLs.
 	at map[string]string
+	// records is the records a publisher has of where its repositories are.
+	records map[string][]opki.Repo
+	// recordsDown is whether the records cannot be looked up.
+	recordsDown bool
+	// recordLookups is the publishers whose records were looked up, in
+	// order.
+	recordLookups []string
+	// places is the repositories there are at addresses, which come before
+	// those there are by name.
+	places map[string]*ostore.MemoryStore
+	// reachedAt is the addresses whose stores were asked for, in order.
+	reachedAt []string
+}
+
+// Repositories gives the records a publisher has of where its repositories
+// are, as they are in DNS.
+func (o *outside) Repositories(publisher opki.Domain) ([]opki.Repo, error) {
+	o.recordLookups = append(o.recordLookups, publisher.String())
+	if o.recordsDown {
+		return nil, errors.New("the name servers cannot be reached")
+	}
+	return o.records[publisher.String()], nil
 }
 
 func (o *outside) Fetch(url string, to io.Writer) error {
@@ -214,6 +236,13 @@ func (o *outside) Chain(publisher opki.Domain, signer opki.KeyID) (*opki.DomainT
 }
 
 func (o *outside) Store(entry tree.TrustEntry) (ostore.Store, error) {
+	address := entry.Address
+	if entry.Publish != nil {
+		address = *entry.Publish
+	}
+	if store, ok := o.places[address.URI]; ok {
+		return store, nil
+	}
 	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}
@@ -222,6 +251,10 @@ func (o *outside) Store(entry tree.TrustEntry) (ostore.Store, error) {
 
 func (o *outside) Source(entry tree.TrustEntry) (ostore.Source, error) {
 	o.reached = append(o.reached, entry.Repository().String())
+	o.reachedAt = append(o.reachedAt, entry.Address.URI)
+	if store, ok := o.places[entry.Address.URI]; ok {
+		return store, nil
+	}
 	if store, ok := o.stores[entry.Repository().String()]; ok {
 		return store, nil
 	}

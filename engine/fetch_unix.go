@@ -182,7 +182,11 @@ func FetchPackages(t *tree.Tree, remote tree.Remote, requirements []orbital.Requ
 	var fetched []string
 	for _, one := range chosen {
 		id, at := one.id, one.at
-		source, err := remote.Source(at.entry)
+		now, err := t.Located(remote, at.entry)
+		if err != nil {
+			return nil, err
+		}
+		source, err := remote.Source(now)
 		if err != nil {
 			return nil, err
 		}

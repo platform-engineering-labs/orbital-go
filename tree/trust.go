@@ -22,10 +22,12 @@ import (
 // TrustEntry is a repository in a tree's trust list.
 type TrustEntry struct {
 	// Address is where the repository is, which says whose it is and its
-	// name.
+	// name. Of one that was added by its short name, it is where the
+	// repository was last found.
 	Address repository.Address
-	// Shorthand is whether it was added by its shorthand,
-	// publisher/reponame, so that where it is can be looked up again.
+	// Shorthand is whether it was added by its short name,
+	// publisher/reponame: where it is is then looked up again each time the
+	// tree reaches it, and Address is only the last place it was found.
 	Shorthand bool
 	// Publish is where to publish to, if that is somewhere else, or nil.
 	Publish *repository.Address
@@ -54,6 +56,15 @@ type TrustEntry struct {
 // what the machine has for credentials.
 func NewTrustEntry(address repository.Address, channels ...repository.Channel) TrustEntry {
 	return TrustEntry{Address: address, Channels: channels, Enabled: true}
+}
+
+// NamedTrustEntry returns an entry for the repository that was added by its
+// short name and found at address: as [NewTrustEntry], and found again each
+// time the tree reaches it.
+func NamedTrustEntry(address repository.Address, channels ...repository.Channel) TrustEntry {
+	entry := NewTrustEntry(address, channels...)
+	entry.Shorthand = true
+	return entry
 }
 
 // Repository returns which repository it is the entry of.
@@ -152,6 +163,20 @@ func (s *State) AddRepository(entry TrustEntry) error { return s.putRepository(e
 // for its repository. It fails as [State.AddRepository] does, but with
 // [orbital.CodeNoSuchRepository] if the repository is not in the list.
 func (s *State) UpdateRepository(entry TrustEntry) error { return s.putRepository(entry, true) }
+
+// moveRepository keeps where a repository that was added by its short name
+// is now, in the place of where it was last found. Nothing else of its entry
+// changes. It is not a change that anybody asked for, so it is made while a
+// transaction is open too, as a refresh is. It fails with
+// [orbital.CodeInvalidRepository] if the address is of another repository.
+func (s *State) moveRepository(named repository.RepositoryName, address repository.Address) error {
+	if address.Repository() != named {
+		return errorf(orbital.CodeInvalidRepository, "invalid repository: %s is not the address of %s", address, named)
+	}
+	_, err := s.db.Exec("UPDATE repository SET address = ?3 WHERE publisher = ?1 AND name = ?2 AND shorthand",
+		named.Publisher.String(), named.Name.String(), address.URI)
+	return wrapState(err)
+}
 
 // RemoveRepository takes a repository out of the trust list, and returns its
 // entry. The publisher's trust snapshot goes with the publisher's last
