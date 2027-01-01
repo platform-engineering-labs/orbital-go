@@ -203,6 +203,70 @@
     }
   },
   {
+    "name": "a-repository-by-its-short-name",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    name = \"a.example/main\"\n    channels { \"stable\" }\n    priority = 3\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "ok",
+      "said": "---",
+      "platform": "linux-arm64",
+      "security": "default",
+      "history": 5,
+      "repositories": [
+        "a.example/main channels=stable priority=3 prune=0 enabled=true publish=- fetch-credential=- publish-credential=-"
+      ],
+      "packages": []
+    }
+  },
+  {
+    "name": "a-repository-with-an-address-and-a-name",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    name = \"a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-repository-with-neither-an-address-nor-a-name",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "pkl"
+    }
+  },
+  {
+    "name": "a-short-name-that-is-not-one",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    name = \"main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-short-name-that-is-an-address",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    name = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-repository-given-by-its-short-name-and-by-where-it-is",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n  new {\n    name = \"a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-short-name-that-publishes-to-another-repository",
+    "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    name = \"a.example/main\"\n    publish = \"s3://bucket/a.example/other\"\n    channels { \"stable\" }\n  }\n}\n",
+    "machine": "linux-arm64",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
     "name": "an-address-with-a-user-in-it",
     "text": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://user:secret@r.example/a.example/main\"\n    channels { \"stable\" }\n  }\n}\n",
     "machine": "linux-arm64",

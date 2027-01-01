@@ -65,8 +65,13 @@ func (i *Intent) Record() *tree.RecordedIntent {
 			row("setting", name, "", compactJSON(value))
 		}
 	}
+	// as they are written: those given by where they are, and then those
+	// given by their short names
 	for _, entry := range i.Said.Repositories {
 		row("repository", entry.Repository().String(), "", compactJSON(repositoryValue(entry)))
+	}
+	for _, named := range i.Said.Named {
+		row("repository", named.Name.String(), "", compactJSON(namedValue(named)))
 	}
 	for _, request := range i.Said.Packages {
 		row("package", request.Reference.String(), "", request.String())

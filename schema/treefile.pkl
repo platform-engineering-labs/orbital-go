@@ -19,7 +19,7 @@
 ///   channel: "stable"|"beta" = "stable"
 /// }
 ///
-/// repositories { new { address = "…"; channels { properties.channel } } }
+/// repositories { new { name = "…"; channels { properties.channel } } }
 /// ```
 ///
 /// It still reads nothing: whoever applies it writes the values into a
@@ -48,10 +48,19 @@ security: ("default"|"offline")?
 history: UInt16?
 
 /// A repository the tree takes packages from.
+///
+/// It is given by where it is, `address`, or by its short name, `name`: one
+/// of the two, and not both.
 class Repository {
   /// Where it is: a URI that ends in the publisher and the repository's
-  /// name.
-  address: String
+  /// name. It is used as it is given, and nothing is looked up.
+  address: String?((this == null) != (name == null))
+
+  /// Its short name, `publisher/reponame`. Where it is is found by the
+  /// records its publisher has in DNS, when the Treefile is applied and
+  /// again each time the tree uses the repository, so that the tree
+  /// follows it where its publisher moves it.
+  name: String?
 
   /// Where to publish to, if that is somewhere else.
   publish: String?

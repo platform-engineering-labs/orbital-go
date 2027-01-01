@@ -44,6 +44,37 @@ func repositoriesOf(lookup any, publisher opki.Domain) ([]opki.Repo, error) {
 		publisher)
 }
 
+// RepositoryRecords returns the records a publisher has of where its
+// repositories are, looked up now through what reaches outside a tree. It
+// fails with [orbital.CodeTrustLookup] where they could not be looked up,
+// and with [orbital.CodeInvalidRequest] where what reaches outside does not
+// look them up.
+func RepositoryRecords(remote Remote, publisher opki.Domain) ([]opki.Repo, error) {
+	found, err := repositoriesOf(remote, publisher)
+	if errors.Is(err, orbital.CodeInvalidRequest) {
+		// nothing was looked up: there is nothing to look up with
+		return nil, err
+	}
+	if err != nil {
+		return nil, lookupFailed(publisher, "its repository records could not be looked up: "+err.Error())
+	}
+	return found, nil
+}
+
+// SetRepositoryRecords gives the tree records that were looked up before
+// there was a tree, so that it does not look them up again while it is
+// open.
+func (t *Tree) SetRepositoryRecords(records map[opki.Domain][]opki.Repo) {
+	t.located.mu.Lock()
+	defer t.located.mu.Unlock()
+	if t.located.records == nil {
+		t.located.records = map[opki.Domain][]opki.Repo{}
+	}
+	for publisher, found := range records {
+		t.located.records[publisher] = found
+	}
+}
+
 // located is what was found while a tree is open: a publisher's records are
 // looked up once, and a repository is found once.
 type located struct {
@@ -73,14 +104,9 @@ func (t *Tree) resolve(remote Remote, named repository.RepositoryName) (reposito
 	publisher := named.Publisher
 	records, looked := t.located.records[publisher]
 	if !looked {
-		found, err := repositoriesOf(remote, publisher)
-		if errors.Is(err, orbital.CodeInvalidRequest) {
-			// nothing was looked up: there is nothing to look up with
-			return repository.Address{}, err
-		}
+		found, err := RepositoryRecords(remote, publisher)
 		if err != nil {
-			return repository.Address{}, lookupFailed(publisher,
-				"its repository records could not be looked up: "+err.Error())
+			return repository.Address{}, err
 		}
 		t.Logger().Debug("fetched the repository records of a publisher", "publisher", publisher.String())
 		if t.located.records == nil {

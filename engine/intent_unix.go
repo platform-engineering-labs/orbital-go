@@ -10,6 +10,7 @@ import (
 	"time"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 )
 
@@ -152,6 +153,7 @@ func (o Open) laidOver(ctx context.Context, over *Treefile) (*Orbital, error) {
 	}
 	o.Writable = true
 	o.ManagedRepositories, o.Managed = nil, false
+	said := o.Security
 	opened, err := o.Open(ctx)
 	if err != nil {
 		return nil, err
@@ -177,11 +179,26 @@ func (o Open) laidOver(ctx context.Context, over *Treefile) (*Orbital, error) {
 		if over.HasHistory {
 			config.History = over.History
 		}
+		// where what is given by its short name is, before anything changes
+		security := config.Security
+		if said != "" {
+			security = said
+		}
+		has, err := opened.Repositories()
+		if err != nil {
+			return err
+		}
+		found, err := trustEntriesOf(over, has, security, func(name repository.RepositoryName) (repository.Address, error) {
+			return opened.tree.Resolve(opened.remote, name)
+		})
+		if err != nil {
+			return err
+		}
 		if err := opened.tree.SetConfig(config); err != nil {
 			return err
 		}
 		return opened.state(func(state *tree.State) error {
-			for _, entry := range over.Repositories {
+			for _, entry := range found {
 				has, err := state.Repository(entry.Repository())
 				if err != nil {
 					return err

@@ -30,6 +30,22 @@ Added:
   `Tree.Located`; `Provided.Repositories`; and `Event.From` and `Event.To`.
   - A `tree.Remote` that is not a `RepositoryLookup` finds no repository by its short name:
     that is `invalid-request`. What wraps another `Remote` is to hand `Repositories` on to it.
+- **A Treefile gives a repository by its short name,** its `name`, where it gave one by its
+  `address` alone: one of the two. `Treefile.Named` has them, each an
+  `engine.NamedRepository`, and `Treefile.Repositories` are those that are given by where
+  they are.
+  - **Applying it adds the repository as one is added by its short name,** by the same
+    lookup. One that is not found fails before anything is changed, and before a tree is
+    made: `no-such-repository`, `invalid-repository` or `trust-lookup`. With the security
+    `offline` one the tree does not have by its name already is `invalid-request`, and one
+    it has is where it was last found.
+  - **The tree's intent keeps the name,** and not where the repository was found: a
+    repository that moves does not make the same Treefile a change, the intent is written
+    out with `name`, and applying it again finds the repository afresh.
+  - **A layer gives a repository as it gives it,** by its name or by where it is, whichever
+    way it was given before. In one Treefile a repository is listed once.
+  - In `tree`: `RepositoryRecords` and `Tree.SetRepositoryRecords`, by which what was looked
+    up before a tree was made is the tree's.
 
 ## v0.17.1 - 2027-01-01
 

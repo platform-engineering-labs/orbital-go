@@ -1158,6 +1158,247 @@
     }
   },
   {
+    "name": "a-repository-is-given-by-its-short-name",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "channels": [
+              "stable"
+            ],
+            "name": "b.example/more",
+            "priority": 2
+          },
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          },
+          {
+            "channels": [
+              "stable"
+            ],
+            "name": "b.example/more",
+            "priority": 2
+          }
+        ]
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels {\n      \"stable\"\n    }\n  }\n  new {\n    name = \"b.example/more\"\n    channels {\n      \"stable\"\n    }\n    priority = 2\n  }\n}\n\npackages {}\n",
+      "rows": [
+        [
+          "repository",
+          "a.example/main",
+          "",
+          "{\"address\":\"https://r.example/a.example/main\",\"channels\":[\"stable\"]}"
+        ],
+        [
+          "repository",
+          "b.example/more",
+          "",
+          "{\"channels\":[\"stable\"],\"name\":\"b.example/more\",\"priority\":2}"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-layer-gives-by-its-short-name-what-was-given-by-where-it-is",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          }
+        ]
+      },
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "channels": [
+              "beta"
+            ],
+            "name": "a.example/main"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "packages": [],
+        "repositories": [
+          {
+            "channels": [
+              "beta"
+            ],
+            "name": "a.example/main"
+          }
+        ]
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    name = \"a.example/main\"\n    channels {\n      \"beta\"\n    }\n  }\n}\n\npackages {}\n",
+      "rows": [
+        [
+          "repository",
+          "a.example/main",
+          "",
+          "{\"channels\":[\"beta\"],\"name\":\"a.example/main\"}"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-layer-gives-by-where-it-is-what-was-given-by-its-short-name",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "channels": [
+              "beta"
+            ],
+            "name": "a.example/main"
+          }
+        ]
+      },
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "ok",
+      "value": {
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          }
+        ]
+      },
+      "pkl": "amends \"orbital:/treefile.pkl\"\n\nrepositories {\n  new {\n    address = \"https://r.example/a.example/main\"\n    channels {\n      \"stable\"\n    }\n  }\n}\n\npackages {}\n",
+      "rows": [
+        [
+          "repository",
+          "a.example/main",
+          "",
+          "{\"address\":\"https://r.example/a.example/main\",\"channels\":[\"stable\"]}"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "a-repository-given-both-ways-in-one-treefile-is-refused",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ]
+          },
+          {
+            "channels": [
+              "stable"
+            ],
+            "name": "a.example/main"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-repository-with-an-address-and-a-name-is-refused",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "address": "https://r.example/a.example/main",
+            "channels": [
+              "stable"
+            ],
+            "name": "a.example/main"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-repository-with-neither-is-refused",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "channels": [
+              "stable"
+            ]
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
+    "name": "a-short-name-that-is-not-one-is-refused",
+    "said": [
+      {
+        "packages": [],
+        "repositories": [
+          {
+            "channels": [
+              "stable"
+            ],
+            "name": "main"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "result": "invalid-treefile"
+    }
+  },
+  {
     "name": "a-layer-that-is-no-treefile-is-refused",
     "said": [
       {},

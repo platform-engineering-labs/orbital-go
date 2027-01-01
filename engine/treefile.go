@@ -55,8 +55,13 @@ type Treefile struct {
 	// HasHistory: where it is not said, it is [DefaultHistory].
 	History    uint16
 	HasHistory bool
-	// Repositories are the tree's repositories: all of them.
+	// Repositories are the tree's repositories that are given by where
+	// they are. With Named they are all of the tree's repositories.
 	Repositories []tree.TrustEntry
+	// Named are the tree's repositories that are given by their short
+	// names, publisher/reponame: where each is is found when the Treefile
+	// is applied, and again each time the tree reaches it.
+	Named []NamedRepository
 	// Packages are the tree's packages, each with its publisher: these and
 	// what they need are all the tree has.
 	Packages []orbital.Request
@@ -437,16 +442,22 @@ func (file *Treefile) readInto(evaluated any, cameTo map[string]any, beside stri
 		return err
 	}
 	for _, value := range repositories {
-		entry, err := treefileRepository(value)
+		entry, byName, err := treefileRepository(value)
 		if err != nil {
 			return err
 		}
 		if slices.ContainsFunc(file.Repositories, func(other tree.TrustEntry) bool {
 			return other.Repository() == entry.Repository()
+		}) || slices.ContainsFunc(file.Named, func(other NamedRepository) bool {
+			return other.Name == entry.Repository()
 		}) {
 			return invalidTreefile("repository %s is listed more than once", entry.Repository())
 		}
-		file.Repositories = append(file.Repositories, entry)
+		if byName {
+			file.Named = append(file.Named, namedOf(entry))
+		} else {
+			file.Repositories = append(file.Repositories, entry)
+		}
 	}
 
 	packages, err := top.list("packages")
@@ -497,24 +508,120 @@ func (file *Treefile) readInto(evaluated any, cameTo map[string]any, beside stri
 	return file.Validate()
 }
 
-// treefileRepository reads a repository of a Treefile.
-func treefileRepository(value any) (tree.TrustEntry, error) {
-	none := tree.TrustEntry{}
+// NamedRepository is a repository a Treefile gives by its short name,
+// publisher/reponame, and not by where it is: everything an entry of the
+// trust list has but its address, which is found when the Treefile is
+// applied.
+type NamedRepository struct {
+	// Name is which repository.
+	Name repository.RepositoryName
+	// Publish is where to publish to, if that is somewhere else than where
+	// it is found, or nil.
+	Publish *repository.Address
+	// Channels are the channels the tree takes packages from, at least one.
+	Channels []repository.Channel
+	// Priority is which repository comes first: a lower number does.
+	Priority uint32
+	// Prune is how many versions of a package a publish keeps. 0 keeps them
+	// all.
+	Prune uint32
+	// Enabled is whether the tree uses it.
+	Enabled bool
+	// FetchCredential is the name of the credential to fetch with, if
+	// HasFetchCredential.
+	FetchCredential    string
+	HasFetchCredential bool
+	// PublishCredential is the name of the credential to publish with, if
+	// HasPublishCredential.
+	PublishCredential    string
+	HasPublishCredential bool
+}
+
+// At returns its entry in a trust list, found at address: one that was
+// added by its short name, as [tree.NamedTrustEntry] is.
+func (n NamedRepository) At(address repository.Address) tree.TrustEntry {
+	return tree.TrustEntry{
+		Address: address, Shorthand: true, Publish: n.Publish, Channels: n.Channels,
+		Priority: n.Priority, Prune: n.Prune, Enabled: n.Enabled,
+		FetchCredential: n.FetchCredential, HasFetchCredential: n.HasFetchCredential,
+		PublishCredential: n.PublishCredential, HasPublishCredential: n.HasPublishCredential,
+	}
+}
+
+// Validate fails as [tree.TrustEntry.Validate] does.
+func (n NamedRepository) Validate() error { return n.At(nowhere(n.Name)).Validate() }
+
+// nowhere is an address that stands for where a repository that is given by
+// its short name is, for as long as only the rest of its entry is wanted.
+// It is never kept and never opened.
+func nowhere(name repository.RepositoryName) repository.Address {
+	return repository.Address{
+		Kind: repository.KindFile, URI: "file:///" + name.String(),
+		Publisher: name.Publisher, Name: name.Name,
+	}
+}
+
+// namedOf returns the repository an entry is of, as one given by its short
+// name: the entry without where it is.
+func namedOf(entry tree.TrustEntry) NamedRepository {
+	return NamedRepository{
+		Name: entry.Repository(), Publish: entry.Publish, Channels: entry.Channels,
+		Priority: entry.Priority, Prune: entry.Prune, Enabled: entry.Enabled,
+		FetchCredential: entry.FetchCredential, HasFetchCredential: entry.HasFetchCredential,
+		PublishCredential: entry.PublishCredential, HasPublishCredential: entry.HasPublishCredential,
+	}
+}
+
+// treefileRepository reads a repository of a Treefile: its entry, and
+// whether it is given by its short name, when the entry's address stands
+// for where it is and is not it.
+func treefileRepository(value any) (tree.TrustEntry, bool, error) {
+	entry, byName, err := readRepository(value)
+	return entry, byName, err
+}
+
+func readRepository(value any) (none tree.TrustEntry, byName bool, err error) {
 	f, err := fieldsOf(value, "a repository")
 	if err != nil {
-		return none, err
+		return none, false, err
 	}
 	text, said, err := f.text("address")
 	if err != nil {
-		return none, err
+		return none, false, err
 	}
-	if !said {
-		return none, invalidTreefile("`address` is required in a repository")
-	}
-	address, err := repository.ParseAddress(text)
+	short, named, err := f.text("name")
 	if err != nil {
-		return none, err
+		return none, false, err
 	}
+	// by where it is or by its short name: one of the two
+	var address repository.Address
+	switch {
+	case said && named:
+		return none, false, invalidTreefile("repository %s is given both an `address` and a `name`: a repository is given by where it is or by its short name, and not both", short)
+	case !said && !named:
+		return none, false, invalidTreefile("a repository is given an `address`, where it is, or a `name`, its short name `publisher/reponame`")
+	case named:
+		name, err := repository.ParseRepositoryName(short)
+		if err != nil {
+			return none, false, invalidTreefile("the `name` of a repository is its short name, `publisher/reponame`: %q is not one", short)
+		}
+		address, byName = nowhere(name), true
+	default:
+		if address, err = repository.ParseAddress(text); err != nil {
+			return none, false, err
+		}
+	}
+	entry, err := restOfRepository(f, address)
+	return entry, byName, err
+}
+
+// restOfRepository reads what a repository of a Treefile has besides where
+// it is or what it is called.
+func restOfRepository(f *fields, address repository.Address) (tree.TrustEntry, error) {
+	none := tree.TrustEntry{}
+	var text string
+	var said bool
+	var err error
 	listed, err := f.list("channels")
 	if err != nil {
 		return none, err
@@ -660,6 +767,10 @@ func (f *Treefile) Merge(over *Treefile) error {
 		f.History, f.HasHistory = over.History, true
 	}
 	for _, entry := range over.Repositories {
+		// however it was given before, it is given by where it is now
+		f.Named = slices.DeleteFunc(f.Named, func(held NamedRepository) bool {
+			return held.Name == entry.Repository()
+		})
 		at := slices.IndexFunc(f.Repositories, func(held tree.TrustEntry) bool {
 			return held.Repository() == entry.Repository()
 		})
@@ -667,6 +778,17 @@ func (f *Treefile) Merge(over *Treefile) error {
 			f.Repositories[at] = entry
 		} else {
 			f.Repositories = append(f.Repositories, entry)
+		}
+	}
+	for _, named := range over.Named {
+		f.Repositories = slices.DeleteFunc(f.Repositories, func(held tree.TrustEntry) bool {
+			return held.Repository() == named.Name
+		})
+		at := slices.IndexFunc(f.Named, func(held NamedRepository) bool { return held.Name == named.Name })
+		if at >= 0 {
+			f.Named[at] = named
+		} else {
+			f.Named = append(f.Named, named)
 		}
 	}
 	for _, request := range over.Packages {
@@ -698,6 +820,7 @@ func (f *Treefile) Merge(over *Treefile) error {
 func (f *Treefile) clone() *Treefile {
 	other := *f
 	other.Repositories = slices.Clone(f.Repositories)
+	other.Named = slices.Clone(f.Named)
 	other.Packages = slices.Clone(f.Packages)
 	other.Templates = slices.Clone(f.Templates)
 	if f.Told != nil {
@@ -724,7 +847,24 @@ func numberOf(count uint64) json.Number { return json.Number(strconv.FormatUint(
 // repositoryValue is a repository as a Treefile evaluates to one, with what
 // is as it is where it is not said left out.
 func repositoryValue(entry tree.TrustEntry) map[string]any {
-	one := map[string]any{"address": entry.Address.String()}
+	one := restOfValue(entry)
+	one["address"] = entry.Address.String()
+	return one
+}
+
+// namedValue is a repository that is given by its short name as a Treefile
+// evaluates to one: its name, and no address.
+func namedValue(named NamedRepository) map[string]any {
+	// where it is is not said, and is not written
+	one := restOfValue(named.At(nowhere(named.Name)))
+	one["name"] = named.Name.String()
+	return one
+}
+
+// restOfValue is what a repository has besides where it is or what it is
+// called.
+func restOfValue(entry tree.TrustEntry) map[string]any {
+	one := map[string]any{}
 	if entry.Publish != nil {
 		one["publish"] = entry.Publish.String()
 	}
@@ -769,8 +909,13 @@ func (f *Treefile) Value() map[string]any {
 		whole["history"] = numberOf(uint64(f.History))
 	}
 	repositories := []any{}
+	// those that are given by where they are, and then those that are
+	// given by their short names: their order says nothing
 	for _, entry := range f.Repositories {
 		repositories = append(repositories, repositoryValue(entry))
+	}
+	for _, named := range f.Named {
+		repositories = append(repositories, namedValue(named))
 	}
 	whole["repositories"] = repositories
 	packages := []any{}
@@ -851,13 +996,26 @@ func (f *Treefile) Pkl(properties []tree.Setting) string {
 	if len(settings) > 0 {
 		out.WriteString("\n" + strings.Join(settings, "\n") + "\n")
 	}
-	if len(f.Repositories) == 0 {
+	// each as it was given, and the rest of what its entry has
+	type given struct {
+		said  string
+		entry tree.TrustEntry
+	}
+	var all []given
+	for _, entry := range f.Repositories {
+		all = append(all, given{"    address = " + quotedPkl(entry.Address.String()) + "\n", entry})
+	}
+	for _, named := range f.Named {
+		all = append(all, given{"    name = " + quotedPkl(named.Name.String()) + "\n", named.At(nowhere(named.Name))})
+	}
+	if len(all) == 0 {
 		out.WriteString("\nrepositories {}\n")
 	} else {
 		out.WriteString("\nrepositories {\n")
-		for _, entry := range f.Repositories {
+		for _, one := range all {
+			entry := one.entry
 			out.WriteString("  new {\n")
-			out.WriteString("    address = " + quotedPkl(entry.Address.String()) + "\n")
+			out.WriteString(one.said)
 			if entry.Publish != nil {
 				out.WriteString("    publish = " + quotedPkl(entry.Publish.String()) + "\n")
 			}
@@ -963,6 +1121,15 @@ func (f *Treefile) Validate() error {
 			return invalidTreefile("repository %s is listed more than once", entry.Repository())
 		}
 		repositories[entry.Repository()] = true
+	}
+	for _, named := range f.Named {
+		if err := named.Validate(); err != nil {
+			return err
+		}
+		if repositories[named.Name] {
+			return invalidTreefile("repository %s is listed more than once: a repository is given once, by where it is or by its short name", named.Name)
+		}
+		repositories[named.Name] = true
 	}
 	packages := map[string]bool{}
 	for _, request := range f.Packages {

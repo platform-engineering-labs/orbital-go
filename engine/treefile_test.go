@@ -69,17 +69,17 @@ func TestATreefileIsWhatAFileEvaluatedTo(t *testing.T) {
 		t.Errorf("one that says nothing: %+v %v", file, err)
 	}
 	for what, change := range map[string]func(map[string]any){
-		"invalid Treefile: `os` in the Treefile must be a string":                                             func(said map[string]any) { said["os"] = true },
-		"invalid Treefile: `security` must be `default` or `offline`, found \"none\"":                         func(said map[string]any) { said["security"] = "none" },
-		"invalid Treefile: `history` in the Treefile must be an integer from 0 to 65535":                      func(said map[string]any) { said["history"] = json.Number("65536") },
-		"invalid Treefile: `repositories` in the Treefile must be a listing":                                  func(said map[string]any) { said["repositories"] = "one" },
-		"invalid Treefile: a repository must be an object":                                                    func(said map[string]any) { said["repositories"] = []any{"one"} },
-		"invalid Treefile: `address` is required in a repository":                                             func(said map[string]any) { said["repositories"] = []any{map[string]any{}} },
-		"invalid Treefile: `packages` in the Treefile must be a listing of strings":                           func(said map[string]any) { said["packages"] = []any{true} },
-		"invalid Treefile: package \"app\" must include its publisher, as publisher/name":                     func(said map[string]any) { said["packages"] = []any{"app"} },
-		"invalid Treefile: package a.example/app is listed more than once":                                    func(said map[string]any) { said["packages"] = []any{"a.example/app", "a.example/app"} },
-		"invalid Treefile: unknown field \"more\" in the Treefile":                                            func(said map[string]any) { said["more"] = "x" },
-		"invalid Treefile: `os` and `arch` must name a specific operating system and architecture, not `all`": func(said map[string]any) { said["arch"] = "all" },
+		"invalid Treefile: `os` in the Treefile must be a string":                                                             func(said map[string]any) { said["os"] = true },
+		"invalid Treefile: `security` must be `default` or `offline`, found \"none\"":                                         func(said map[string]any) { said["security"] = "none" },
+		"invalid Treefile: `history` in the Treefile must be an integer from 0 to 65535":                                      func(said map[string]any) { said["history"] = json.Number("65536") },
+		"invalid Treefile: `repositories` in the Treefile must be a listing":                                                  func(said map[string]any) { said["repositories"] = "one" },
+		"invalid Treefile: a repository must be an object":                                                                    func(said map[string]any) { said["repositories"] = []any{"one"} },
+		"invalid Treefile: a repository is given an `address`, where it is, or a `name`, its short name `publisher/reponame`": func(said map[string]any) { said["repositories"] = []any{map[string]any{}} },
+		"invalid Treefile: `packages` in the Treefile must be a listing of strings":                                           func(said map[string]any) { said["packages"] = []any{true} },
+		"invalid Treefile: package \"app\" must include its publisher, as publisher/name":                                     func(said map[string]any) { said["packages"] = []any{"app"} },
+		"invalid Treefile: package a.example/app is listed more than once":                                                    func(said map[string]any) { said["packages"] = []any{"a.example/app", "a.example/app"} },
+		"invalid Treefile: unknown field \"more\" in the Treefile":                                                            func(said map[string]any) { said["more"] = "x" },
+		"invalid Treefile: `os` and `arch` must name a specific operating system and architecture, not `all`":                 func(said map[string]any) { said["arch"] = "all" },
 	} {
 		said := evaluated()
 		change(said)

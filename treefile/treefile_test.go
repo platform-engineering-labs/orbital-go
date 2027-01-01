@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
 	"github.com/platform-engineering-labs/orbital-go/treefile"
 	"github.com/platform-engineering-labs/pelz-go/vectortest"
@@ -93,6 +94,11 @@ func readTreefile(t *testing.T, c treefileCase) (treefileOutcome, error) {
 	for _, entry := range file.Repositories {
 		got.Repositories = append(got.Repositories, repositoryLine(entry))
 	}
+	// and then those given by their short names, each of which begins with
+	// its name
+	for _, named := range file.Named {
+		got.Repositories = append(got.Repositories, repositoryLine(named.At(repository.Address{URI: named.Name.String()})))
+	}
 	for _, request := range file.Packages {
 		got.Packages = append(got.Packages, request.String())
 	}
@@ -100,7 +106,7 @@ func readTreefile(t *testing.T, c treefileCase) (treefileOutcome, error) {
 }
 
 func TestTreefileVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/treefiles.json", 44,
+	vectortest.Run(t, "../testdata/vectors/treefiles.json", 51,
 		func(c treefileCase) string { return c.Name },
 		func(t *testing.T, c treefileCase) {
 			got, err := readTreefile(t, c)
