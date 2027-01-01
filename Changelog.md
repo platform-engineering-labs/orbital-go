@@ -3,6 +3,43 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.17.1 - 2027-01-01
+
+Changed:
+
+- **ostore-go is v0.1.1**, which puts five things right in the stores beneath a repository.
+  Credentials that are named and cannot be got are an error when a repository is opened: the
+  repository was read as anybody may read it before, so a private one was said not to be
+  there. A listing that fails part of the way is an error and not a short list. Metadata that
+  is written on a condition to a bucket that is gone is an error, where it was taken for
+  another publisher and tried again. An error from reading says which object it was and how
+  much had been read.
+- **The store's part of a repository's address is read by ostore-go**, with `ostore.Locate`:
+  the scheme, the host, the bucket, the storage account and the container, and that a URI has
+  no user, query or fragment in it. `repository.ParseAddress` keeps what is a repository's:
+  that an address is a URI, that it ends in `publisher/reponame`, that an `az://` address has
+  a container before them, and that `ops://` cannot be used yet.
+  - What was refused is refused with the code it had: `invalid-repository`.
+  - Some messages are now ostore's: an `s3://`, `gs://` or `az://` address with a user, a
+    query, a fragment or a space says one thing for all of them, and one with no bucket or no
+    storage account says so, where it said `has no host`.
+- **An `az://` address that could never have been opened is refused when it is given.** A
+  storage account or a container that Azure does not let be named so, as `az://My-Account/…`
+  or a container of two letters, is `invalid-repository` when the address is read, and the
+  error says what is wrong with the name. Such an address was taken before: it was added to a
+  tree, its publisher's trust was looked up, and only then did opening the store fail, as
+  `invalid-store`.
+- **`testdata/vectors/addresses.json` has 43 cases, where it had 53.** The 17 that are gone
+  were of the store's part alone, and ostore's `urls.json` has each of them. The 7 that are
+  new are of what an address adds to a store's URL: a path alone, an empty part before the
+  name, `file:///` and `file://`, an `az://` address with no publisher, and one with a
+  storage account and one with a container that cannot be named so.
+
+Fixed:
+
+- **`file:///` and `file://` as an address are `invalid-repository`.** Reading either as an
+  address crashed the program.
+
 ## v0.17.0 - 2026-12-31
 
 Changed:

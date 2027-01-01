@@ -7,7 +7,7 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/platform-engineering-labs/opki-go v0.2.0
 	github.com/platform-engineering-labs/osat-go v0.3.0
-	github.com/platform-engineering-labs/ostore-go v0.1.0
+	github.com/platform-engineering-labs/ostore-go v0.1.1
 	github.com/platform-engineering-labs/pelz-go v0.1.0
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0

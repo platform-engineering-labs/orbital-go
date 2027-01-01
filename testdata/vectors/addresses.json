@@ -11,17 +11,6 @@
     }
   },
   {
-    "name": "https-with-a-port",
-    "kind": "address",
-    "text": "https://hub.example:8443/a.example/main",
-    "expect": {
-      "result": "ok",
-      "kind": "https",
-      "uri": "https://hub.example:8443/a.example/main",
-      "repository": "a.example/main"
-    }
-  },
-  {
     "name": "a-slash-at-the-end-is-left-off",
     "kind": "address",
     "text": "https://hub.example/repos/a.example/main/",
@@ -110,39 +99,6 @@
     }
   },
   {
-    "name": "file-on-this-machine",
-    "kind": "address",
-    "text": "file://localhost/srv/repos/a.example/main",
-    "expect": {
-      "result": "ok",
-      "kind": "file",
-      "uri": "file://localhost/srv/repos/a.example/main",
-      "repository": "a.example/main"
-    }
-  },
-  {
-    "name": "http-to-this-machine",
-    "kind": "address",
-    "text": "http://localhost:8080/a.example/main",
-    "expect": {
-      "result": "ok",
-      "kind": "https",
-      "uri": "http://localhost:8080/a.example/main",
-      "repository": "a.example/main"
-    }
-  },
-  {
-    "name": "http-to-a-loopback-address",
-    "kind": "address",
-    "text": "http://[::1]:8080/a.example/main",
-    "expect": {
-      "result": "ok",
-      "kind": "https",
-      "uri": "http://[::1]:8080/a.example/main",
-      "repository": "a.example/main"
-    }
-  },
-  {
     "name": "a-name-with-every-character-a-name-may-have",
     "kind": "address",
     "text": "https://hub.example/a.example/main_2.x+y",
@@ -154,25 +110,9 @@
     }
   },
   {
-    "name": "http-to-another-machine",
-    "kind": "address",
-    "text": "http://hub.example/a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
     "name": "a-server-repository",
     "kind": "address",
     "text": "ops://hub.example/a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "another-scheme",
-    "kind": "address",
-    "text": "ftp://hub.example/a.example/main",
     "expect": {
       "result": "invalid-repository"
     }
@@ -186,81 +126,9 @@
     }
   },
   {
-    "name": "a-user",
-    "kind": "address",
-    "text": "https://user@hub.example/a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
     "name": "a-user-and-password",
     "kind": "address",
     "text": "https://user:secret@hub.example/a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "keys-in-an-s3-uri",
-    "kind": "address",
-    "text": "s3://KEY:SECRET@bucket/a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "a-query",
-    "kind": "address",
-    "text": "s3://bucket/a.example/main?region=us-west-2",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "a-fragment",
-    "kind": "address",
-    "text": "https://hub.example/a.example/main#stable",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "a-space",
-    "kind": "address",
-    "text": "https://hub.example/a.example/ma in",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "no-host",
-    "kind": "address",
-    "text": "https:///a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "no-bucket",
-    "kind": "address",
-    "text": "s3:///a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "no-gs-bucket",
-    "kind": "address",
-    "text": "gs:///a.example/main",
-    "expect": {
-      "result": "invalid-repository"
-    }
-  },
-  {
-    "name": "no-az-account",
-    "kind": "address",
-    "text": "az:///c/a.example/main",
     "expect": {
       "result": "invalid-repository"
     }
@@ -274,17 +142,57 @@
     }
   },
   {
-    "name": "gcs-is-no-scheme",
+    "name": "az-with-a-container-and-no-publisher",
     "kind": "address",
-    "text": "gcs://bucket/a.example/main",
+    "text": "az://account/abc/main",
     "expect": {
       "result": "invalid-repository"
     }
   },
   {
-    "name": "a-file-on-another-machine",
+    "name": "az-an-account-that-cannot-be-one",
     "kind": "address",
-    "text": "file://other/srv/a.example/main",
+    "text": "az://My-Account/container/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "az-a-container-that-cannot-be-one",
+    "kind": "address",
+    "text": "az://account/ab/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "a-path-alone",
+    "kind": "address",
+    "text": "/srv/repos/a.example/main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "an-empty-part-before-the-name",
+    "kind": "address",
+    "text": "s3://bucket/a.example//main",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "file-the-root",
+    "kind": "address",
+    "text": "file:///",
+    "expect": {
+      "result": "invalid-repository"
+    }
+  },
+  {
+    "name": "file-with-no-path",
+    "kind": "address",
+    "text": "file://",
     "expect": {
       "result": "invalid-repository"
     }

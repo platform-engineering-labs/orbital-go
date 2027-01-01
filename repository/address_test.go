@@ -82,7 +82,7 @@ func (c addressCase) run() (addressOutcome, error) {
 }
 
 func TestAddressVectors(t *testing.T) {
-	vectortest.Run(t, "../testdata/vectors/addresses.json", 45,
+	vectortest.Run(t, "../testdata/vectors/addresses.json", 43,
 		func(c addressCase) string { return c.Name },
 		func(t *testing.T, c addressCase) {
 			got, err := c.run()

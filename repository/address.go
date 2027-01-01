@@ -2,10 +2,10 @@ package repository
 
 import (
 	"strings"
-	"unicode"
 
 	opki "github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
+	ostore "github.com/platform-engineering-labs/ostore-go"
 )
 
 // Kind is what kind of store a repository is in, which its URI's scheme
@@ -52,74 +52,70 @@ func (a Address) Path() string {
 	return strings.TrimPrefix(rest, "localhost")
 }
 
-// hostOf returns the host of an authority, without its port.
-func hostOf(authority string) string {
-	if v6, ok := strings.CutPrefix(authority, "["); ok {
-		host, _, _ := strings.Cut(v6, "]")
-		return host
-	}
-	if at := strings.LastIndex(authority, ":"); at >= 0 {
-		return authority[:at]
-	}
-	return authority
-}
-
-func isLoopback(host string) bool {
-	return host == "localhost" || host == "127.0.0.1" || host == "::1"
-}
-
-// hasSpace reports whether text has a space or a control character.
-func hasSpace(text string) bool {
-	return strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) || r == ' ' })
-}
-
-// ParseAddress reads where a repository is. It fails with
-// [orbital.CodeInvalidRepository] for what is not somewhere a repository can
-// be.
-func ParseAddress(text string) (Address, error) {
+// shown returns what is said of a URI: the URI without the user in it, which
+// may be a secret.
+func shown(text string) string {
 	scheme, rest, found := strings.Cut(text, "://")
 	if !found {
-		return Address{}, errorf(orbital.CodeInvalidRepository, "invalid repository: %q is not a URI", text)
+		return text
 	}
 	authority, path := rest, ""
 	if at := strings.Index(rest, "/"); at >= 0 {
 		authority, path = rest[:at], rest[at:]
 	}
-	// what is said of a URI is said without the user in it, which may be a
-	// secret
-	shown := text
 	if at := strings.LastIndex(authority, "@"); at >= 0 {
-		shown = scheme + "://" + authority[at+1:] + path
+		return scheme + "://" + authority[at+1:] + path
 	}
+	return text
+}
+
+// ParseAddress reads where a repository is. It fails with
+// [orbital.CodeInvalidRepository] for what is not somewhere a repository can
+// be.
+//
+// The store's part of an address is ostore's to read, with [ostore.Locate]:
+// the scheme, the host, the bucket, the storage account and the container,
+// and that a URI has no user, query or fragment in it. What is read here is
+// what a repository adds: that the address is a URI, and that it ends in
+// publisher/reponame.
+func ParseAddress(text string) (Address, error) {
+	// A store may be named by a path alone. A repository may not: what has
+	// no :// in it is a shorthand, or nothing.
+	scheme, rest, found := strings.Cut(text, "://")
+	if !found {
+		return Address{}, errorf(orbital.CodeInvalidRepository, "invalid repository: %q is not a URI", text)
+	}
+	authority, _, _ := strings.Cut(rest, "/")
 	bad := func(why string) (Address, error) {
-		return Address{}, errorf(orbital.CodeInvalidRepository, "invalid repository: %q %s", shown, why)
+		return Address{}, errorf(orbital.CodeInvalidRepository, "invalid repository: %q %s", shown(text), why)
 	}
-	switch {
-	case strings.Contains(authority, "@"):
-		return bad("contains user information: credentials cannot be given in a URI")
-	case strings.ContainsAny(rest, "?#"):
-		return bad("must not contain a query or fragment")
-	case hasSpace(text):
-		return bad("must not contain spaces or control characters")
+	if scheme == "ops" {
+		return bad("is a repository server URI, which is not supported yet")
 	}
 	var kind Kind
-	switch scheme {
-	case "file":
-		if authority != "" && authority != "localhost" {
-			return bad("refers to another host: a file URI must be local")
+	location, err := ostore.Locate(text)
+	switch {
+	case err == nil:
+		switch location.Kind {
+		case ostore.KindDirectory:
+			kind = KindFile
+		case ostore.KindHTTPS:
+			kind = KindHTTPS
+		case ostore.KindS3:
+			kind = KindS3
+		case ostore.KindGCS:
+			kind = KindGCS
+		case ostore.KindAzure:
+			kind = KindAzure
+		default:
+			return bad("is not a file, https, s3, gs or az URI")
 		}
-		kind = KindFile
-	case "https", "s3", "gs":
-		if authority == "" {
-			return bad("has no host")
-		}
-		kind = Kind(scheme)
-	case "az":
-		if authority == "" {
-			return bad("has no host")
-		}
-		// the storage account is where a bucket is, and the container comes
-		// before the publisher and the name
+	default:
+		return Address{}, errorf(orbital.CodeInvalidRepository, "invalid repository: %s", err)
+	}
+	if kind == KindAzure {
+		// the container comes before the publisher and the name, and is
+		// neither of them
 		named := 0
 		for part := range strings.SplitSeq(rest[len(authority):], "/") {
 			if part != "" {
@@ -129,20 +125,14 @@ func ParseAddress(text string) (Address, error) {
 		if named < 3 {
 			return bad("has no container: an address is az://account/container/…/publisher/reponame")
 		}
-		kind = KindAzure
-	case "http":
-		if !isLoopback(hostOf(authority)) {
-			return bad("must use https: http is allowed only for localhost")
-		}
-		kind = KindHTTPS
-	case "ops":
-		return bad("is a repository server URI, which is not supported yet")
-	default:
-		return bad("is not a file, https, s3, gs or az URI")
 	}
 	uri := strings.TrimRight(text, "/")
-	parts := strings.Split(uri[len(scheme)+3+len(authority):], "/")
 	ends := "does not end in publisher/reponame"
+	// file:/// is a store, the root, and leaves nothing here
+	if len(uri) < len(scheme)+3+len(authority) {
+		return bad(ends)
+	}
+	parts := strings.Split(uri[len(scheme)+3+len(authority):], "/")
 	if len(parts) < 2 {
 		return bad(ends)
 	}
