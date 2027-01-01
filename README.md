@@ -16,6 +16,12 @@ It follows the Rust implementation and gives the same answer for the same input.
 
 ## Status
 
+**What is stable is what is stable in Orbital:** the package manager is, and Treefiles, and what
+is built on them (the packages `treefile` and `template`, and in `engine` what applies a
+Treefile and configures a tree), are not, and will change while container images are added. See
+[Stability](https://github.com/platform-engineering-labs/orbitalv3#stability) in Orbital's README.
+This module's API is 0.x and may change between minor versions, in either part.
+
 Orbital is being built a layer at a time, each in Rust and then here. Six are done: the model,
 in this package, the `.opkg` archive, in the packages `archive` and `opkgfile`, solving, in the
 package `solve`, repositories, in the package `repository` (on
