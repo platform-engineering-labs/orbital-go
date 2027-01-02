@@ -3,6 +3,12 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.20.0 - 2027-01-02
+
+Nothing in the library changed. Orbital v0.20.0 changes what its command line does with a new
+tree (`ops tree init` makes one that is ready to use), and this is released with it so that
+the two keep one version.
+
 ## v0.19.0 - 2027-01-02
 
 Changed:
