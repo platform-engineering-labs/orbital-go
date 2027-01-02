@@ -188,7 +188,7 @@ func (o Open) laidOver(ctx context.Context, over *Treefile) (*Orbital, error) {
 		if err != nil {
 			return err
 		}
-		found, err := trustEntriesOf(over, has, security, func(name repository.RepositoryName) (repository.Address, error) {
+		found, err := over.Entries(has, security, func(name repository.RepositoryName) (repository.Address, error) {
 			return opened.tree.Resolve(opened.remote, name)
 		})
 		if err != nil {

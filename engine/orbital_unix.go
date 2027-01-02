@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"syscall"
 	"time"
 
@@ -409,17 +408,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		if o.Remote != nil {
 			remote = o.Remote
 		}
-		records := map[opki.Domain][]opki.Repo{}
-		found, err := trustEntriesOf(file, nil, security, func(name repository.RepositoryName) (repository.Address, error) {
-			if _, looked := records[name.Publisher]; !looked {
-				lookedUp, err := tree.RepositoryRecords(remote, name.Publisher)
-				if err != nil {
-					return repository.Address{}, err
-				}
-				records[name.Publisher] = lookedUp
-			}
-			return repository.Find(name, records[name.Publisher])
-		})
+		found, records, err := file.FoundEntries(remote, security)
 		if err != nil {
 			return nil, err
 		}
@@ -464,7 +453,7 @@ func (o Open) WithTreefile(ctx context.Context, file *Treefile) (*Orbital, error
 		if err != nil {
 			return err
 		}
-		found, err := trustEntriesOf(file, has, security, func(name repository.RepositoryName) (repository.Address, error) {
+		found, err := file.Entries(has, security, func(name repository.RepositoryName) (repository.Address, error) {
 			return opened.tree.Resolve(opened.remote, name)
 		})
 		if err != nil {
@@ -1085,44 +1074,6 @@ func (o *Orbital) Validate(path string) (orbital.ID, error) {
 // [orbital.CodeNoSuchRepository] where the trust list has none of the name.
 func (o *Orbital) Repository(name repository.RepositoryName) (*TrustedRepository, error) {
 	return trustedRepository(o.tree, o.remote, name, o.clock())
-}
-
-// trustEntriesOf returns the entries of a trust list that file says: those it
-// gives by where they are, and then those it gives by their short names,
-// each as one that was added by its short name is, with where it is.
-//
-//   - One that the tree has by its short name already, among held, is where
-//     the tree last found it: nothing is looked up for it, and where it is
-//     now is found when the tree next reaches it.
-//   - Any other is found now, by find, which looks up its publisher's
-//     records: as adding one by its short name does.
-//
-// It fails as find does, and with [orbital.CodeInvalidRequest] where one is
-// to be found and the security is offline, which looks nothing up.
-func trustEntriesOf(file *Treefile, held []tree.TrustEntry, security tree.Security,
-	find func(repository.RepositoryName) (repository.Address, error)) ([]tree.TrustEntry, error) {
-	entries := slices.Clone(file.Repositories)
-	for _, named := range file.Named {
-		at := slices.IndexFunc(held, func(entry tree.TrustEntry) bool {
-			return entry.Shorthand && entry.Repository() == named.Name
-		})
-		var address repository.Address
-		switch {
-		case at >= 0:
-			address = held[at].Address
-		case security == tree.SecurityOffline:
-			return nil, errorf(orbital.CodeInvalidRequest,
-				"%s: a repository is added by its short name by looking up where it is, which is not done with "+
-					"the security `offline`: give its address instead", named.Name)
-		default:
-			var err error
-			if address, err = find(named.Name); err != nil {
-				return nil, err
-			}
-		}
-		entries = append(entries, named.At(address))
-	}
-	return entries, nil
 }
 
 // noRemote is what reaches outside a tree where nothing was given to: it

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/platform-engineering-labs/opki-go"
 	orbital "github.com/platform-engineering-labs/orbital-go"
 	"github.com/platform-engineering-labs/orbital-go/repository"
 	"github.com/platform-engineering-labs/orbital-go/tree"
@@ -813,6 +814,64 @@ func (f *Treefile) Merge(over *Treefile) error {
 		f.Told[namespace] = laid(f.Told[namespace], settings)
 	}
 	return nil
+}
+
+// Entries returns the entries of a trust list that this says: those it
+// gives by where they are, and then those it gives by their short names,
+// each as one that was added by its short name is, with where it is.
+//
+//   - One that the tree has by its short name already, among held, is where
+//     the tree last found it: nothing is looked up for it, and where it is
+//     now is found when the tree next reaches it.
+//   - Any other is found now, by find, which looks up its publisher's
+//     records: as adding one by its short name does.
+//
+// It fails as find does, and with [orbital.CodeInvalidRequest] where one is
+// to be found and security is offline, which looks nothing up.
+func (f *Treefile) Entries(held []tree.TrustEntry, security tree.Security,
+	find func(repository.RepositoryName) (repository.Address, error)) ([]tree.TrustEntry, error) {
+	entries := slices.Clone(f.Repositories)
+	for _, named := range f.Named {
+		at := slices.IndexFunc(held, func(entry tree.TrustEntry) bool {
+			return entry.Shorthand && entry.Repository() == named.Name
+		})
+		var address repository.Address
+		switch {
+		case at >= 0:
+			address = held[at].Address
+		case security == tree.SecurityOffline:
+			return nil, errorf(orbital.CodeInvalidRequest,
+				"%s: a repository is added by its short name by looking up where it is, which is not done with "+
+					"the security `offline`: give its address instead", named.Name)
+		default:
+			var err error
+			if address, err = find(named.Name); err != nil {
+				return nil, err
+			}
+		}
+		entries = append(entries, named.At(address))
+	}
+	return entries, nil
+}
+
+// FoundEntries returns the entries of a trust list that this says, for a
+// tree that is not there yet: as [Treefile.Entries], with each repository
+// that is given by its short name found through remote. With them are the
+// records that were looked up, each publisher's once, which the tree is
+// given when it is made: [tree.Tree.SetRepositoryRecords].
+func (f *Treefile) FoundEntries(remote tree.Remote, security tree.Security) ([]tree.TrustEntry, map[opki.Domain][]opki.Repo, error) {
+	records := map[opki.Domain][]opki.Repo{}
+	entries, err := f.Entries(nil, security, func(name repository.RepositoryName) (repository.Address, error) {
+		if _, looked := records[name.Publisher]; !looked {
+			lookedUp, err := tree.RepositoryRecords(remote, name.Publisher)
+			if err != nil {
+				return repository.Address{}, err
+			}
+			records[name.Publisher] = lookedUp
+		}
+		return repository.Find(name, records[name.Publisher])
+	})
+	return entries, records, err
 }
 
 // clone returns another Treefile that says what this does, which is merged

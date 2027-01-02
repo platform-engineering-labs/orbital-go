@@ -3,7 +3,7 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
-## Unreleased
+## v0.18.0 - 2027-01-02
 
 Added:
 
@@ -46,6 +46,9 @@ Added:
     way it was given before. In one Treefile a repository is listed once.
   - In `tree`: `RepositoryRecords` and `Tree.SetRepositoryRecords`, by which what was looked
     up before a tree was made is the tree's.
+- In `engine`: `Treefile.Entries` and `Treefile.FoundEntries`, which give the entries of a
+  trust list that a Treefile says, each repository that is given by its short name found as
+  one that is added is.
 
 ## v0.17.1 - 2027-01-01
 
