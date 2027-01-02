@@ -30,7 +30,7 @@ func verified(remote tree.Remote, path string, expected *orbital.ID, trust *opki
 	})
 }
 
-// Validate checks an archive that is in no tree: that its publisher made it,
+// VerifyArchive verifies an archive that is in no tree: that its publisher made it,
 // and that it is whole. The publisher's trust is looked up now, and is not
 // kept anywhere. It returns the package it is.
 //
@@ -38,7 +38,7 @@ func verified(remote tree.Remote, path string, expected *orbital.ID, trust *opki
 // cannot be read as a package; with [orbital.CodeTrustLookup]; with
 // [orbital.CodeNoSignature] and [orbital.CodeNoValidSignature]; and as
 // checking its contents does.
-func Validate(remote tree.Remote, path string, now time.Time) (orbital.ID, error) {
+func VerifyArchive(remote tree.Remote, path string, now time.Time) (orbital.ID, error) {
 	header, err := headerIn(path)
 	if err != nil {
 		return orbital.ID{}, err

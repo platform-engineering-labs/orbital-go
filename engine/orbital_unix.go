@@ -1064,9 +1064,9 @@ func (o *Orbital) Fetch(dir string, platform *orbital.Platform, requests ...orbi
 	return FetchPackages(o.tree, o.remote, requirements, of, dir, o.clock())
 }
 
-// Validate checks an archive that is in no tree: see [Validate].
-func (o *Orbital) Validate(path string) (orbital.ID, error) {
-	return Validate(o.remote, path, o.clock())
+// VerifyArchive verifies an archive that is in no tree: see [VerifyArchive].
+func (o *Orbital) VerifyArchive(path string) (orbital.ID, error) {
+	return VerifyArchive(o.remote, path, o.clock())
 }
 
 // Repository returns a repository of the trust list, to read what it has

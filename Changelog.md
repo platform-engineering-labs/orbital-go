@@ -3,6 +3,14 @@
 Notable changes to orbital-go, newest first. Versions follow [semantic versioning](https://semver.org);
 while the version is 0.x, a minor release may change the API.
 
+## v0.19.0 - 2027-01-02
+
+Changed:
+
+- **What verifies an archive is `VerifyArchive`:** `engine.VerifyArchive` and
+  `Orbital.VerifyArchive`, which were `Validate`, as Orbital's are now `verify_archive`. What
+  is still `Validate` says whether a thing is well formed, and asks nothing of a publisher.
+
 ## v0.18.0 - 2027-01-02
 
 Added:

@@ -539,13 +539,13 @@ func TestAPackageIsFetchedWithoutBeingInstalledAndAnArchiveChecked(t *testing.T)
 	}
 
 	// an archive that is in no tree is checked against its publisher
-	if id := mustGet[orbital.ID](t)(opened.Validate(got[0])); id.Name.String() != "a.example/mac" {
+	if id := mustGet[orbital.ID](t)(opened.VerifyArchive(got[0])); id.Name.String() != "a.example/mac" {
 		t.Errorf("%s", id)
 	}
-	if _, err := opened.Validate(forged); codeOf(err) != "no-valid-signature" {
+	if _, err := opened.VerifyArchive(forged); codeOf(err) != "no-valid-signature" {
 		t.Errorf("%v", err)
 	}
-	if _, err := opened.Validate(filepath.Join(t.TempDir(), "none.opkg")); codeOf(err) != "io" {
+	if _, err := opened.VerifyArchive(filepath.Join(t.TempDir(), "none.opkg")); codeOf(err) != "io" {
 		t.Errorf("%v", err)
 	}
 }
